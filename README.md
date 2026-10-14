@@ -16,5 +16,7 @@ Projeto integrador da disciplina de Construção de Software. O enunciado comple
 ## Integrantes
 
 - Artur Kalil Côrrea
+- Gabriella Luísa Schmidt
 - Guilherme Guimarães Santos
+- Lucas Goettert Lopes
 - Lucas Merlini Marchese
