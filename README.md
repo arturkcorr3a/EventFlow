@@ -2,7 +2,7 @@
 
 Plataforma distribuída de bilhetagem, reserva e acesso para megaeventos, com tolerância zero a sobre-venda, expiração estrita de reservas temporárias (10 minutos) e emissão segura de ingressos, projetada para suportar picos de tráfego (*flash crowd*) na abertura de vendas.
 
-Projeto integrador da disciplina de Construção de Software. O enunciado completo está em [`docs/enunciado`](docs/enunciado/Projeto_Final_Construcao_Software-2026-2.pdf).
+Projeto integrador da disciplina de Construção de Software.
 
 ## Disciplina
 
@@ -20,3 +20,12 @@ Projeto integrador da disciplina de Construção de Software. O enunciado comple
 - Guilherme Guimarães Santos
 - Lucas Goettert Lopes
 - Lucas Merlini Marchese
+
+## Materiais
+
+| Material | Onde |
+|---|---|
+| Enunciado | [`docs/enunciado`](docs/enunciado/Projeto_Final_Construcao_Software-2026-2.pdf) |
+| Documento de Visão | [Claude Doc](https://claude.ai/artifact/1i3si4nN7UnHukWLWpjTgo) |
+| Mockups e mapa de navegação | [Figma](https://www.figma.com/design/l8cGIRQNOdE1IAtMQbvBh2/EventFlow-%C2%B7-Mockups) |
+| Backlog (épicos e histórias) | [Trello](https://trello.com/b/6ac58316e74757d9bd4e0b94) |
