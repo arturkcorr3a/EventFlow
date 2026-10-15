@@ -29,3 +29,4 @@ Projeto integrador da disciplina de Construção de Software.
 | Documento de Visão | [Claude Doc](https://claude.ai/artifact/1i3si4nN7UnHukWLWpjTgo) |
 | Mockups e mapa de navegação | [Figma](https://www.figma.com/design/l8cGIRQNOdE1IAtMQbvBh2/EventFlow-%C2%B7-Mockups) |
 | Backlog (épicos e histórias) | [Trello](https://trello.com/b/6ac58316e74757d9bd4e0b94) |
+| Backlog (formato story mapping) | [`docs/backlog`](docs/enunciado/Eventflow.png) |
