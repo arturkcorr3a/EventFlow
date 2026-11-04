@@ -140,6 +140,6 @@ docker-compose.yml
 | Workflows do GitHub Actions | Não implementado |
 | Projetos Spring Boot dos serviços | Não implementado |
 | `docker-compose.yml` | Não implementado |
-| Proteção das branches no GitHub | Não configurada |
+| Proteção das branches no GitHub | Configurada no ruleset `Main Protection` para `main` e `develop`: PR obrigatório com 1 aprovação, descarte de aprovações antigas, sem force push, sem exclusão da branch e apenas squash ou merge commit. Falta exigir o check `ci-ok`, o que depende dos workflows |
 
 A implementação é feita pelas histórias do épico E1 (fundação técnica) no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os jobs reais.
