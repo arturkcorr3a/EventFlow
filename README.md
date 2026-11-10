@@ -30,6 +30,7 @@ Projeto integrador da disciplina de Construção de Software.
 | Mockups e mapa de navegação | [Figma](https://www.figma.com/design/l8cGIRQNOdE1IAtMQbvBh2/EventFlow-%C2%B7-Mockups) |
 | Backlog (épicos e histórias) | [Trello](https://trello.com/b/6ac58316e74757d9bd4e0b94) |
 | Backlog (formato story mapping) | [`docs/backlog`](docs/backlog/Eventflow.png) |
+| Arquitetura (Modelo C4) | [`docs/arquitetura-c4.md`](docs/arquitetura-c4.md) |
 | Processo de desenvolvimento (IA + SDD) | [`docs/processo-desenvolvimento-ia.md`](docs/processo-desenvolvimento-ia.md) |
 | Processo de GCS (branches, revisão, merge) | [`docs/processo-gcs.md`](docs/processo-gcs.md) |
 | Pipeline de desenvolvimento (CI/CD) | [`docs/pipeline-desenvolvimento.md`](docs/pipeline-desenvolvimento.md) |
