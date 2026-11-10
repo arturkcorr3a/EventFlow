@@ -4,15 +4,16 @@
 
 ## 1. Visão geral
 
-O EventFlow é desenvolvido com **SDD (Spec-Driven Development)**: nenhuma funcionalidade é implementada sem antes existir uma especificação escrita, revisada e aprovada pelo grupo. As specs ficam versionadas no repositório e são a fonte de verdade tanto para os desenvolvedores quanto para os agentes de IA.
+O EventFlow é desenvolvido com **SDD (Spec-Driven Development)** dentro de um ciclo de **sprints curtas**: nenhuma funcionalidade é implementada sem antes existir uma especificação escrita, revisada e aprovada pelo grupo, e o trabalho é planejado, acompanhado e revisado em sprints alinhadas às entregas da disciplina. As specs ficam versionadas no repositório e são a fonte de verdade tanto para os desenvolvedores quanto para os agentes de IA.
 
 | Item | Escolha |
 |---|---|
+| Ciclo | Scrum enxuto: sprints de 2 semanas, com o quadro do Trello como Kanban (seção 3) |
 | Metodologia | SDD (Spec-Driven Development) |
 | Framework de specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) |
 | Agentes de IA | Claude Code (terminal) e Google Antigravity (IDE agêntica) |
-| Origem do trabalho | Backlog em Story Mapping (épicos E*, histórias US-xx, releases R0–R2) |
-| Versionamento e CI | Git + GitHub Actions (PR/merge para `develop`) |
+| Origem do trabalho | Backlog em Story Mapping no Trello (épicos E*, histórias US-xx, releases R0–R2) |
+| Versionamento e CI | Git, GitHub e GitHub Actions, conforme [`processo-gcs.md`](processo-gcs.md) e [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) |
 
 ## 2. O que é SDD
 
@@ -33,15 +34,78 @@ Vantagens para o projeto:
 - **Revisão antes do código**: discute-se o comportamento (ex.: o que acontece quando a reserva expira) antes de gastar tempo implementando.
 - **Agentes intercambiáveis**: Claude Code e Antigravity trabalham sobre os mesmos arquivos, então a ferramenta pode variar por tarefa sem perder consistência.
 
-## 3. OpenSpec
+## 3. Ciclo de desenvolvimento
 
-O OpenSpec é um framework leve de SDD que organiza as specs em Markdown dentro do repositório e integra-se aos agentes por meio de comandos e de um arquivo de instruções (`AGENTS.md`).
+### 3.1 Modelo
 
-### 3.1 Estrutura no repositório
+O grupo adota um **Scrum enxuto**: o trabalho é organizado em sprints de **2 semanas**, com ritos curtos e sem papéis fixos de Scrum Master ou Product Owner. A escolha considera que a disciplina tem entregas com data fixa (os pacotes do Moodle) e que os integrantes não têm dedicação integral, o que torna inviáveis reuniões diárias e sprints de uma semana.
+
+Dentro da sprint, o fluxo de cada história segue o Kanban do Trello, marcado por etiquetas de status (seção 3.5). As releases do Story Mapping definem o que entra em cada conjunto de sprints:
+
+| Release | Escopo | Entrega |
+|---|---|---|
+| R0 | Fundação e documentação | Pacotes 1 e 2 |
+| R1 | Compra ponta a ponta | Pacote 3 (checkpoint) |
+| R2 | Tempo real, telemetria e governança | Pacote 4 (produto completo) |
+
+A última sprint antes de cada entrega termina com a consolidação descrita no processo de GCS: PR de `develop` para `main` e tag `pacote-N-vM`.
+
+### 3.2 Papéis
+
+| Papel | Quem | Responsabilidade |
+|---|---|---|
+| Time | Os cinco integrantes | Planejar, especificar, implementar, revisar e decidir em conjunto o que entra no produto, fazendo também o papel de Product Owner a partir do enunciado |
+| Facilitador da sprint | Um integrante, em rodízio a cada sprint | Conduzir os ritos, manter o quadro do Trello atualizado e consolidar a entrega quando a sprint fechar um pacote |
+| Agentes de IA | Claude Code e Antigravity | Gerar specs, tarefas, código e testes sob supervisão; nunca aprovam nem fazem merge (seção 6) |
+
+### 3.3 Ritos
+
+| Rito | Quando | Duração | Formato | Resultado |
+|---|---|---|---|---|
+| Planejamento da sprint | 1º dia da sprint | Até 45 min | Chamada de vídeo | Histórias da release corrente escolhidas para a sprint, cada uma com um responsável atribuído no cartão do Trello |
+| Sincronização | 2 vezes por semana | Assíncrona | Mensagem no grupo: o que fiz, o que vou fazer, o que está me bloqueando | Bloqueios visíveis cedo; o facilitador puxa conversa quando alguém está travado |
+| Revisão de spec | Sob demanda, antes de implementar | — | PR da proposta OpenSpec (seção 5, passo 2) | Spec aprovada por outro integrante |
+| Revisão da sprint | Último dia da sprint | Até 30 min | Chamada de vídeo com demonstração do que entrou em `develop` | Histórias aceitas ou devolvidas; documentos dos pacotes 1 e 2 atualizados quando o código os afetou |
+| Retrospectiva | Logo após a revisão da sprint | 15 min | O que funcionou, o que atrapalhou, o que mudar | Uma ação de melhoria para a próxima sprint, registrada no cartão do Trello que a implementa ou como ajuste neste documento |
+
+O refinamento do backlog não é um rito separado: ele acontece no planejamento, quando as histórias escolhidas são conferidas contra a definição de preparado.
+
+### 3.4 Definição de preparado e definição de pronto
+
+Uma história está **preparada** para entrar na sprint quando:
+
+- tem descrição, critérios de aceitação, prioridade, estimativa e release no cartão do Trello;
+- não depende de outra história que ainda não foi concluída;
+- para histórias de código, o módulo afetado está identificado (seção 4.1).
+
+Uma história está **pronta** quando:
+
+- todos os critérios de aceitação do cartão são atendidos e o checklist `Tasks` está completo;
+- o PR foi aprovado por outro integrante, o check `ci-ok` passou e o squash merge em `develop` foi feito, conforme o processo de GCS;
+- para histórias de código, os cenários da spec viraram testes automatizados, a cobertura de domínio continua ≥ 70% e a mudança OpenSpec foi arquivada (seção 5, passo 5);
+- os documentos dos pacotes 1 e 2 afetados pela história foram atualizados no mesmo PR;
+- o cartão do Trello registra os links dos PRs e está com a etiqueta **Concluída**.
+
+### 3.5 Status no Trello
+
+Cada lista do quadro é um épico, então o cartão não muda de lista. O status da história é marcado por etiqueta:
+
+| Etiqueta | Quando aplicar |
+|---|---|
+| (sem etiqueta) | História ainda não iniciada |
+| Em andamento | A branch da tarefa foi criada |
+| Em revisão | O PR para `develop` foi aberto |
+| Concluída | A história atende à definição de pronto |
+
+## 4. OpenSpec
+
+O OpenSpec é um framework leve de SDD que organiza as specs em Markdown dentro do repositório. O comando `openspec init` gera, para cada agente, os comandos de barra (`/opsx:*`) e as *skills* que conduzem o fluxo de proposta, implementação e arquivamento.
+
+### 4.1 Estrutura no repositório
 
 ```
 openspec/
-├── project.md              # contexto do projeto: stack, convenções, arquitetura
+├── config.yaml             # schema (spec-driven) e contexto do projeto lido pelos agentes
 ├── specs/                  # FONTE DE VERDADE: o que o sistema faz hoje
 │   ├── iam/spec.md
 │   ├── inventario/spec.md
@@ -57,11 +121,11 @@ openspec/
     └── archive/            # mudanças concluídas
 ```
 
-Cada módulo do enunciado (IAM, Inventário, Checkout, Emissão, Telemetria/DevOps) é uma *capability* com sua própria spec.
+Cada módulo do enunciado (IAM, Inventário, Checkout, Emissão, Telemetria/DevOps) é uma *capability* com sua própria spec. As pastas de `specs/` são criadas à medida que as primeiras mudanças de cada módulo são arquivadas.
 
-### 3.2 Formato de uma spec
+### 4.2 Formato de uma spec
 
-Requisitos usam linguagem normativa (DEVE/SHALL) e cada um tem pelo menos um cenário no formato QUANDO/ENTÃO, que depois vira teste automatizado. Exemplo de delta numa proposta:
+Requisitos usam linguagem normativa (DEVE/SHALL) e cada um tem pelo menos um cenário no formato QUANDO/ENTÃO, que depois vira teste automatizado. Exemplo ilustrativo de delta numa proposta:
 
 ```markdown
 ## ADDED Requirements
@@ -75,7 +139,7 @@ O sistema DEVE liberar os assentos de uma reserva não paga após 10 minutos.
 - **E** um evento de expiração é publicado no Kafka
 ```
 
-## 4. Workflow proposto
+## 5. Workflow de uma história
 
 ```mermaid
 flowchart LR
@@ -88,42 +152,45 @@ flowchart LR
     E -->|merge em develop| F[5. Arquivamento<br/>deltas → specs/]
 ```
 
-### Passo 1 — Proposta (`/openspec:proposal`)
-- O desenvolvedor escolhe uma história da release corrente (ex.: US-xx de reserva de assentos) e pede ao agente uma proposta de mudança.
-- O agente lê `project.md` e as specs existentes e gera `proposal.md`, `tasks.md`, `design.md` (quando há decisão técnica, como uso de lock distribuído no Redis) e os deltas de spec.
+Histórias só de documentação (como as do épico E0) não passam pelo OpenSpec: seguem direto o fluxo de branch, PR e revisão do processo de GCS.
+
+### Passo 1 — Proposta (`/opsx:propose`)
+- O desenvolvedor escolhe uma história da sprint (ex.: US-23, reserva de assentos), cria a branch da tarefa e pede ao agente uma proposta de mudança. Quando a ideia ainda está imatura, `/opsx:explore` ajuda a investigá-la antes.
+- O agente lê o contexto em `openspec/config.yaml` e as specs existentes e gera `proposal.md`, `tasks.md`, `design.md` (quando há decisão técnica, como uso de lock distribuído no Redis) e os deltas de spec.
 - `openspec validate <id> --strict` verifica o formato.
 
 ### Passo 2 — Revisão da spec
 - A proposta é aberta como PR ou revisada pelo grupo antes de qualquer código.
 - Critérios de aceite da história no backlog são conferidos contra os cenários da spec.
-- Ajustes são feitos iterando com o agente até a aprovação.
+- Ajustes são feitos com `/opsx:update`, iterando com o agente até a aprovação.
 
-### Passo 3 — Implementação (`/openspec:apply`)
+### Passo 3 — Implementação (`/opsx:apply`)
 - O agente implementa seguindo `tasks.md`, marcando cada tarefa concluída.
 - Testes são escritos a partir dos cenários: unitários para máquinas de estado e regras de domínio, integração com Testcontainers (PostgreSQL, Kafka, Redis).
 - O desenvolvedor acompanha, revisa o diff e corrige o rumo quando necessário.
 
 ### Passo 4 — Verificação
-- PR para `develop`; o GitHub Actions roda build, testes e cobertura (meta ≥ 70% de domínio).
+- PR para `develop`; o GitHub Actions executa a pipeline descrita em [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) (lint, compilação, testes e cobertura ≥ 70% de domínio).
 - Revisão de código por outro integrante (o agente também pode ser usado para revisão).
 
-### Passo 5 — Arquivamento (`/openspec:archive`)
-- Após o merge, `openspec archive <id>` aplica os deltas em `openspec/specs/` e move a mudança para `changes/archive/`.
+### Passo 5 — Arquivamento (`/opsx:archive`)
+- Após o merge, o arquivamento aplica os deltas em `openspec/specs/` e move a mudança para `changes/archive/`. Para atualizar as specs principais sem arquivar, existe `/opsx:sync`.
 - As specs passam a descrever o comportamento atual do sistema e servem de base para as próximas propostas.
 
-> Os nomes dos comandos podem variar com a versão do OpenSpec (ex.: `/opsx:propose`, `/opsx:apply`, `/opsx:archive` nas versões mais novas). O fluxo é o mesmo.
-
-## 5. Ferramentas e agentes
+## 6. Ferramentas e agentes
 
 ### Claude Code
 Agente de linha de comando da Anthropic, executado no terminal dentro do repositório.
 - **Uso principal**: criação e refinamento de propostas OpenSpec, implementação dos microsserviços backend, testes e configuração de infraestrutura (Docker Compose, Kafka, pipelines do GitHub Actions).
-- **Integração**: `openspec init` registra os comandos de barra (`/openspec:*`) e o `CLAUDE.md` aponta para `AGENTS.md`.
+- **Integração**: comandos em `.claude/commands/opsx/` e skills em `.claude/skills/`, gerados pelo `openspec init`.
 
 ### Google Antigravity
 IDE agêntica do Google, com agentes que planejam, editam código e validam no navegador integrado, gerando artefatos (planos de implementação, listas de tarefas, walkthroughs) para revisão.
 - **Uso principal**: implementação da SPA (front-end), validação visual dos fluxos no navegador e tarefas que se beneficiam de execução paralela de agentes.
-- **Integração**: lê as mesmas specs e o mesmo `AGENTS.md`, aplicando as mudanças a partir de `tasks.md`.
+- **Integração**: workflows em `.agents/workflows/` e skills em `.agents/skills/`, que leem as mesmas specs e aplicam as mudanças a partir de `tasks.md`.
+
+### Outros agentes
+O `openspec init` também gerou as mesmas integrações para o Gemini CLI (`.gemini/`) e o GitHub Copilot (`.github/prompts/` e `.github/skills/`). Elas ficam disponíveis para quem preferir essas ferramentas; o fluxo e as specs são os mesmos.
 
 ### Divisão de responsabilidades
 
@@ -134,13 +201,17 @@ IDE agêntica do Google, com agentes que planejam, editam código e validam no n
 | Implementar backend, mensageria e infraestrutura | Claude Code |
 | Implementar e validar front-end (SPA) | Antigravity |
 | Revisar diff, aprovar PR e fazer merge | Grupo (humano) |
-| Rodar testes e cobertura | GitHub Actions |
+| Rodar lint, testes e cobertura | GitHub Actions |
 
-Os agentes nunca fazem merge em `develop`: a decisão final é sempre de um integrante do grupo.
+Os agentes nunca aprovam PRs nem fazem merge em `develop`: a decisão final é sempre de um integrante do grupo.
 
-## 6. Specs utilizadas
+## 7. Specs utilizadas
 
-- **`openspec/project.md`**: contexto compartilhado com os agentes (domínio de bilhetagem, stack, arquitetura de microsserviços, Keycloak, Kafka, padrões como Transactional Outbox e Idempotency-Key, convenções de código e testes).
-- **`AGENTS.md`**: instruções que todo agente segue (sempre trabalhar a partir de uma proposta aprovada, rodar testes antes de concluir, não alterar specs fora de uma mudança).
+- **`openspec/config.yaml`**: define o schema `spec-driven` e, no campo `context`, o contexto compartilhado com os agentes (domínio de bilhetagem, stack, arquitetura de microsserviços, Keycloak, Kafka, padrões como Transactional Outbox e Idempotency-Key, convenções de código e testes). O campo ainda está vazio e deve ser preenchido antes da primeira proposta de código.
+- **Comandos e skills `opsx`**: instruções que todo agente segue em cada passo (propor, atualizar, aplicar, sincronizar, arquivar), uma cópia por agente nas pastas da seção 6.
 - **`openspec/specs/<modulo>/spec.md`**: uma spec por módulo do enunciado.
-- **`openspec/changes/<id>/`**: uma mudança por história (ou parte de história) do backlog, nomeada com o identificador da história para manter a rastreabilidade (ex.: `us-xx-reserva-assentos`).
+- **`openspec/changes/<id>/`**: uma mudança por história (ou parte de história) do backlog, nomeada com o identificador da história para manter a rastreabilidade (ex.: `us-23-reserva-assentos`).
+
+## 8. Exemplo real de spec e resultado
+
+Pendente. Esta seção será preenchida com a primeira mudança OpenSpec concluída de ponta a ponta: o link para a proposta e o delta de spec gerados pelo agente, o PR com o código e os testes resultantes e a spec consolidada após o arquivamento.
