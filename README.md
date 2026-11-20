@@ -31,4 +31,7 @@ Projeto integrador da disciplina de Construção de Software.
 | Backlog (épicos e histórias) | [Trello](https://trello.com/b/6ac58316e74757d9bd4e0b94) |
 | Backlog (formato story mapping) | [`docs/backlog`](docs/backlog/Eventflow.png) |
 | Modelo de dados conceitual | [`docs/modelo-dados-conceitual.md`](docs/modelo-dados-conceitual.md) |
+| Arquitetura (Modelo C4) | [`docs/arquitetura-c4.md`](docs/arquitetura-c4.md) |
 | Processo de desenvolvimento (IA + SDD) | [`docs/processo-desenvolvimento-ia.md`](docs/processo-desenvolvimento-ia.md) |
+| Processo de GCS (branches, revisão, merge) | [`docs/processo-gcs.md`](docs/processo-gcs.md) |
+| Pipeline de desenvolvimento (CI/CD) | [`docs/pipeline-desenvolvimento.md`](docs/pipeline-desenvolvimento.md) |

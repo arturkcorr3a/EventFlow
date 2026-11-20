@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Nova história ou tarefa
+    url: https://trello.com/b/6ac58316e74757d9bd4e0b94
+    about: Histórias e tarefas ficam no backlog do Trello, não nas issues do GitHub.
