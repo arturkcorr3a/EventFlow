@@ -98,7 +98,7 @@ flowchart TB
 |---|---|---|---|
 | **Provedor de Identidade (Keycloak)** | Contêiner de infraestrutura dedicado no `docker-compose.yml` | REST / OIDC / OAuth 2.0 (JWKS) | Armazena credenciais (hashes de senha) e papéis RBAC; emite tokens JWT assinados criptograficamente. O EventFlow nunca armazena senhas em `iam_db` |
 | **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29) | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança do Checkout, simula latência/aprovação/recusa de transações financeiras e dispara callbacks de confirmação com identificador único de transação (`gateway_transacao_id`) |
-| **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento (ex.: Mailpit/MailHog no Docker Compose) | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
+| **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento: Mailpit no Docker Compose, com interface web na porta 8025 | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
 
 ---
 
@@ -189,8 +189,8 @@ flowchart TB
 | **Serviço de Telemetria** | Java 21 + Spring Boot | `services/telemetria/` | Recebe eventos de navegação da SPA (`VISUALIZACAO_EVENTO`, `SELECAO_ASSENTO`, `INICIO_CHECKOUT`) publicando-os diretamente no Kafka, consome todos os tópicos de domínio e de navegação de forma idempotente, agrega métricas em janelas de 1 minuto (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) e expõe APIs analíticas e operacionais |
 | **Bancos Relacionais (`*_db`)** | PostgreSQL | `infra/` (`docker-compose.yml`) | Cinco bancos de dados lógicos isolados (`iam_db`, `inventario_db`, `checkout_db`, `emissao_db`, `telemetria_db`), cada um com usuário e credenciais restritos ao seu serviço dono, conforme [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md) |
 | **Armazenamento Chave-Valor** | Redis | `infra/` (`docker-compose.yml`) | Guarda *refresh tokens* com TTL automático (`iam:refresh:*`), cache de alta leitura de eventos e disponibilidade (`inventario:catalogo:*`) e *locks* distribuídos de curta duração durante picos de reserva |
-| **Cluster Kafka + UI de Mensageria** | Apache Kafka (KRaft) + Kafka UI (ex.: Provectus Kafka-UI / Redpanda Console) | `infra/` (`docker-compose.yml`) | Barramento de streaming em tempo real para comunicação assíncrona entre serviços, com retenção configurada, particionamento por agregado e tópicos de falha (*Dead Letter Topics* — DLT). A UI permite inspecionar tópicos, partições, mensagens e *consumer lag* |
-| **Storage de Ingressos PDF** | Volume Docker compartilhado / Object Storage local (ex.: MinIO ou volume montado) | `infra/` (`docker-compose.yml`) | Armazena os arquivos PDF imutáveis gerados na emissão, referenciados pelo atributo `INGRESSO.pdf_ref`, evitando que o PDF precise ser regerado a cada download |
+| **Cluster Kafka + UI de Mensageria** | Apache Kafka (KRaft) + Kafka UI (kafbat/kafka-ui, continuação mantida da Provectus Kafka-UI) | `infra/kafka/` (`docker-compose.yml`) | Barramento de streaming em tempo real para comunicação assíncrona entre serviços, com retenção configurada, particionamento por agregado e tópicos de falha (*Dead Letter Topics* — DLT). A UI permite inspecionar tópicos, partições, mensagens e *consumer lag* |
+| **Storage de Ingressos PDF** | Volume Docker nomeado (`ingressos-pdf`), montado em `/data/ingressos` no contêiner da Emissão | `docker-compose.yml` | Armazena os arquivos PDF imutáveis gerados na emissão, referenciados pelo atributo `INGRESSO.pdf_ref`, evitando que o PDF precise ser regerado a cada download |
 
 ### 4.2 Comunicação síncrona vs. assíncrona entre contêineres
 
@@ -697,7 +697,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 |---|---|
 | Documentação da Arquitetura C4 (Níveis 1, 2 e 3) | Concluída neste documento (US-04) |
 | Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Implementado na US-11: serviços gerados de `services/_template/` com as camadas da seção 5 (regras verificadas por ArchUnit), `/actuator/health`, logs em JSON e Flyway com migração base; gateway com roteamento HTTP e WebSocket, CORS e `503` para serviço indisponível; SPA com rotas, layout e cliente HTTP. Validação de JWT ainda não implementada (US-13/14) |
-| Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Keycloak) | Não implementado (previsto na US-09) |
+| Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, serviços, gateway e SPA) | Implementada na US-09: [`docker-compose.yml`](../docker-compose.yml) com healthcheck em todos os contêineres de longa duração e `depends_on` conforme o Nível 2, bancos isolados por serviço, tópicos e realm `eventflow` criados na subida; verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh). Os serviços ainda não usam Kafka, Redis nem Keycloak: as variáveis de conexão já são passadas e ficam reservadas para as histórias da R1 e R2 |
 | Implementação dos componentes de domínio, Outbox, consumidores Kafka e WebSocket | Não implementado (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 
 A implementação física dos contêineres e componentes descritos aqui será realizada a partir das histórias do épico E1 (fundação técnica) e dos épicos funcionais E2 a E8 no Trello. Este documento deverá ser atualizado nos Pacotes 3 e 4 caso ocorram ajustes de design durante o desenvolvimento.

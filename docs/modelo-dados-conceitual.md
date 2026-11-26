@@ -543,7 +543,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 
 | Item | Situação |
 |---|---|
-| Bancos por serviço e credenciais separadas | Não implementado |
+| Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
 | Migrações das entidades de domínio | Não implementado |
 | Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
 | Refresh tokens e cache no Redis | Não implementado |

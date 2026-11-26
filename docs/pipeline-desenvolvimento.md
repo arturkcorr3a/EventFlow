@@ -143,7 +143,7 @@ docker-compose.yml
 |---|---|
 | Workflows do GitHub Actions | Não implementado |
 | Projetos Spring Boot dos serviços, gateway e SPA | Implementados na US-11. Os comandos dos estágios 1 a 5 já rodam localmente: `./mvnw spotless:check checkstyle:check verify` (com JaCoCo exigindo 70% no pacote `domain` e Failsafe para os testes de integração com Testcontainers) e `docker build` em cada serviço; `npm run lint`, `npm test` e `npm run build` na SPA |
-| `docker-compose.yml` | Não implementado |
+| `docker-compose.yml` | Implementado na US-09. O estágio 6 pode rodar `docker compose up -d --wait` e [`scripts/check-environment.sh`](../scripts/check-environment.sh), que confere a saúde de todos os contêineres, `/actuator/health` de cada serviço, bancos, tópicos, realm do Keycloak, CORS e SPA. O `--full` do script (cenários destrutivos) fica fora da pipeline |
 | Proteção das branches no GitHub | Configurada no ruleset `Main Protection` para `main` e `develop`: PR obrigatório com 1 aprovação, descarte de aprovações antigas, sem force push, sem exclusão da branch e apenas squash ou merge commit. Falta exigir o check `ci-ok`, o que depende dos workflows |
 
 A implementação é feita pelas histórias do épico E1 (fundação técnica) no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os jobs reais.

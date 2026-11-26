@@ -36,3 +36,71 @@ Projeto integrador da disciplina de Construção de Software.
 | Processo de desenvolvimento (IA + SDD) | [`docs/processo-desenvolvimento-ia.md`](docs/processo-desenvolvimento-ia.md) |
 | Processo de GCS (branches, revisão, merge) | [`docs/processo-gcs.md`](docs/processo-gcs.md) |
 | Pipeline de desenvolvimento (CI/CD) | [`docs/pipeline-desenvolvimento.md`](docs/pipeline-desenvolvimento.md) |
+
+## Ambiente local
+
+Todo o sistema sobe com o [`docker-compose.yml`](docker-compose.yml) da raiz (US-09): PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, os cinco serviços, o API Gateway e a SPA.
+
+### Requisitos
+
+- Docker com o plugin Compose v2 ou mais recente.
+- Memória: o ambiente completo usa de 3,5 a 4,5 GB; recomenda-se reservar 6 GB ao Docker.
+- Portas livres no host: 3000, 5432, 6379, 8025, 1025, 8080 a 8085, 8090, 8180 e 9094.
+
+### Subir
+
+```bash
+cp .env.example .env          # só na primeira vez; senhas fictícias de desenvolvimento
+docker compose up -d --wait   # termina quando todos os contêineres estão saudáveis
+```
+
+A primeira subida constrói as imagens dos serviços (com o download das dependências Maven e npm) e baixa as imagens externas, o que leva alguns minutos. Com o cache do Docker, uma subida do zero leva cerca de 1 minuto e meio.
+
+Sem o `.env`, ou sem uma de suas senhas, o Compose recusa a subida e cita a variável que falta.
+
+### Verificar
+
+```bash
+scripts/check-environment.sh          # saúde, dependências, bancos, tópicos, realm, CORS e SPA
+scripts/check-environment.sh --full   # também derruba contêineres e recria volumes (apaga os dados locais)
+```
+
+O script confere o ambiente contra a spec [`ambiente-local`](openspec/specs/ambiente-local/spec.md) e para na primeira falha.
+
+### Acessar
+
+| Componente | Endereço | Acesso |
+|---|---|---|
+| SPA | http://localhost:3000 | — |
+| API Gateway | http://localhost:8080 | Rotas `/api/<servico>/**` e `/ws/**` |
+| Serviços | http://localhost:8081 (iam) a http://localhost:8085 (telemetria) | `/actuator/health` |
+| Keycloak (console e OIDC) | http://localhost:8180 | `KEYCLOAK_ADMIN_USER` e `KEYCLOAK_ADMIN_PASSWORD` do `.env`; realm `eventflow` |
+| Kafka UI | http://localhost:8090 | — |
+| Mailpit (e-mails recebidos) | http://localhost:8025 | SMTP em `localhost:1025` |
+| PostgreSQL | `localhost:5432` | Banco `<servico>_db`, usuário `<servico>`, senha `<SERVICO>_DB_PASSWORD` do `.env` |
+| Redis | `localhost:6379` | `REDIS_PASSWORD` do `.env` |
+| Kafka | `localhost:9094` (host) e `kafka:9092` (contêineres) | — |
+
+Detalhes de cada componente de infraestrutura (bancos, tópicos, realm e emissor dos tokens) estão em [`infra/README.md`](infra/README.md).
+
+### Desenvolver um serviço fora do contêiner
+
+Suba o serviço pelo Compose, que traz junto as dependências dele, e pare só o contêiner do serviço, que usa a mesma porta. Depois rode o serviço pela IDE ou pelo Maven, como no README de cada serviço:
+
+```bash
+docker compose up -d --wait inventario && docker compose stop inventario
+cd services/inventario && set -a && source .env.example && set +a && ./mvnw spring-boot:run
+```
+
+Para a SPA, `npm run dev` em `frontend/` usa a porta 5173, que o gateway do Compose já aceita no CORS.
+
+Para subir só a infraestrutura, sem nenhum serviço: `docker compose up -d --wait postgres redis kafka-init kafka-ui mailpit keycloak`.
+
+### Derrubar
+
+```bash
+docker compose down      # para e remove os contêineres; bancos, tópicos e realm são preservados
+docker compose down -v   # também apaga os volumes: a próxima subida recria tudo do zero
+```
+
+Mudanças em [`infra/postgres/init-databases.sh`](infra/postgres/init-databases.sh), nas senhas do `.env`, em [`infra/kafka/create-topics.sh`](infra/kafka/create-topics.sh) (partições ou retenção) ou em [`infra/keycloak/eventflow-realm.json`](infra/keycloak/eventflow-realm.json) só valem depois de um `docker compose down -v`.

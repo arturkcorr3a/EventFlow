@@ -269,7 +269,7 @@ A retenção dos tópicos de domínio é de 7 dias, e a das DLTs, de 14 dias, te
 
 ## 7. Criação dos tópicos
 
-Os tópicos não são criados automaticamente pelo broker (`auto.create.topics.enable=false`), para que um erro de digitação num produtor não crie um tópico novo em silêncio. No ambiente Docker Compose, um contêiner de inicialização cria os tópicos desta seção e suas DLTs na subida, com as partições e retenções da seção 3.1 (US-09).
+Os tópicos não são criados automaticamente pelo broker (`auto.create.topics.enable=false`), para que um erro de digitação num produtor não crie um tópico novo em silêncio. No ambiente Docker Compose, o contêiner de inicialização `kafka-init` executa [`infra/kafka/create-topics.sh`](../infra/kafka/create-topics.sh), que cria os tópicos desta seção e suas DLTs na subida, com as partições e retenções da seção 3.1 (US-09). A tabela abaixo e o script mudam juntos, no mesmo PR.
 
 | Tópico | Partições | `retention.ms` |
 |---|---|---|
@@ -288,7 +288,7 @@ Os testes de integração de produtores e consumidores usam o Kafka real via Tes
 | Item | Situação |
 |---|---|
 | Contrato dos tópicos e eventos | Definido neste documento |
-| Criação automática dos tópicos no Docker Compose | Prevista na US-09 |
+| Criação automática dos tópicos no Docker Compose | Implementada na US-09: contêiner `kafka-init` com [`infra/kafka/create-topics.sh`](../infra/kafka/create-topics.sh), verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh) |
 | Produtores (Outbox) e consumidores | Não implementados (US-31, US-32, US-34, US-36, US-37, US-41, US-42) |
 
 Este documento deve ser atualizado nos Pacotes 3 e 4 se a implementação mudar algum contrato.
