@@ -26,7 +26,7 @@ No ciclo SDD descrito em [`processo-desenvolvimento-ia.md`](processo-desenvolvim
 | Emissão | `services/emissao/` | `emissao_db` | Ingressos, notificações e validação de entrada |
 | Telemetria | `services/telemetria/` | `telemetria_db` | Eventos de navegação e métricas agregadas |
 
-O modelo é conceitual: mostra as entidades, os relacionamentos, os atributos que explicam as regras de negócio e as restrições que protegem essas regras. Os tipos são indicativos, e o esquema físico será definido nas migrações, que ficam no projeto de cada serviço. Os nomes de eventos Kafka citados vêm do backlog, e o contrato completo pertence à estrutura de mensageria (US-06).
+O modelo é conceitual: mostra as entidades, os relacionamentos, os atributos que explicam as regras de negócio e as restrições que protegem essas regras. Os tipos são indicativos, e o esquema físico será definido nas migrações, que ficam no projeto de cada serviço. Os nomes de eventos Kafka citados vêm do backlog, e o contrato completo pertence à [estrutura de mensageria](estrutura-mensageria-kafka.md) (US-06).
 
 Este documento descreve o modelo previsto e não afirma que os bancos já existam. A situação de cada item está na seção 13.
 
@@ -547,11 +547,11 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Migrações das entidades de domínio | Não implementado |
 | Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
 | Refresh tokens e cache no Redis | Não implementado |
-| Contrato dos eventos citados | Depende da US-06 |
+| Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 
 A implementação é feita pelas histórias dos épicos E1 a E8 no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os esquemas reais.
 
 ## 14. Relação com os demais documentos
 
-Este documento é item de configuração e segue o fluxo de [`processo-gcs.md`](processo-gcs.md). Por ser uma história de documentação do épico E0, a US-05 não passa pelo OpenSpec, conforme [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md). As specs de `openspec/specs/<modulo>/spec.md` e as migrações devem permanecer coerentes com este modelo. A [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) executa os testes que verificam as restrições descritas aqui. A arquitetura C4 (US-04) define os contêineres que usam estes bancos, e a estrutura de mensageria (US-06) define o contrato dos eventos.
+Este documento é item de configuração e segue o fluxo de [`processo-gcs.md`](processo-gcs.md). Por ser uma história de documentação do épico E0, a US-05 não passa pelo OpenSpec, conforme [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md). As specs de `openspec/specs/<modulo>/spec.md` e as migrações devem permanecer coerentes com este modelo. A [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) executa os testes que verificam as restrições descritas aqui. A arquitetura C4 (US-04) define os contêineres que usam estes bancos, e a [estrutura de mensageria](estrutura-mensageria-kafka.md) (US-06) define o contrato dos eventos.

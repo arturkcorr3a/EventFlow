@@ -167,7 +167,7 @@ flowchart TB
     FIN -->|"Webhook de pagamento<br/>[HTTP POST]"| APIGW
     CHK <-->|"Publica order.* (order.paid)<br/>Consome reservation.*<br/>[Kafka Protocol]"| KAFKA
 
-    EMI <-->|"Consome order.paid<br/>Publica ticket.issued<br/>[Kafka Protocol]"| KAFKA
+    EMI <-->|"Consome order.*, reservation.*<br/>e ticket.issued<br/>Publica ticket.issued<br/>[Kafka Protocol]"| KAFKA
     EMI -->|"Lê/grava<br/>[JDBC]"| PG_EMI
     EMI -->|"Persiste e lê arquivos PDF<br/>[I/O Volume]"| PDFSTORE
     EMI -->|"Envia comprovante e PDF<br/>[SMTP]"| MAIL
@@ -200,11 +200,11 @@ A arquitetura combina chamadas síncronas (onde o usuário precisa de confirmaç
 |---|---|---|---|
 | SPA | API Gateway → Microsserviços | Síncrono (`HTTPS / REST`) | Operações iniciadas pelo usuário (login, consulta ao catálogo, reserva de assento, criação/pagamento de pedido, download de PDF e leitura de painéis) |
 | Checkout | Inventário | Síncrono (`HTTP / REST`) ou validação de estado da Reserva | Ao criar o pedido a partir de um `reserva_id`, o Checkout valida/obtém os dados da reserva ativa (assentos, lote, valor e `expira_em`) para copiá-los ao `PEDIDO` (seção 8.1) |
-| Inventário | Kafka → Checkout, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled` / tópicos de reservas) |
-| Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento (`order.paid` / `pagamentos-confirmados`, `pagamentos-recusados`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
-| Emissão | Kafka → Telemetria (e interno) | Assíncrono (`Kafka`) | Publicação via Outbox de `ticket.issued` (`ingressos-emitidos`) após geração do PDF e do QR Code |
+| Inventário | Kafka → Checkout, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published` no tópico `inventario.eventos`; `reservation.created`, `reservation.expired` e `reservation.cancelled` no tópico `inventario.reservas`) |
+| Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento no tópico `checkout.pedidos` (`order.status-changed`, inclusive a recusa de pagamento, e `order.paid`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
+| Emissão | Kafka → Telemetria e a própria Emissão | Assíncrono (`Kafka`) | Publicação via Outbox de `ticket.issued` no tópico `emissao.ingressos` após geração do PDF e do QR Code |
 | Emissão | SPA (via API Gateway) | Assíncrono bidirecional (`WebSocket`) | Push em tempo real para o navegador do comprador assim que o pagamento é processado e o ingresso emitido (US-37) |
-| SPA | Telemetria → Kafka | Assíncrono (`HTTP 202` → `Kafka`) | Coleta não-bloqueante de cliques e navegação do usuário (US-41), escrita diretamente no tópico de navegação sem passar por banco relacional antes do broker |
+| SPA | Telemetria → Kafka | Assíncrono (`HTTP 202` → `Kafka`) | Coleta não-bloqueante de cliques e navegação do usuário (US-41), escrita diretamente no tópico `telemetria.navegacao` sem passar por banco relacional antes do broker |
 
 ---
 
@@ -678,7 +678,7 @@ sequenceDiagram
 
 ## 8. Decisões arquiteturais e alinhamento entre documentos
 
-Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para responder aos pontos de integração com o Modelo de Dados Conceitual (`US-05` — [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md)) e a Estrutura de Mensageria do Kafka (`US-06` — `estrutura-mensageria-kafka.md`):
+Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para responder aos pontos de integração com o Modelo de Dados Conceitual (`US-05` — [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md)) e a Estrutura de Mensageria do Kafka (`US-06` — [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md)):
 
 | # | Ponto de decisão | Decisão adotada na Arquitetura C4 (US-04) |
 |---|---|---|
@@ -687,7 +687,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | 3 | **Localização do Servidor WebSocket** | O servidor WebSocket é executado dentro do **Serviço de Emissão e Notificações (`services/emissao`)**, roteado pelo API Gateway (`/ws/**`). Como a Emissão é o serviço que conclui o fluxo assíncrono pós-pagamento (geração do ingresso e envio de comprovante), manter o WebSocket nesse contêiner evita um microsserviço adicional apenas para repasse de mensagens. |
 | 4 | **Defesa em profundidade na autenticação JWT** | O **API Gateway** valida a assinatura e expiração do JWT na borda para rejeitar tráfego não autenticado cedo, e cada microsserviço atua como *OAuth2 Resource Server* validando localmente as *claims* (`sub` e papéis RBAC) via chaves públicas JWKS do Keycloak em cache, sem acoplamento síncrono com o Serviço de IAM. |
 | 5 | **Corrida entre pagamento tardio e expiração da reserva** (ponto 1 da seção 12 de `modelo-dados-conceitual.md`) | Se um webhook de aprovação de pagamento chegar após a reserva já ter expirado e transicionado o pedido para `EXPIRADO`, a Máquina de Estados do Pedido rejeita a transição para `PAGO` (registrando a rejeição em `HISTORICO_PEDIDO` com `aceita = false`) e aciona o fluxo compensatório de estorno junto ao gateway financeiro, preservando a garantia de zero sobre-venda. |
-| 6 | **Nomenclatura de eventos e tópicos Kafka** | Nas especificações e no modelo de dados (`US-05`), os tipos de evento (`eventType`) seguem a convenção canônica do backlog (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled`, `order.paid`, `ticket.issued`), transportados nos tópicos de domínio descritos no documento de mensageria Kafka (`US-06`), utilizando o identificador do agregado (`evento_id`, `reserva_id` ou `pedido_id`) como chave de partição para preservar a ordem causal. |
+| 6 | **Nomenclatura de eventos e tópicos Kafka** | Nas especificações e no modelo de dados (`US-05`), os tipos de evento (`eventType`) seguem a convenção canônica do backlog (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled`, `order.paid`, `ticket.issued`), transportados nos tópicos de domínio descritos no documento de mensageria Kafka (`US-06`), um tópico por agregado (`inventario.eventos`, `inventario.reservas`, `checkout.pedidos`, `emissao.ingressos`), utilizando o identificador do agregado (`evento_id`, `reserva_id` ou `pedido_id`) como chave de partição para preservar a ordem causal. |
 
 ---
 
@@ -709,5 +709,5 @@ A implementação física dos contêineres e componentes descritos aqui será re
 Este documento é um item de configuração do projeto e segue as regras de versionamento e revisão de [`processo-gcs.md`](processo-gcs.md). Por pertencer ao épico E0 (documentação de arquitetura), a história US-04 segue diretamente o fluxo de branch e Pull Request do GCS, conforme [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md).
 
 - **Modelo de Dados Conceitual (`docs/modelo-dados-conceitual.md` — US-05):** detalha as entidades de negócio e as tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) de cada um dos cinco bancos (`iam_db`, `inventario_db`, `checkout_db`, `emissao_db`, `telemetria_db`) representados no Nível 2 e manipulados pelos repositórios do Nível 3.
-- **Estrutura de Mensageria do Kafka (`US-06`):** especifica os tópicos, partições, grupos de consumo, *Dead Letter Topics* e payloads JSON que trafegam pelo cluster Apache Kafka representado nos Níveis 2 e 3.
+- **Estrutura de Mensageria do Kafka ([`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) — US-06):** especifica os tópicos, partições, grupos de consumo, *Dead Letter Topics* e payloads JSON que trafegam pelo cluster Apache Kafka representado nos Níveis 2 e 3.
 - **Pipeline de Desenvolvimento (`docs/pipeline-desenvolvimento.md` — US-07):** define os estágios automatizados de lint, compilação, testes unitários (cobertura ≥ 70% nos componentes de domínio do Nível 3), testes de integração com Testcontainers (PostgreSQL, Kafka e Redis do Nível 2), build de imagens Docker e *smoke test* via Docker Compose.
