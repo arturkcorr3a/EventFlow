@@ -1,0 +1,94 @@
+{
+  "realm": "eventflow",
+  "displayName": "EventFlow",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENTE",
+        "description": "Compra ingressos e acompanha os próprios pedidos"
+      },
+      {
+        "name": "ORGANIZADOR",
+        "description": "Cadastra eventos, setores e lotes e acompanha as vendas dos próprios eventos"
+      },
+      {
+        "name": "OPERADOR",
+        "description": "Valida ingressos na entrada e acompanha o painel operacional"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Aprova organizadores, gerencia papéis e consulta a auditoria"
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "default-roles-eventflow",
+        "description": "Papéis de todo usuário novo",
+        "composite": true,
+        "composites": {
+          "realm": ["CLIENTE", "offline_access", "uma_authorization"]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-eventflow"
+  },
+  "clients": [
+    {
+      "clientId": "eventflow-spa",
+      "name": "EventFlow SPA",
+      "description": "SPA (cliente público, fluxo de código com PKCE)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*", "http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:3000", "http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "eventflow-iam",
+      "name": "EventFlow IAM",
+      "description": "Serviço de IAM (cliente confidencial): login em nome da SPA e administração de usuários e papéis",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_IAM_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-eventflow-iam",
+      "enabled": true,
+      "serviceAccountClientId": "eventflow-iam",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users"]
+      }
+    }
+  ]
+}
