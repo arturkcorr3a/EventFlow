@@ -4,7 +4,7 @@
 #
 # Secrets come from .env and have no default (${VAR:?}), so a missing one stops the
 # startup naming the variable. Design decisions in
-# openspec/changes/archive/*-us-09-ambiente-docker-compose/design.md.
+# openspec/changes/archive/2026-11-26-us-09-ambiente-docker-compose/design.md.
 name: eventflow
 
 # JWT validation (US-13/14): the issuer is the host address the browser uses, the keys

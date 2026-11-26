@@ -13,7 +13,7 @@ Critérios de aceitação da história:
 ## What Changes
 
 - `docker-compose.yml` na raiz com PostgreSQL (um banco e um usuário por serviço, mais o banco do Keycloak), Redis, Kafka em modo KRaft, Kafka UI, Mailpit (simulador de SMTP), Keycloak, os cinco serviços, o API Gateway e a SPA.
-- Configurações de infraestrutura em `infra/`: script de criação dos bancos e usuários, script de criação dos tópicos conforme [`docs/estrutura-mensageria-kafka.md`](../../../docs/estrutura-mensageria-kafka.md) (US-06) e arquivo do realm `eventflow` do Keycloak, com os papéis `CLIENTE`, `ORGANIZADOR`, `OPERADOR` e `ADMIN` e os clientes da SPA e do IAM.
+- Configurações de infraestrutura em `infra/`: script de criação dos bancos e usuários, script de criação dos tópicos conforme [`docs/estrutura-mensageria-kafka.md`](../../../../docs/estrutura-mensageria-kafka.md) (US-06) e arquivo do realm `eventflow` do Keycloak, com os papéis `CLIENTE`, `ORGANIZADOR`, `OPERADOR` e `ADMIN` e os clientes da SPA e do IAM.
 - Healthcheck em todos os contêineres de longa duração e `depends_on` com `condition: service_healthy` (ou `service_completed_successfully` para os contêineres de inicialização). Cada serviço declara as dependências previstas na arquitetura C4, e não só as que o código usa hoje.
 - Dockerfiles do modelo, dos cinco serviços e do gateway: `curl` instalado no estágio de runtime e instrução `HEALTHCHECK` sobre `/actuator/health`. Na SPA, `HEALTHCHECK` com o `wget` já presente na imagem do Nginx.
 - `.env.example` na raiz com todas as variáveis do Compose e valores fictícios de desenvolvimento.
