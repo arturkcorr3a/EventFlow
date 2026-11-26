@@ -1,0 +1,67 @@
+:root {
+  --text: #1f1d24;
+  --text-muted: #5f5a6b;
+  --background: #ffffff;
+  --border: #e5e4e7;
+  --accent: #5b2bd6;
+
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--background);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f2f0f5;
+    --text-muted: #a9a3b5;
+    --background: #16141a;
+    --border: #2e2b35;
+    --accent: #a98bff;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.header a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.header a.active {
+  color: var(--accent);
+}
+
+.header .brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.content {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.notice {
+  color: var(--text-muted);
+}
