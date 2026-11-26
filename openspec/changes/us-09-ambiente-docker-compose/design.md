@@ -47,16 +47,16 @@ Alternativas consideradas:
 
 ### D2. Versões das imagens externas
 
-As tags são fixadas na versão menor, para que a subida seja reproduzível. Ao implementar, confirmar que cada tag existe e escolher a versão de correção mais recente da linha indicada.
+As tags são fixadas, para que a subida seja reproduzível. Em cada linha foi escolhida a versão mais recente que já tinha correções publicadas, evitando lançamentos `.0` de poucos dias.
 
-| Componente | Imagem | Linha |
+| Componente | Imagem | Tag |
 |---|---|---|
-| PostgreSQL | `postgres` | `18-alpine` (a mesma dos testes de integração) |
-| Redis | `redis` | `8-alpine` |
-| Kafka | `apache/kafka` | `4.1.x` (imagem oficial, KRaft) |
-| UI de mensageria | `ghcr.io/kafbat/kafka-ui` | `v1.x` |
-| Keycloak | `quay.io/keycloak/keycloak` | `26.x` |
-| SMTP | `axllent/mailpit` | `v1.x` |
+| PostgreSQL | `postgres` | `18.7-alpine` (mesma linha 18 dos testes de integração) |
+| Redis | `redis` | `8.10-alpine` |
+| Kafka | `apache/kafka` | `4.3.2` (imagem oficial, KRaft) |
+| UI de mensageria | `ghcr.io/kafbat/kafka-ui` | `v1.5.0` |
+| Keycloak | `quay.io/keycloak/keycloak` | `26.8.2` |
+| SMTP | `axllent/mailpit` | `v1.33` |
 
 A UI de mensageria escolhida é a kafbat/kafka-ui, continuação mantida da Provectus Kafka-UI citada na arquitetura C4, que não recebe atualizações desde 2023. A Redpanda Console foi descartada porque parte das funções depende de licença.
 
@@ -158,7 +158,7 @@ Portas publicadas no host:
 
 A SPA usa a porta 3000, e não a 5173, para não disputar a porta com o servidor de desenvolvimento do Vite. `CORS_ALLOWED_ORIGINS` do gateway recebe as duas origens. `VITE_API_URL` é passado como `build.args` com `http://localhost:8080`, pois quem chama o gateway é o navegador, pelo host.
 
-Variáveis passadas aos serviços, além das do banco: `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, `REDIS_HOST`, `REDIS_PORT` e `REDIS_PASSWORD` (IAM e Inventário), `KEYCLOAK_ISSUER_URI` e `KEYCLOAK_JWK_SET_URI`, `SMTP_HOST` e `SMTP_PORT` (Emissão) e `PDF_STORAGE_DIR` (Emissão). Os nomes ficam registrados no README de cada serviço como "reservada para a US-xx", sem se tornarem obrigatórios em `RequiredEnvironmentVariables`.
+Variáveis passadas aos serviços, além das do banco: `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, `REDIS_HOST`, `REDIS_PORT` e `REDIS_PASSWORD` (IAM e Inventário), `KEYCLOAK_ISSUER_URI` e `KEYCLOAK_JWK_SET_URI` (todos, inclusive o gateway), `KEYCLOAK_URL`, `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET` (IAM, para o adaptador do Keycloak), `INVENTARIO_URL` (Checkout, para a consulta da reserva), `SMTP_HOST` e `SMTP_PORT` (Emissão) e `PDF_STORAGE_DIR` (Emissão). Os nomes ficam registrados no README de cada serviço como "reservada para a US-xx", sem se tornarem obrigatórios em `RequiredEnvironmentVariables`.
 
 ### D10. Redis com senha
 
@@ -187,7 +187,7 @@ Alternativa considerada: **testes com Testcontainers `ComposeContainer` num proj
 
 ## Risks / Trade-offs
 
-- [`docker compose up --wait` pode tratar como falha um contêiner que terminou, mesmo com código 0, conforme a versão do Compose] → Verificar com o Compose v5 instalado. Se ocorrer, os contêineres de inicialização ganham `restart: "no"` e o README e o *smoke test* passam a usar `--wait` com a lista de serviços de longa duração.
+- [`docker compose up --wait` pode tratar como falha um contêiner que terminou, mesmo com código 0, conforme a versão do Compose] → Verificado na implementação com o Compose v5.7: o `kafka-init` concluído com código 0 não faz o `--wait` falhar.
 - [Primeira subida lenta: build de seis imagens Maven, uma de Node e download das imagens externas] → O cache do Maven por `--mount=type=cache` nos Dockerfiles já reduz as subidas seguintes. O README avisa sobre o tempo da primeira vez. O `start_period` dos healthchecks cobre a inicialização da JVM e do Keycloak.
 - [Uso de memória com cerca de 15 contêineres, incluindo seis JVMs e o Keycloak] → O README indica a memória mínima recomendada para o Docker e como subir só a infraestrutura, rodando o serviço em desenvolvimento pelo host.
 - [Script de tópicos e documento de mensageria podem divergir] → O script referencia a seção 7 do documento, e o `check-environment.sh` compara partições e retenção com os valores esperados. Mudar um dos dois exige mudar o outro no mesmo PR (seção 10 do processo de GCS).
