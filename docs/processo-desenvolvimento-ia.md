@@ -214,4 +214,51 @@ Os agentes nunca aprovam PRs nem fazem merge em `develop`: a decisão final é s
 
 ## 8. Exemplo real de spec e resultado
 
-Pendente. Esta seção será preenchida com a primeira mudança OpenSpec concluída de ponta a ponta: o link para a proposta e o delta de spec gerados pelo agente, o PR com o código e os testes resultantes e a spec consolidada após o arquivamento.
+A primeira mudança concluída de ponta a ponta foi a da US-11 (esqueleto dos serviços, gateway e SPA), feita com o Claude Code.
+
+| Passo | Artefato |
+|---|---|
+| 1. Proposta | [`proposal.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/proposal.md), [`design.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/design.md) (decisões D1 a D12) e [`tasks.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/tasks.md) (24 tarefas) |
+| 1. Deltas de spec | [`servico-base`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/servico-base/spec.md), [`api-gateway`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/api-gateway/spec.md) e [`spa-base`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/spa-base/spec.md) |
+| 3 e 4. Código, testes e revisão | [PR #9](https://github.com/arturkcorr3a/EventFlow/pull/9) |
+| 5. Specs consolidadas | [`openspec/specs/servico-base`](../openspec/specs/servico-base/spec.md), [`openspec/specs/api-gateway`](../openspec/specs/api-gateway/spec.md) e [`openspec/specs/spa-base`](../openspec/specs/spa-base/spec.md) |
+
+Um requisito da spec `api-gateway` e o teste que verifica um dos seus cenários:
+
+```markdown
+### Requirement: Roteamento HTTP por prefixo
+O gateway DEVE (MUST) encaminhar toda requisição cujo caminho comece com `/api/iam/`, [...]
+preservando método, caminho, query string, cabeçalhos e corpo [...]
+
+#### Scenario: Cabeçalhos de autenticação e idempotência preservados
+- **QUANDO** a SPA faz `POST /api/checkout/pedidos` com os cabeçalhos `Authorization` e `Idempotency-Key` e um corpo JSON
+- **ENTÃO** o Checkout recebe os dois cabeçalhos e o corpo sem alteração
+```
+
+```java
+// services/gateway/src/test/java/br/pucrs/eventflow/gateway/RoutingTest.java
+@Test
+void authorizationIdempotencyHeadersAndBodyArePreserved() throws Exception {
+  WireMockServer checkout = SERVICES.get("checkout");
+  checkout.stubFor(post(urlEqualTo("/api/checkout/pedidos")).willReturn(aResponse()));
+  String body = "{\"reservaId\":\"r-1\"}";
+
+  send(
+      request("/api/checkout/pedidos")
+          .header("Authorization", "Bearer test-token")
+          .header("Idempotency-Key", "key-123")
+          .header("Content-Type", "application/json")
+          .POST(HttpRequest.BodyPublishers.ofString(body)));
+
+  checkout.verify(
+      postRequestedFor(urlEqualTo("/api/checkout/pedidos"))
+          .withHeader("Authorization", equalTo("Bearer test-token"))
+          .withHeader("Idempotency-Key", equalTo("key-123"))
+          .withRequestBody(equalToJson(body)));
+}
+```
+
+Lições da primeira mudança:
+
+- A implementação revelou um ponto que o design não previa: o Spring Boot não falha com variável de ambiente ausente. A decisão D5 foi atualizada no próprio `design.md` antes do arquivamento, mantendo spec, design e código coerentes.
+- A revisão do grupo aconteceu no PR do código, e não antes dele, como prevê o passo 2. Nas próximas histórias, a proposta deve ser revisada antes da implementação.
