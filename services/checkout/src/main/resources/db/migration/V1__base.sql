@@ -1,0 +1,3 @@
+-- Base migration of the checkout service.
+-- Creates no objects: it starts the Flyway history so that the service tables
+-- come in from V2 onwards, in the stories that use them.

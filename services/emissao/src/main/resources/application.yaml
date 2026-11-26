@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: emissao
+  main:
+    banner-mode: off
+  datasource:
+    # No defaults: RequiredEnvironmentVariables refuses to start without them.
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Keeps the health check from hanging for 30 s (the default) when the database is down.
+      connection-timeout: 5000
+
+server:
+  port: ${PORT:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: ecs
