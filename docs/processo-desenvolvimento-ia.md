@@ -207,7 +207,7 @@ Os agentes nunca aprovam PRs nem fazem merge em `develop`: a decisão final é s
 
 ## 7. Specs utilizadas
 
-- **`openspec/config.yaml`**: define o schema `spec-driven` e, no campo `context`, o contexto compartilhado com os agentes (domínio de bilhetagem, stack, arquitetura de microsserviços, Keycloak, Kafka, padrões como Transactional Outbox e Idempotency-Key, convenções de código e testes). O campo ainda está vazio e deve ser preenchido antes da primeira proposta de código.
+- **`openspec/config.yaml`**: define o schema `spec-driven` e, no campo `context`, o contexto compartilhado com os agentes (domínio de bilhetagem, stack, arquitetura de microsserviços, Keycloak, Kafka, padrões como Transactional Outbox e Idempotency-Key, convenções de código e testes). O campo foi preenchido na US-11, a primeira mudança de código. Como o `openspec validate --strict` só reconhece as palavras normativas em inglês, cada requisito escreve "DEVE (MUST)" na primeira ocorrência.
 - **Comandos e skills `opsx`**: instruções que todo agente segue em cada passo (propor, atualizar, aplicar, sincronizar, arquivar), uma cópia por agente nas pastas da seção 6.
 - **`openspec/specs/<modulo>/spec.md`**: uma spec por módulo do enunciado.
 - **`openspec/changes/<id>/`**: uma mudança por história (ou parte de história) do backlog, nomeada com o identificador da história para manter a rastreabilidade (ex.: `us-23-reserva-assentos`).
