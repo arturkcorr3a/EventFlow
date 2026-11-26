@@ -13,8 +13,8 @@ No ciclo SDD descrito em [`processo-desenvolvimento-ia.md`](processo-desenvolvim
 | Plataforma de CI/CD | GitHub Actions |
 | Backend | Java com Spring Boot, um projeto por microsserviço |
 | Build | Maven (wrapper `./mvnw`) |
-| Lint | Spotless (formatação) e Checkstyle (estilo) |
-| Testes unitários | JUnit 5 e Mockito |
+| Lint | Spotless (formatação) e Checkstyle (estilo); ESLint na SPA |
+| Testes unitários | JUnit 5, Mockito e ArchUnit (regras de camadas); Vitest e Testing Library na SPA |
 | Testes de integração | Testcontainers (PostgreSQL, Kafka, Redis) |
 | Cobertura | JaCoCo, mínimo de 70% no pacote de domínio |
 | Contêineres | Docker (Dockerfile multi-stage por serviço) e Docker Compose |
@@ -76,7 +76,7 @@ flowchart LR
     P -->|merge em develop<br/>ou tag pacote-*| G([7. Publicação<br/>imagens no GHCR])
 ```
 
-Os estágios 1 a 5 rodam **por serviço**, numa matriz do GitHub Actions. Cada microsserviço (IAM, Inventário, Checkout, Emissão, Telemetria) e a SPA são um item da matriz, e o estágio 0 filtra a matriz para executar apenas os serviços cujos arquivos mudaram no PR. Os estágios 6 e 7 rodam uma vez para o sistema inteiro.
+Os estágios 1 a 5 rodam **por serviço**, numa matriz do GitHub Actions. Cada microsserviço (IAM, Inventário, Checkout, Emissão, Telemetria), o API Gateway e a SPA são um item da matriz, e o estágio 0 filtra a matriz para executar apenas os serviços cujos arquivos mudaram no PR. Os estágios 6 e 7 rodam uma vez para o sistema inteiro.
 
 Um PR só de documentação não altera nenhum serviço, então os estágios 1 a 6 são pulados, como prevê a seção 8 do processo de GCS. Para que isso não trave o merge, a proteção de branch exige um único check agregador, `ci-ok`, que passa quando todos os estágios aplicáveis passaram ou foram pulados por falta de mudança, e falha se qualquer um falhou.
 
@@ -123,13 +123,17 @@ A seção 6 do processo de GCS define a proteção de `main` e `develop`: merge 
     ├── ci.yml          # estágios 0 a 6 (PR e push em develop/main)
     ├── release.yml     # estágio 7 para tags pacote-* (imagens da entrega + GitHub Release)
     └── carga.yml       # testes de carga, disparo manual (bônus)
+scripts/
+└── new-service.sh      # gera um serviço a partir de services/_template/
 services/
+├── _template/          # modelo dos serviços de domínio (não é compilado diretamente)
+├── gateway/            # API Gateway (Spring Cloud Gateway)
 ├── iam/                # um projeto Spring Boot por serviço, cada um com mvnw e Dockerfile
 ├── inventario/
 ├── checkout/
 ├── emissao/
 └── telemetria/
-frontend/               # SPA
+frontend/               # SPA (React, Vite), com Dockerfile
 docker-compose.yml
 ```
 
@@ -138,7 +142,7 @@ docker-compose.yml
 | Item | Situação |
 |---|---|
 | Workflows do GitHub Actions | Não implementado |
-| Projetos Spring Boot dos serviços | Não implementado |
+| Projetos Spring Boot dos serviços, gateway e SPA | Implementados na US-11. Os comandos dos estágios 1 a 5 já rodam localmente: `./mvnw spotless:check checkstyle:check verify` (com JaCoCo exigindo 70% no pacote `domain` e Failsafe para os testes de integração com Testcontainers) e `docker build` em cada serviço; `npm run lint`, `npm test` e `npm run build` na SPA |
 | `docker-compose.yml` | Não implementado |
 | Proteção das branches no GitHub | Configurada no ruleset `Main Protection` para `main` e `develop`: PR obrigatório com 1 aprovação, descarte de aprovações antigas, sem force push, sem exclusão da branch e apenas squash ou merge commit. Falta exigir o check `ci-ok`, o que depende dos workflows |
 

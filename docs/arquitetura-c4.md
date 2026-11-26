@@ -13,8 +13,8 @@ No ciclo SDD descrito em [`processo-desenvolvimento-ia.md`](processo-desenvolvim
 | Item | Escolha arquitetural |
 |---|---|
 | Estilo arquitetural | Microsserviços orientados a eventos (REST + Kafka + WebSocket) |
-| Front-end | Single Page Application (SPA) em `frontend/` |
-| Borda e roteamento | API Gateway (ponto único de entrada para a SPA) |
+| Front-end | Single Page Application (SPA) em React com TypeScript (Vite), em `frontend/` |
+| Borda e roteamento | API Gateway com Spring Cloud Gateway em `services/gateway/` (ponto único de entrada para a SPA) |
 | Back-end | Java com Spring Boot, um projeto independente por microsserviço em `services/<nome>/` |
 | Identidade e acesso | Keycloak (OIDC / OAuth 2.0, tokens JWT stateless e RBAC) |
 | Persistência relacional | PostgreSQL, com isolamento de um banco por microsserviço (*Database per Service*) |
@@ -113,8 +113,8 @@ flowchart TB
     end
 
     subgraph FrontendLayer["Camada de Apresentação e Borda"]
-        SPA["<b>Single Page Application (SPA)</b><br/><i>[Contêiner: TypeScript / Framework Web]</i><br/>Interface para catálogo, mapa de assentos,<br/>checkout, ingressos e painéis em tempo real."]
-        APIGW["<b>API Gateway</b><br/><i>[Contêiner: Spring Cloud Gateway / Nginx]</i><br/>Ponto único de entrada HTTP e WebSocket;<br/>roteamento e validação transversal de JWT."]
+        SPA["<b>Single Page Application (SPA)</b><br/><i>[Contêiner: React / TypeScript]</i><br/>Interface para catálogo, mapa de assentos,<br/>checkout, ingressos e painéis em tempo real."]
+        APIGW["<b>API Gateway</b><br/><i>[Contêiner: Spring Cloud Gateway]</i><br/>Ponto único de entrada HTTP e WebSocket;<br/>roteamento e validação transversal de JWT."]
     end
 
     subgraph Microservices["Microsserviços de Domínio (Java / Spring Boot)"]
@@ -180,8 +180,8 @@ flowchart TB
 
 | Contêiner | Tecnologia | Diretório / Imagem | Responsabilidades principais |
 |---|---|---|---|
-| **Single Page Application (SPA)** | Aplicação Web SPA (servida via Nginx em produção/Compose) | `frontend/` | Renderiza a vitrine de eventos, o mapa interativo de assentos, o fluxo de checkout com geração de `Idempotency-Key`, a carteira de ingressos com download de PDF e os painéis em tempo real (Organizador e Operador). Mantém conexão WebSocket para receber atualizações instantâneas sem *polling* |
-| **API Gateway** | Spring Cloud Gateway (ou proxy reverso equivalente) | `infra/` ou `services/gateway/` | Ponto único de entrada da SPA; faz roteamento por prefixo de rota (`/api/iam`, `/api/inventario`, `/api/checkout`, `/api/emissao`, `/api/telemetria`), encaminha conexões WebSocket (`/ws/**`) e valida assinaturas JWT na borda |
+| **Single Page Application (SPA)** | React com TypeScript (Vite), servida via Nginx em produção/Compose | `frontend/` | Renderiza a vitrine de eventos, o mapa interativo de assentos, o fluxo de checkout com geração de `Idempotency-Key`, a carteira de ingressos com download de PDF e os painéis em tempo real (Organizador e Operador). Mantém conexão WebSocket para receber atualizações instantâneas sem *polling* |
+| **API Gateway** | Spring Cloud Gateway (variante reativa, que faz proxy de WebSocket) | `services/gateway/` | Ponto único de entrada da SPA; faz roteamento por prefixo de rota (`/api/iam`, `/api/inventario`, `/api/checkout`, `/api/emissao`, `/api/telemetria`) sem reescrever o caminho, encaminha conexões WebSocket (`/ws/**`), aplica a política de CORS e valida assinaturas JWT na borda |
 | **Serviço de IAM** | Java 21 + Spring Boot | `services/iam/` | Orquestra login/cadastro junto ao Keycloak, emite e revoga *refresh tokens* armazenados no Redis (`iam:refresh:<hash>`), mantém o cadastro e aprovação de organizadores (`ORGANIZADOR`) e grava registros imutáveis em `AUDITORIA_CREDENCIAL` |
 | **Serviço de Inventário** | Java 21 + Spring Boot | `services/inventario/` | Gerencia eventos, setores (numerados e pista), filas, assentos e lotes. Serve o catálogo com cache em Redis (`inventario:catalogo:*`), executa a alocação atômica de reservas com validade de 10 minutos, roda o *worker* de expiração e confirma a venda definitiva (`VENDIDO`) ao consumir `order.paid` |
 | **Serviço de Checkout** | Java 21 + Spring Boot | `services/checkout/` | Controla a máquina de estados finitos do pedido (`CRIADO`, `RESERVADO`, `AGUARDANDO`, `PAGO`, `EXPIRADO`), valida `Idempotency-Key` via `CHAVE_IDEMPOTENCIA`, integra o simulador de gateway financeiro (envio e webhook) e publica eventos de pedido/pagamento via *Transactional Outbox* |
@@ -696,7 +696,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | Item | Situação |
 |---|---|
 | Documentação da Arquitetura C4 (Níveis 1, 2 e 3) | Concluída neste documento (US-04) |
-| Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Não implementado (previsto na US-11) |
+| Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Implementado na US-11: serviços gerados de `services/_template/` com as camadas da seção 5 (regras verificadas por ArchUnit), `/actuator/health`, logs em JSON e Flyway com migração base; gateway com roteamento HTTP e WebSocket, CORS e `503` para serviço indisponível; SPA com rotas, layout e cliente HTTP. Validação de JWT ainda não implementada (US-13/14) |
 | Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Keycloak) | Não implementado (previsto na US-09) |
 | Implementação dos componentes de domínio, Outbox, consumidores Kafka e WebSocket | Não implementado (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 
