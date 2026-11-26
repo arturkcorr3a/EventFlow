@@ -82,7 +82,7 @@ Uma história está **pronta** quando:
 
 - todos os critérios de aceitação do cartão são atendidos e o checklist `Tasks` está completo;
 - o PR foi aprovado por outro integrante, o check `ci-ok` passou e o squash merge em `develop` foi feito, conforme o processo de GCS;
-- para histórias de código, os cenários da spec viraram testes automatizados, a cobertura de domínio continua ≥ 70% e a mudança OpenSpec foi arquivada (seção 5, passo 5);
+- para histórias de código, os cenários da spec viraram testes automatizados, a cobertura de domínio continua ≥ 70% e a mudança OpenSpec foi arquivada no mesmo PR do código (seção 5, passo 4);
 - os documentos dos pacotes 1 e 2 afetados pela história foram atualizados no mesmo PR;
 - o cartão do Trello registra os links dos PRs e está com a etiqueta **Concluída**.
 
@@ -147,9 +147,10 @@ flowchart LR
     B --> C[2. Revisão da spec<br/>pelo grupo]
     C -->|ajustes| B
     C -->|aprovada| D[3. Implementação<br/>pelo agente]
-    D --> E[4. Verificação<br/>testes + PR + CI]
+    D --> F[4. Arquivamento na branch<br/>deltas → specs/]
+    F --> E[5. Verificação<br/>testes + PR + CI + revisão]
     E -->|falhou| D
-    E -->|merge em develop| F[5. Arquivamento<br/>deltas → specs/]
+    E -->|aprovado| G([merge em develop])
 ```
 
 Histórias só de documentação (como as do épico E0) não passam pelo OpenSpec: seguem direto o fluxo de branch, PR e revisão do processo de GCS.
@@ -169,13 +170,14 @@ Histórias só de documentação (como as do épico E0) não passam pelo OpenSpe
 - Testes são escritos a partir dos cenários: unitários para máquinas de estado e regras de domínio, integração com Testcontainers (PostgreSQL, Kafka, Redis).
 - O desenvolvedor acompanha, revisa o diff e corrige o rumo quando necessário.
 
-### Passo 4 — Verificação
-- PR para `develop`; o GitHub Actions executa a pipeline descrita em [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) (lint, compilação, testes e cobertura ≥ 70% de domínio).
-- Revisão de código por outro integrante (o agente também pode ser usado para revisão).
-
-### Passo 5 — Arquivamento (`/opsx:archive`)
-- Após o merge, o arquivamento aplica os deltas em `openspec/specs/` e move a mudança para `changes/archive/`. Para atualizar as specs principais sem arquivar, existe `/opsx:sync`.
+### Passo 4 — Arquivamento (`/opsx:archive`)
+- Com as tarefas concluídas, ainda na branch da história e antes de pedir a revisão, o arquivamento aplica os deltas em `openspec/specs/` e move a mudança para `changes/archive/`. Para atualizar as specs principais sem arquivar, existe `/opsx:sync`.
+- O arquivamento entra no mesmo PR do código, de modo que o merge leva código, testes e specs consolidadas juntos, sem um PR separado só para arquivar. Se a revisão pedir mudança de comportamento, as specs em `openspec/specs/` e a mudança arquivada são ajustadas na mesma branch.
 - As specs passam a descrever o comportamento atual do sistema e servem de base para as próximas propostas.
+
+### Passo 5 — Verificação
+- PR para `develop`; o GitHub Actions executa a pipeline descrita em [`pipeline-desenvolvimento.md`](pipeline-desenvolvimento.md) (lint, compilação, testes e cobertura ≥ 70% de domínio).
+- Revisão de código e das specs consolidadas por outro integrante (o agente também pode ser usado para revisão).
 
 ## 6. Ferramentas e agentes
 
@@ -220,8 +222,8 @@ A primeira mudança concluída de ponta a ponta foi a da US-11 (esqueleto dos se
 |---|---|
 | 1. Proposta | [`proposal.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/proposal.md), [`design.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/design.md) (decisões D1 a D12) e [`tasks.md`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/tasks.md) (24 tarefas) |
 | 1. Deltas de spec | [`servico-base`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/servico-base/spec.md), [`api-gateway`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/api-gateway/spec.md) e [`spa-base`](../openspec/changes/archive/2026-11-26-us-11-esqueleto-servicos-gateway-spa/specs/spa-base/spec.md) |
-| 3 e 4. Código, testes e revisão | [PR #9](https://github.com/arturkcorr3a/EventFlow/pull/9) |
-| 5. Specs consolidadas | [`openspec/specs/servico-base`](../openspec/specs/servico-base/spec.md), [`openspec/specs/api-gateway`](../openspec/specs/api-gateway/spec.md) e [`openspec/specs/spa-base`](../openspec/specs/spa-base/spec.md) |
+| 3 e 5. Código, testes e revisão | [PR #9](https://github.com/arturkcorr3a/EventFlow/pull/9) |
+| 4. Specs consolidadas | [`openspec/specs/servico-base`](../openspec/specs/servico-base/spec.md), [`openspec/specs/api-gateway`](../openspec/specs/api-gateway/spec.md) e [`openspec/specs/spa-base`](../openspec/specs/spa-base/spec.md) |
 
 Um requisito da spec `api-gateway` e o teste que verifica um dos seus cenários:
 
@@ -262,3 +264,4 @@ Lições da primeira mudança:
 
 - A implementação revelou um ponto que o design não previa: o Spring Boot não falha com variável de ambiente ausente. A decisão D5 foi atualizada no próprio `design.md` antes do arquivamento, mantendo spec, design e código coerentes.
 - A revisão do grupo aconteceu no PR do código, e não antes dele, como prevê o passo 2. Nas próximas histórias, a proposta deve ser revisada antes da implementação.
+- O arquivamento foi feito depois do merge, num PR separado (#10). A partir daí, o passo 4 passou a arquivar na branch da história, no mesmo PR do código.

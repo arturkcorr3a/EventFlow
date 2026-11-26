@@ -6,7 +6,7 @@
 
 A pipeline é o caminho automatizado que o código percorre desde o commit numa branch de tarefa até virar uma imagem Docker integrada e validada. Ela é a parte executada pela máquina do processo de GCS: as regras humanas (branches, revisão, merge, tags de entrega) ficam em [`processo-gcs.md`](processo-gcs.md), e a pipeline garante que nenhum código chegue a `develop` ou `main` sem passar por lint, compilação e testes.
 
-No ciclo SDD descrito em [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md), a pipeline corresponde ao **Passo 4 — Verificação**: os cenários QUANDO/ENTÃO das specs OpenSpec viram testes, e a pipeline os executa a cada PR.
+No ciclo SDD descrito em [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md), a pipeline corresponde ao **Passo 5 — Verificação**: os cenários QUANDO/ENTÃO das specs OpenSpec viram testes, e a pipeline os executa a cada PR.
 
 | Item | Escolha |
 |---|---|
