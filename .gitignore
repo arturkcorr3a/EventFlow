@@ -6,6 +6,7 @@ target/
 node_modules/
 dist/
 coverage/
+test-reports/
 *.tsbuildinfo
 
 # Variáveis de ambiente locais (os exemplos ficam em .env.example)
