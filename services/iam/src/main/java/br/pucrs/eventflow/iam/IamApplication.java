@@ -13,6 +13,6 @@ public class IamApplication {
    * @param args command-line arguments, passed on to Spring Boot
    */
   public static void main(String[] args) {
-    SpringApplication.run(IamApplication.class,args);
+    SpringApplication.run(IamApplication.class, args);
   }
 }

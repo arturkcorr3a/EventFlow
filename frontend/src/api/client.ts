@@ -83,6 +83,3 @@ async function readBody(response: Response): Promise<unknown> {
 
 /** Client configured with the gateway URL defined at build time (VITE_API_URL). */
 export const api = createHttpClient(import.meta.env.VITE_API_URL ?? 'http://localhost:8080')
-
-// Deliberate ESLint violation to validate the CI pipeline (never merged).
-export const brokenLint: any = 1
