@@ -39,8 +39,8 @@ Os grupos 1 a 5 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 ## 8. Verificação integrada
 
-- [ ] 8.1 Publicar a branch, abrir o PR `chore: US-10 criar pipeline de CI` para `develop` e verificar que todos os jobs rodam para os sete componentes (o PR altera `.github/workflows/`), que o comentário de cobertura aparece e que `ci-ok` passa
-- [ ] 8.2 Em uma branch descartável com PR em rascunho, provocar cada falha (formatação Java, ESLint, compilação, teste unitário, `*IT`, cobertura abaixo de 70%, Dockerfile quebrado, título fora do formato, PR só de `docs/`) e verificar que cada uma reprova o estágio e o `ci-ok` esperados e que o comentário de cobertura é atualizado sem duplicar; registrar os links das execuções no PR da US-10, fechar o PR e apagar a branch
+- [x] 8.1 Publicar a branch, abrir o PR `chore: US-10 criar pipeline de CI` para `develop` e verificar que todos os jobs rodam para os sete componentes (o PR altera `.github/workflows/`), que o comentário de cobertura aparece e que `ci-ok` passa
+- [x] 8.2 Em uma branch descartável com PR em rascunho, provocar cada falha (formatação Java, ESLint, compilação, teste unitário, `*IT`, cobertura abaixo de 70%, Dockerfile quebrado, título fora do formato) e verificar que cada uma reprova o estágio e o `ci-ok` esperados e que o comentário de cobertura é atualizado sem duplicar; registrar os links das execuções no PR da US-10, fechar o PR e apagar a branch
 - [x] 8.3 Rodar `openspec validate us-10-pipeline-ci --strict` e verificar que a mudança é válida
 
 ## Workflow follow-up
@@ -49,5 +49,6 @@ Os grupos 1 a 5 correspondem aos itens do checklist `Tasks` do cartão no Trello
 - Arquivar a mudança com `/opsx:archive` na própria branch, como último commit antes do merge, e incluir no mesmo PR.
 - Marcar US-10.1 a US-10.5 no checklist do Trello conforme os grupos forem concluídos, colocar a etiqueta **Em revisão** e registrar o link do PR no cartão.
 - Depois do merge: conferir a publicação das imagens no GHCR com as tags `develop` e `sha-<7>`.
+- Depois do merge: abrir um PR só de `docs/` (todos os estágios por componente pulados e `ci-ok` verde) e um PR que altere um único serviço (matriz só com ele). Antes do merge isso não é verificável: um PR a partir de `develop` usa o workflow de `develop`, que ainda não existe, e qualquer PR a partir desta branch altera `.github/workflows/` e roda a matriz inteira. A seleção foi verificada localmente com `scripts/ci-components.sh`.
 - Depois do merge do PR #11 (US-09): adicionar o job `smoke-test` (estágio 6) e trocar o `needs` do `publish` para ele, resolvendo o `TODO` do `ci.yml`.
 - Na próxima tag `pacote-*`: conferir as imagens da entrega e a GitHub Release.
