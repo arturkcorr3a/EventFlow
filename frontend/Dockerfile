@@ -7,6 +7,8 @@ COPY . .
 ARG VITE_API_URL=http://localhost:8080
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
+# Deliberate image build failure to validate the CI pipeline (never merged)
+RUN false
 
 # Runtime: static files served by Nginx, falling back to index.html.
 FROM nginx:1.29-alpine
