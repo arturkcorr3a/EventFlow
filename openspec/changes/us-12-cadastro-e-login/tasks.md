@@ -8,7 +8,7 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 - [x] 1.2 Habilitar no realm `registrationAllowed`, `registrationEmailAsUsername` e a internacionalização com `defaultLocale` `pt-BR` (D1), em commit separado. Verificar que o JSON é válido (`python3 -m json.tool`) e que o diff mexe só nesses atributos
 - [x] 1.3 Criar em `services/iam` o `KeycloakRealmIT` (D7): Keycloak 26.8.2 em Testcontainers com o realm montado. Cenários: cadastro pelo formulário gera usuário com papel `CLIENTE` e sem `ORGANIZADOR`, `OPERADOR` nem `ADMIN`; e-mail repetido é recusado sem criar conta; login com code challenge S256 e troca com code verifier devolve access token `RS256` com o `iss` do realm e `realm_access.roles` contendo `CLIENTE`; e-mail inexistente e senha errada exibem a mesma mensagem. Verificar com `./mvnw verify -Dit.test=KeycloakRealmIT`
 - [x] 1.4 Acrescentar ao `KeycloakRealmIT` o caso que estoura o limite de tentativas da proteção contra força bruta e compara a mensagem com a de credenciais inválidas. Se divergir, ajustar a configuração de brute force no realm e registrar no `design.md`. Verificar com o mesmo comando
-- [ ] 1.5 Documentar em `infra/README.md` como subir só o Keycloak com o realm por `docker run`, enquanto o PR #14 não entra. Verificar executando o comando documentado e abrindo `http://localhost:8180/realms/eventflow/account`
+- [x] 1.5 Documentar em `infra/keycloak/README.md` (arquivo novo, porque o `infra/README.md` é reescrito pelo PR #14) o que a US-12 configura no realm e como subir só o Keycloak por `docker run`. Verificar executando o comando documentado e abrindo `http://localhost:8180/realms/eventflow/account`
 
 ## 2. Perfil do usuário no IAM (base para US-12.4)
 
@@ -47,4 +47,5 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 - Arquivar a mudança com `/opsx:archive` na própria branch, como último commit antes de pedir revisão (specs consolidadas em `openspec/specs/` e mudança em `changes/archive/`).
 - Depois do merge do PR #14 (US-09), rebasear sobre `origin/develop`. O commit do item 1.1 deve ficar vazio.
+- No mesmo rebase, corrigir na tabela do realm do `infra/README.md` (vindo da US-09) as linhas "Cadastro pela tela do Keycloak: Desabilitado, o cadastro passa pelo IAM" e "direct access grants para o IAM coordenar o login", e apontar para `infra/keycloak/README.md` (D8.1).
 - Abrir o PR para `develop` com o template do repositório e o link do cartão. Registrar a branch e o PR no cartão do Trello e marcar os itens US-12.1 a US-12.4 do checklist.
