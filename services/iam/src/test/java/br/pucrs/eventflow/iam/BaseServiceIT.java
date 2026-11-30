@@ -146,6 +146,10 @@ class BaseServiceIT {
     args.add("--DB_USER=" + pg.getUsername());
     args.add("--DB_PASSWORD=" + pg.getPassword());
     args.add("--PORT=0");
+    // Only read when a request carries a token, which none of these scenarios sends.
+    args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
+    args.add(
+        "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs");
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(IamApplication.class).run(args.toArray(String[]::new));

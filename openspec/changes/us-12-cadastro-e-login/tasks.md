@@ -12,8 +12,8 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 ## 2. Perfil do usuário no IAM (base para US-12.4)
 
-- [ ] 2.1 Adicionar ao `services/iam/pom.xml` os starters `spring-boot-starter-security-oauth2-resource-server` e `spring-boot-starter-security-oauth2-resource-server-test`. Verificar com `./mvnw -B compile`
-- [ ] 2.2 Configurar `issuer-uri`/`jwk-set-uri` a partir de `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI`, incluí-las em `RequiredEnvironmentVariables` e `.env.example`, e criar `config/SecurityConfig` (D4). Atualizar `RequiredEnvironmentVariablesTest` e `BaseServiceIT` para fornecer as novas variáveis. Verificar com `./mvnw verify`: os cenários de `servico-base`, inclusive health público, continuam passando
+- [x] 2.1 Adicionar ao `services/iam/pom.xml` os starters `spring-boot-starter-security-oauth2-resource-server` e `spring-boot-starter-security-oauth2-resource-server-test`. Verificar com `./mvnw -B compile`
+- [x] 2.2 Configurar `issuer-uri`/`jwk-set-uri` a partir de `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI`, incluí-las em `RequiredEnvironmentVariables` e `.env.example`, e criar `config/SecurityConfig` (D4). Atualizar `RequiredEnvironmentVariablesTest` e `BaseServiceIT` para fornecer as novas variáveis. Verificar com `./mvnw verify`: os cenários de `servico-base`, inclusive health público, continuam passando
 - [ ] 2.3 Criar `V2__usuario.sql` (D5). Verificar com um IT que a tabela existe após a subida e que `keycloak_id` e `email` são únicos
 - [ ] 2.4 Implementar em `domain` `Usuario`, `EstadoUsuario` e `Papel` (com o filtro dos papéis da plataforma), com testes unitários. Verificar com `./mvnw test`, com `ArchitectureTest` verde e cobertura do `domain` ≥ 70% no relatório do JaCoCo
 - [ ] 2.5 Implementar `application/UsuarioService` e a porta `UsuarioRepository`, com teste unitário (Mockito) de criação e de atualização. Verificar com `./mvnw test`

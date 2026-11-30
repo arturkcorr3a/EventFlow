@@ -18,6 +18,23 @@ class RequiredEnvironmentVariablesTest {
         .satisfies(error -> assertThat(messageChain(error)).contains("DB_URL"));
   }
 
+  @Test
+  void refusesToStartWithoutKeycloakAddressesNamingThem() {
+    assertThatThrownBy(
+            () ->
+                new SpringApplicationBuilder(IamApplication.class)
+                    .run(
+                        "--DB_URL=jdbc:postgresql://localhost:5432/iam_db",
+                        "--DB_USER=user",
+                        "--DB_PASSWORD=password",
+                        "--PORT=0"))
+        .satisfies(
+            error ->
+                assertThat(messageChain(error))
+                    .contains("KEYCLOAK_ISSUER_URI")
+                    .contains("KEYCLOAK_JWK_SET_URI"));
+  }
+
   private static String messageChain(Throwable error) {
     StringBuilder messages = new StringBuilder();
     for (Throwable current = error; current != null; current = current.getCause()) {
