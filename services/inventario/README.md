@@ -64,3 +64,5 @@ Os logs saem em JSON (formato ECS), uma linha por entrada.
 | `./mvnw test` | Testes unitários e regras de arquitetura |
 | `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio |
 | `docker build -t eventflow-inventario .` | Imagem do serviço |
+
+<!-- PR de teste da US-10, não integrar -->
