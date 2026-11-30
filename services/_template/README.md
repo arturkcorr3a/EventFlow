@@ -35,16 +35,19 @@ As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo 
 
 ## Executar localmente
 
-Até o `docker-compose.yml` da US-09, suba um PostgreSQL só para este serviço:
+O [`docker-compose.yml`](../../docker-compose.yml) da raiz sobe o serviço com o banco e as demais dependências (passo a passo no [README da raiz](../../README.md#ambiente-local)):
 
 ```bash
-docker run -d --name __service__-db -p 5432:5432 \
-  -e POSTGRES_DB=__service___db -e POSTGRES_USER=__service__ -e POSTGRES_PASSWORD=troque-esta-senha \
-  postgres:18-alpine
+docker compose up -d --wait __service__
+curl http://localhost:__port__/actuator/health
+```
 
+Para rodar o serviço fora do contêiner (pela IDE ou com o Maven), suba as dependências pelo Compose e pare o contêiner do serviço, que usa a mesma porta. O [`.env.example`](.env.example) já aponta para o PostgreSQL do Compose:
+
+```bash
+docker compose up -d --wait __service__ && docker compose stop __service__
 set -a; source .env.example; set +a
 ./mvnw spring-boot:run
-curl http://localhost:__port__/actuator/health
 ```
 
 Os logs saem em JSON (formato ECS), uma linha por entrada.
