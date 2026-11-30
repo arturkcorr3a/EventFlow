@@ -14,13 +14,13 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 - [x] 2.1 Adicionar ao `services/iam/pom.xml` os starters `spring-boot-starter-security-oauth2-resource-server` e `spring-boot-starter-security-oauth2-resource-server-test`. Verificar com `./mvnw -B compile`
 - [x] 2.2 Configurar `issuer-uri`/`jwk-set-uri` a partir de `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI`, incluí-las em `RequiredEnvironmentVariables` e `.env.example`, e criar `config/SecurityConfig` (D4). Atualizar `RequiredEnvironmentVariablesTest` e `BaseServiceIT` para fornecer as novas variáveis. Verificar com `./mvnw verify`: os cenários de `servico-base`, inclusive health público, continuam passando
-- [ ] 2.3 Criar `V2__usuario.sql` (D5). Verificar com um IT que a tabela existe após a subida e que `keycloak_id` e `email` são únicos
-- [ ] 2.4 Implementar em `domain` `Usuario`, `EstadoUsuario` e `Papel` (com o filtro dos papéis da plataforma), com testes unitários. Verificar com `./mvnw test`, com `ArchitectureTest` verde e cobertura do `domain` ≥ 70% no relatório do JaCoCo
-- [ ] 2.5 Implementar `application/UsuarioService` e a porta `UsuarioRepository`, com teste unitário (Mockito) de criação e de atualização. Verificar com `./mvnw test`
-- [ ] 2.6 Implementar `persistence/JdbcUsuarioRepository` com upsert por `keycloak_id`. Verificar com um IT em Testcontainers: duas sincronizações do mesmo `sub` deixam uma única linha com o mesmo `id` e `criado_em`, e a segunda atualiza o nome
-- [ ] 2.7 Implementar `api/PerfilController` (`GET /api/iam/me`) e um teste `@WebMvcTest` com `jwt()` cobrindo o mapeamento de `sub`, `name`, `email` e papéis, e a omissão de `offline_access` e `default-roles-eventflow`. Verificar com `./mvnw test`
-- [ ] 2.8 Criar o `PerfilIT` (D7) com servidor JWKS de teste e os cenários de `perfil-usuario`: primeiro acesso cria o perfil, chamadas repetidas não duplicam, nome alterado é atualizado, e sem token, token expirado, token de outra chave e token de outro emissor respondem `401` sem gravar nada. Verificar com `./mvnw verify`
-- [ ] 2.9 Atualizar `services/iam/README.md` com as novas variáveis, a rota `/api/iam/me` e como gerar um token local para testá-la. Verificar com `./mvnw -B spotless:check checkstyle:check verify` completo
+- [x] 2.3 Criar `V2__usuario.sql` (D5). Verificar com um IT que a tabela existe após a subida e que `keycloak_id` e `email` são únicos
+- [x] 2.4 Implementar em `domain` `Usuario`, `EstadoUsuario` e `Papel` (com o filtro dos papéis da plataforma), com testes unitários. Verificar com `./mvnw test`, com `ArchitectureTest` verde e cobertura do `domain` ≥ 70% no relatório do JaCoCo
+- [x] 2.5 Implementar `application/UsuarioService` e a porta `UsuarioRepository`, com teste unitário (Mockito) de criação e de atualização. Verificar com `./mvnw test`
+- [x] 2.6 Implementar `persistence/JdbcUsuarioRepository` com upsert por `keycloak_id`. Verificar com um IT em Testcontainers: duas sincronizações do mesmo `sub` deixam uma única linha com o mesmo `id` e `criado_em`, e a segunda atualiza o nome
+- [x] 2.7 Implementar `api/PerfilController` (`GET /api/iam/me`) e um teste `@WebMvcTest` com `jwt()` cobrindo o mapeamento de `sub`, `name`, `email` e papéis, e a omissão de `offline_access` e `default-roles-eventflow`. Verificar com `./mvnw test`
+- [x] 2.8 Criar o `PerfilIT` (D7) com servidor JWKS de teste e os cenários de `perfil-usuario`: primeiro acesso cria o perfil, chamadas repetidas não duplicam, nome alterado é atualizado, e sem token, token expirado, token de outra chave e token de outro emissor respondem `401` sem gravar nada. Verificar com `./mvnw verify`
+- [x] 2.9 Atualizar `services/iam/README.md` com as novas variáveis, a rota `/api/iam/me` e como gerar um token local para testá-la. Verificar com `./mvnw -B spotless:check checkstyle:check verify` completo
 
 ## 3. Login OIDC + PKCE na SPA (US-12.3)
 
