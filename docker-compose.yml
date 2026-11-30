@@ -1,4 +1,5 @@
 # Complete EventFlow environment (US-09). Usage in README.md:
+# PR de teste da US-10, não integrar
 #   cp .env.example .env
 #   docker compose up -d --wait
 #
