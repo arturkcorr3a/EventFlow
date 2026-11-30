@@ -344,7 +344,13 @@ jobs:
   publish:
     name: 7. Publicação (${{ matrix.name }})
     needs: [changes, smoke-test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.changes.outputs.components != '[]'
+    # always(): without it the implicit success() also checks indirect dependencies, and a
+    # stage skipped for lack of changes (integration tests in a SPA-only push) skips publish
+    if: >-
+      always()
+      && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+      && needs.changes.outputs.components != '[]'
+      && needs.smoke-test.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
