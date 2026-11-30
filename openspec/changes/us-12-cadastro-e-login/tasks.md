@@ -24,18 +24,18 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 ## 3. Login OIDC + PKCE na SPA (US-12.3)
 
-- [ ] 3.1 Instalar `oidc-client-ts@3.5.0` com versão fixa e criar `src/auth/config.ts` com `VITE_OIDC_AUTHORITY` e `VITE_OIDC_CLIENT_ID` e os padrões locais. Documentar em `frontend/.env.example` e declarar os tipos em `vite-env.d.ts`. Verificar com `npm run build`
-- [ ] 3.2 Criar `src/auth/AuthProvider.tsx` e `useAuth()` (D2, D3): `user` nulo com token expirado, `login(returnTo)`, `register(returnTo)` com `prompt=create` e `accessToken`, com `UserManager` injetável. Envolver o router em `main.tsx`. Verificar com teste Vitest usando `UserManager` real e metadados fixos: a URL de autorização contém `response_type=code`, `client_id=eventflow-spa`, `code_challenge` e `code_challenge_method=S256`
-- [ ] 3.3 Confirmar no Keycloak local que `prompt=create` abre o formulário de cadastro. Se não abrir, trocar `register` para o endpoint `/registrations` e registrar a escolha no `design.md` (Open Questions). Verificar manualmente com o Keycloak do item 1.5
-- [ ] 3.4 Criar a rota `/auth/callback` com `signinRedirectCallback()`, navegação para o `returnTo` (ou `/` quando ele é `/login` ou está ausente) e, em erro ou `state` desconhecido, ida para `/login` com "Não foi possível entrar. Tente novamente.". Verificar com testes Vitest de sucesso com retorno à origem, `/login` → `/`, parâmetro `error` e `state` desconhecido
-- [ ] 3.5 Testar a sessão: com usuário guardado não expirado, a SPA aparece autenticada após remontar (equivalente a recarregar); com token expirado, aparece não autenticada e não envia `Authorization`. Verificar com `npm test`
+- [x] 3.1 Instalar `oidc-client-ts@3.5.0` (versão travada no `package-lock.json`, com `^` no `package.json` como as demais dependências) e criar `src/auth/config.ts` com `VITE_OIDC_AUTHORITY` e `VITE_OIDC_CLIENT_ID` e os padrões locais. Documentar em `frontend/.env.example` e declarar os tipos em `vite-env.d.ts`. Verificar com `npm run build`
+- [x] 3.2 Criar `src/auth/AuthProvider.tsx` e `useAuth()` (D2, D3): `user` nulo com token expirado, `login(returnTo)`, `register(returnTo)` com `prompt=create` e `accessToken`, com `UserManager` injetável. Envolver o router em `main.tsx`. Verificar com teste Vitest usando `UserManager` real e metadados fixos: a URL de autorização contém `response_type=code`, `client_id=eventflow-spa`, `code_challenge` e `code_challenge_method=S256`
+- [x] 3.3 Confirmar no Keycloak local que `prompt=create` abre o formulário de cadastro. Se não abrir, trocar `register` para o endpoint `/registrations` e registrar a escolha no `design.md`. Verificado pelo `KeycloakRealmIT` e pelo Keycloak do item 1.5 com o `redirect_uri` da SPA (`kc-register-form`); o endpoint `/registrations` não foi necessário
+- [x] 3.4 Criar a rota `/auth/callback` com `signinRedirectCallback()`, navegação para o `returnTo` (ou `/` quando ele é `/login` ou está ausente) e, em erro ou `state` desconhecido, ida para `/login` com "Não foi possível entrar. Tente novamente.". Verificar com testes Vitest de sucesso com retorno à origem, `/login` → `/`, parâmetro `error` e `state` desconhecido
+- [x] 3.5 Testar a sessão: com usuário guardado não expirado, a SPA aparece autenticada após remontar (equivalente a recarregar); com token expirado, aparece não autenticada e não envia `Authorization`. Verificar com `npm test`
 
 ## 4. Telas de cadastro, login e perfil (US-12.4)
 
-- [ ] 4.1 Substituir a `LoginPage` provisória por uma com os botões "Entrar" e "Criar conta", que chamam `login`/`register` com a página de origem, e a mensagem de falha quando houver. Verificar com teste Vitest dos dois botões
-- [ ] 4.2 Criar a página `/perfil` ("Meu perfil"): autenticado, chama `api.request('/api/iam/me')` com `Authorization: Bearer` e exibe nome, e-mail, papéis e data de criação; sem sessão, mostra o convite com "Entrar" sem chamar a API; em falha, exibe "Não foi possível carregar o perfil.". Verificar com testes Vitest dos três cenários de "Página de perfil", com `fetch` falso
-- [ ] 4.3 Alterar o `Layout.tsx`: o último link mostra "Entrar" (`/login`) ou o nome do usuário (`/perfil`). Atualizar `routes.test.tsx` com as rotas `/perfil` e `/auth/callback` e os dois cenários de cabeçalho. Verificar com `npm run lint && npm test && npm run build`
-- [ ] 4.4 Atualizar `frontend/README.md` com as variáveis OIDC e como testar o login localmente. Verificar seguindo o roteiro do README
+- [x] 4.1 Substituir a `LoginPage` provisória por uma com os botões "Entrar" e "Criar conta", que chamam `login`/`register` com a página de origem, e a mensagem de falha quando houver. Verificar com teste Vitest dos dois botões
+- [x] 4.2 Criar a página `/perfil` ("Meu perfil"): autenticado, chama `api.request('/api/iam/me')` com `Authorization: Bearer` e exibe nome, e-mail, papéis e data de criação; sem sessão, mostra o convite com "Entrar" sem chamar a API; em falha, exibe "Não foi possível carregar o perfil.". Verificar com testes Vitest dos três cenários de "Página de perfil", com `fetch` falso
+- [x] 4.3 Alterar o `Layout.tsx`: o último link mostra "Entrar" (`/login`) ou o nome do usuário (`/perfil`). Atualizar `routes.test.tsx` com as rotas `/perfil` e `/auth/callback` e os dois cenários de cabeçalho. Verificar com `npm run lint && npm test && npm run build`
+- [x] 4.4 Atualizar `frontend/README.md` com as variáveis OIDC e como testar o login localmente. Verificar seguindo o roteiro do README
 
 ## 5. Documentação e verificação ponta a ponta
 

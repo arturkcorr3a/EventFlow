@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { useAuth } from '../auth/context'
+import type { LoginPageState } from '../pages/LoginPage'
 
 const LINKS = [
   { to: '/', label: 'Catálogo' },
@@ -6,11 +8,13 @@ const LINKS = [
   { to: '/organizador', label: 'Organizador' },
   { to: '/operador', label: 'Operador' },
   { to: '/admin', label: 'Administração' },
-  { to: '/login', label: 'Entrar' },
 ]
 
 /** Shared layout: header with the brand and navigation, and the current page as content. */
 export function Layout() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+
   return (
     <>
       <header className="header">
@@ -23,6 +27,13 @@ export function Layout() {
               {label}
             </NavLink>
           ))}
+          {user ? (
+            <NavLink to="/perfil">{user.name}</NavLink>
+          ) : (
+            <NavLink to="/login" state={{ returnTo: pathname } satisfies LoginPageState}>
+              Entrar
+            </NavLink>
+          )}
         </nav>
       </header>
       <main className="content">

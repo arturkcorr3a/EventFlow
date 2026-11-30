@@ -14,10 +14,6 @@ export function EventoPage() {
   )
 }
 
-export function LoginPage() {
-  return <PlaceholderPage title="Entrar" />
-}
-
 export function IngressosPage() {
   return <PlaceholderPage title="Meus ingressos" />
 }

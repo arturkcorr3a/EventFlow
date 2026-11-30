@@ -8,12 +8,39 @@ SPA usada por clientes, organizadores, operadores e administradores, em React co
 |---|---|
 | `src/app/routes.tsx` | Rotas da SPA, todas dentro do layout comum |
 | `src/app/Layout.tsx` | Cabeçalho com a marca e a navegação, e a página atual |
-| `src/pages/` | Páginas; as atuais são provisórias, até a história de cada tela |
+| `src/pages/` | Páginas; as que ainda são provisórias ficam em `pages.tsx`, até a história de cada tela |
 | `src/api/client.ts` | Cliente HTTP único para o API Gateway |
+| `src/auth/` | Login com o Keycloak (OIDC com PKCE) e sessão da SPA |
 
 Nomes no código: só os termos de domínio ficam em português (`CatalogoPage`, `EventoPage`, `IngressosPage`); o resto do código fica em inglês. Os textos exibidos ao usuário e as URLs ficam em português.
 
-Rotas iniciais: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/meus-ingressos`, `/organizador`, `/operador` e `/admin`. Qualquer outro caminho mostra "Página não encontrada".
+Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/meus-ingressos`, `/organizador`, `/operador` e `/admin`. Qualquer outro caminho mostra "Página não encontrada".
+
+## Autenticação
+
+O cadastro e o login acontecem nas páginas do Keycloak, e a SPA nunca recebe a senha. Em `/login`, "Entrar" e "Criar conta" redirecionam ao realm `eventflow` pelo fluxo de código de autorização com PKCE (S256), como o cliente público `eventflow-spa`. "Criar conta" acrescenta `prompt=create`, que abre direto o formulário de cadastro. O Keycloak devolve o navegador para `/auth/callback`, onde a SPA troca o código pelos tokens e volta à página em que o login começou.
+
+| Arquivo | Papel |
+|---|---|
+| `src/auth/config.ts` | `createUserManager()`: cliente OIDC (`oidc-client-ts`) com o realm e o cliente da configuração de build |
+| `src/auth/AuthProvider.tsx` | Mantém a sessão; envolve o router em `main.tsx` |
+| `src/auth/context.ts` | `useAuth()`: `user` (nome e access token, ou `null`), `login(returnTo)`, `register(returnTo)` e `completeLogin()` |
+
+A sessão fica no `sessionStorage` da aba: sobrevive a recarregar a página e acaba ao fechar a aba ou quando o access token expira. Ainda não há renovação automática nem "Sair" (US-13). Para chamar uma API em nome do usuário, envie o token:
+
+```ts
+const { user } = useAuth()
+const perfil = await api.request<Perfil>('/api/iam/me', {
+  headers: { Authorization: `Bearer ${user.accessToken}` },
+})
+```
+
+| Variável de build | Padrão | Uso |
+|---|---|---|
+| `VITE_OIDC_AUTHORITY` | `http://localhost:8180/realms/eventflow` | Realm do Keycloak (emissor OIDC) |
+| `VITE_OIDC_CLIENT_ID` | `eventflow-spa` | Cliente público da SPA no realm |
+
+Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](../infra/keycloak/README.md)) e rode `npm run dev`. Abra http://localhost:5173/login, escolha "Criar conta" e preencha o formulário: a SPA volta autenticada, com o seu nome no cabeçalho. O endereço `http://localhost:5173/*` já está entre os redirecionamentos aceitos pelo realm. A página `/perfil` também precisa do IAM e do gateway em execução.
 
 ## Cliente HTTP
 
