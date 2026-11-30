@@ -125,3 +125,5 @@ Conflitos devem ser resolvidos na branch de origem, com nova validação das par
 ## 12. Relação com os demais documentos
 
 Este processo complementa o documento `docs/processo-desenvolvimento-ia.md`, que descreve o ciclo de desenvolvimento suportado por IA e especificações. A descrição esquemática da pipeline detalha a automação das verificações aqui previstas. A arquitetura C4, o modelo conceitual e a estrutura Kafka são itens de configuração submetidos às mesmas regras de controle e revisão.
+
+<!-- PR de teste da US-10, não integrar -->
