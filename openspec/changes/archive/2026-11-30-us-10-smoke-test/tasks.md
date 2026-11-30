@@ -20,6 +20,7 @@ Completa o estágio 6 da US-10, deixado como pendência no cartão do Trello e n
 
 - [x] 4.1 Abrir o PR para `develop` e conferir na execução que o `smoke-test` roda depois dos sete jobs de imagem e passa, e que o `ci-ok` passa. Feito no #15 ([execução 46525186520](https://github.com/arturkcorr3a/EventFlow/actions/runs/46525186520)): build das imagens em 33 s com o cache do estágio 5, subida em 3 min 42 s, 67 verificações do script passando
 - [x] 4.2 Abrir um PR de teste a partir desta branch com um healthcheck quebrado no `docker-compose.yml` e conferir que o `smoke-test` e o `ci-ok` falham e que o artefato `compose-logs` existe; fechar o PR sem merge e apagar a branch. Feito no #16 ([execução 46525216891](https://github.com/arturkcorr3a/EventFlow/actions/runs/46525216891)): Redis `unhealthy`, `smoke-test` e `ci-ok` falharam, publicação pulada e artefato `compose-logs` com `ps.txt` e `logs.txt`
+- [x] 4.3 Corrigir a falha intermitente do `scripts/check-environment.sh` no runner: duas de quatro execuções do #15 reprovaram no preflight de CORS com `curl: (23) client returned ERROR on write of 65 bytes`, porque o `grep -q` saía antes de o `curl` terminar de escrever os cabeçalhos e o `pipefail` reprovava a verificação; as consultas HTTP passam a ler a resposta inteira antes do `grep` (`response_contains`), e o preflight mostra a resposta quando falha; verificar com o script passando localmente, a shellcheck sem avisos novos e a execução do PR
 
 ## 5. Documentação
 

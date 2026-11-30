@@ -51,6 +51,14 @@ container_health() {
     "$(docker compose ps -q "$1")" 2>/dev/null
 }
 
+# True when the response body of the URL matches the grep pattern. The body is read in
+# full first: piping curl into grep -q fails under pipefail when grep exits before curl
+# finishes writing (curl gets SIGPIPE and exits with 23), which happened in the CI runner.
+response_contains() {
+  local body
+  body="$(curl -fsS "$1")" && grep -q "$2" <<<"$body"
+}
+
 is_healthy() { [[ "$(container_health "$1")" == healthy ]]; }
 
 # Waits until a container reports the given health status (default timeout: 120 s).
@@ -167,8 +175,8 @@ check_kafka() {
 check_tools() {
   echo "Kafka UI and Mailpit"
   check "kafka-ui is healthy" is_healthy kafka-ui
-  if curl -fsS http://localhost:8090/api/clusters | grep -q '"status":"ONLINE"' &&
-    curl -fsS 'http://localhost:8090/api/clusters/eventflow/topics?perPage=100' | grep -q '"name":"checkout.pedidos"'; then
+  if response_contains http://localhost:8090/api/clusters '"status":"ONLINE"' &&
+    response_contains 'http://localhost:8090/api/clusters/eventflow/topics?perPage=100' '"name":"checkout.pedidos"'; then
     pass "kafka-ui shows the eventflow cluster online with its topics"
   else
     fail "kafka-ui shows the eventflow cluster online with its topics"
@@ -177,7 +185,7 @@ check_tools() {
   check "mailpit is healthy" is_healthy mailpit
   local subject="check-environment $(date +%s)"
   docker compose exec -T mailpit sh -c "printf 'EHLO check\r\nMAIL FROM:<check@eventflow.test>\r\nRCPT TO:<cliente@eventflow.test>\r\nDATA\r\nSubject: $subject\r\n\r\nprobe\r\n.\r\nQUIT\r\n' | nc mailpit 1025" >/dev/null
-  if curl -fsS http://localhost:8025/api/v1/messages | grep -q "\"Subject\":\"$subject\""; then
+  if response_contains http://localhost:8025/api/v1/messages "\"Subject\":\"$subject\""; then
     pass "e-mail sent to mailpit:1025 appears on the Mailpit API"
   else
     fail "e-mail sent to mailpit:1025 appears on the Mailpit API"
@@ -314,7 +322,7 @@ check_services() {
   echo "Services, gateway and SPA"
   local name
   for name in gateway "${services[@]}"; do
-    if curl -fsS "http://localhost:${service_ports[$name]}/actuator/health" | grep -q '"status":"UP"'; then
+    if response_contains "http://localhost:${service_ports[$name]}/actuator/health" '"status":"UP"'; then
       pass "$name /actuator/health is UP"
     else
       fail "$name /actuator/health is UP"
@@ -324,7 +332,7 @@ check_services() {
     check "$name applied its base migration" first_migration "$name"
   done
 
-  # The response is kept so a failure shows what the gateway answered.
+  # Headers read in full before grep (see response_contains); a failure shows the answer.
   local preflight
   preflight="$(curl -fsS -o /dev/null -D - -X OPTIONS http://localhost:8080/api/checkout/pedidos \
     -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' \
