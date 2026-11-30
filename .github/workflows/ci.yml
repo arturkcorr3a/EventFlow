@@ -275,7 +275,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   # TODO(US-09): stage 6, smoke test with Docker Compose. It needs docker-compose.yml and
-  # scripts/check-environment.sh, which reach develop with PR #11 (US-09). After that merge,
+  # scripts/check-environment.sh, which reach develop with PR #14 (US-09). After that merge,
   # add a smoke-test job here (needs: images) running `docker compose up -d --wait` and
   # scripts/check-environment.sh (without --full), add it to the needs of ci-ok, and switch
   # the needs of publish from images to smoke-test.

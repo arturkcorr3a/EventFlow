@@ -32,13 +32,15 @@ Comportamentos da borda:
 | `EMISSAO_URL` | `http://localhost:8084` |
 | `TELEMETRIA_URL` | `http://localhost:8085` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (lista separada por vírgula) |
+| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Reservadas para a validação do JWT (US-13, US-14); passadas pelo Compose, ainda não lidas pelo código |
 
-Valores de exemplo em [`.env.example`](.env.example). Os logs saem em JSON (formato ECS), e `/actuator/health` é o único endpoint do Actuator exposto.
+Valores de exemplo em [`.env.example`](.env.example). No [`docker-compose.yml`](../../docker-compose.yml) da raiz, as URLs apontam para os contêineres (`http://iam:8081` etc.) e `CORS_ALLOWED_ORIGINS` aceita a SPA do Compose (`http://localhost:3000`) e a do Vite (`http://localhost:5173`). Os logs saem em JSON (formato ECS), e `/actuator/health` é o único endpoint do Actuator exposto.
 
 ## Executar e verificar
 
 | Comando | O que faz |
 |---|---|
+| `docker compose up -d --wait gateway` (na raiz) | Sobe o gateway com os cinco serviços e as dependências deles |
 | `./mvnw spring-boot:run` | Sobe o gateway na porta 8080 |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw verify` | Testes (WireMock no lugar dos serviços; não precisa de Docker) |

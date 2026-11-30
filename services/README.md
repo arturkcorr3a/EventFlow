@@ -25,6 +25,9 @@ O script copia o modelo, troca os marcadores `__service__`, `__Service__` e `__p
 - `/actuator/health` (o único endpoint do Actuator exposto), logs em JSON e configuração por variáveis de ambiente;
 - Flyway com a migração base `V1__base.sql`;
 - Spotless, Checkstyle, JaCoCo (mínimo de 70% no pacote `domain`), testes de integração com Testcontainers e Dockerfile.
+- Dockerfile multi-stage com `HEALTHCHECK` sobre `/actuator/health`: o estágio de runtime instala `curl` só para essa verificação, que vale no `docker run`, no [`docker-compose.yml`](../docker-compose.yml) e no *smoke test* da pipeline.
+
+Todos os serviços e o gateway sobem juntos com o [`docker-compose.yml`](../docker-compose.yml) da raiz (US-09), conforme o [README da raiz](../README.md#ambiente-local).
 
 O modelo não é compilado diretamente. Uma mudança comum a todos os serviços (versão do Spring Boot, plugin, configuração) é feita no modelo e nos cinco serviços no mesmo PR, para que eles não divirjam.
 

@@ -42,4 +42,6 @@ A URL do gateway vem de `VITE_API_URL` no **build** (padrão `http://localhost:8
 | `npm run lint` | ESLint, como na pipeline |
 | `npm test` | Testes (Vitest e Testing Library) |
 | `npm run build` | Checagem de tipos e build de produção em `dist/` |
-| `docker build --build-arg VITE_API_URL=http://localhost:8080 -t eventflow-spa .` | Imagem com Nginx, que devolve o `index.html` para as rotas da SPA |
+| `docker build --build-arg VITE_API_URL=http://localhost:8080 -t eventflow-spa .` | Imagem com Nginx, que devolve o `index.html` para as rotas da SPA, com `HEALTHCHECK` (`wget` na página inicial, por `127.0.0.1`: o Nginx só escuta em IPv4) |
+
+No [`docker-compose.yml`](../docker-compose.yml) da raiz, a SPA é servida em http://localhost:3000 (a porta 5173 fica livre para o `npm run dev`), com `VITE_API_URL=http://localhost:8080`.

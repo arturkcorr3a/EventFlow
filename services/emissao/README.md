@@ -28,23 +28,30 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `DB_USER` | Sim | — | Usuário do banco |
 | `DB_PASSWORD` | Sim | — | Senha do banco |
 | `PORT` | Não | `8084` | Porta HTTP |
+| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Reservada | — | Validação do JWT emitido pelo Keycloak (US-13, US-14); passada pelo Compose, ainda não lida pelo código |
+| `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Consumidores e Outbox (US-34); passada pelo Compose, ainda não lida pelo código |
+| `SMTP_HOST`, `SMTP_PORT` | Reservada | — | Envio do comprovante, recebido pelo Mailpit no Compose (US-36); passada pelo Compose, ainda não lida pelo código |
+| `PDF_STORAGE_DIR` | Reservada | — | Diretório dos PDFs dos ingressos, no volume `ingressos-pdf` no Compose (US-35); passada pelo Compose, ainda não lida pelo código |
 
-Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 
 ## Executar localmente
 
-Até o `docker-compose.yml` da US-09, suba um PostgreSQL só para este serviço:
+O [`docker-compose.yml`](../../docker-compose.yml) da raiz sobe o serviço com o banco e as demais dependências (passo a passo no [README da raiz](../../README.md#ambiente-local)):
 
 ```bash
-docker run -d --name emissao-db -p 5432:5432 \
-  -e POSTGRES_DB=emissao_db -e POSTGRES_USER=emissao -e POSTGRES_PASSWORD=troque-esta-senha \
-  postgres:18-alpine
+docker compose up -d --wait emissao
+curl http://localhost:8084/actuator/health
+```
 
+Para rodar o serviço fora do contêiner (pela IDE ou com o Maven), suba as dependências pelo Compose e pare o contêiner do serviço, que usa a mesma porta. O [`.env.example`](.env.example) já aponta para o PostgreSQL do Compose:
+
+```bash
+docker compose up -d --wait emissao && docker compose stop emissao
 set -a; source .env.example; set +a
 ./mvnw spring-boot:run
-curl http://localhost:8084/actuator/health
 ```
 
 Os logs saem em JSON (formato ECS), uma linha por entrada.

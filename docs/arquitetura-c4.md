@@ -98,7 +98,7 @@ flowchart TB
 |---|---|---|---|
 | **Provedor de Identidade (Keycloak)** | Contêiner de infraestrutura dedicado no `docker-compose.yml` | REST / OIDC / OAuth 2.0 (JWKS) | Armazena credenciais (hashes de senha) e papéis RBAC; emite tokens JWT assinados criptograficamente. O EventFlow nunca armazena senhas em `iam_db` |
 | **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29) | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança do Checkout, simula latência/aprovação/recusa de transações financeiras e dispara callbacks de confirmação com identificador único de transação (`gateway_transacao_id`) |
-| **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento (ex.: Mailpit/MailHog no Docker Compose) | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
+| **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento: Mailpit no Docker Compose, com interface web na porta 8025 | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
 
 ---
 
@@ -167,7 +167,7 @@ flowchart TB
     FIN -->|"Webhook de pagamento<br/>[HTTP POST]"| APIGW
     CHK <-->|"Publica order.* (order.paid)<br/>Consome reservation.*<br/>[Kafka Protocol]"| KAFKA
 
-    EMI <-->|"Consome order.paid<br/>Publica ticket.issued<br/>[Kafka Protocol]"| KAFKA
+    EMI <-->|"Consome order.*, reservation.*<br/>e ticket.issued<br/>Publica ticket.issued<br/>[Kafka Protocol]"| KAFKA
     EMI -->|"Lê/grava<br/>[JDBC]"| PG_EMI
     EMI -->|"Persiste e lê arquivos PDF<br/>[I/O Volume]"| PDFSTORE
     EMI -->|"Envia comprovante e PDF<br/>[SMTP]"| MAIL
@@ -189,8 +189,8 @@ flowchart TB
 | **Serviço de Telemetria** | Java 21 + Spring Boot | `services/telemetria/` | Recebe eventos de navegação da SPA (`VISUALIZACAO_EVENTO`, `SELECAO_ASSENTO`, `INICIO_CHECKOUT`) publicando-os diretamente no Kafka, consome todos os tópicos de domínio e de navegação de forma idempotente, agrega métricas em janelas de 1 minuto (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) e expõe APIs analíticas e operacionais |
 | **Bancos Relacionais (`*_db`)** | PostgreSQL | `infra/` (`docker-compose.yml`) | Cinco bancos de dados lógicos isolados (`iam_db`, `inventario_db`, `checkout_db`, `emissao_db`, `telemetria_db`), cada um com usuário e credenciais restritos ao seu serviço dono, conforme [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md) |
 | **Armazenamento Chave-Valor** | Redis | `infra/` (`docker-compose.yml`) | Guarda *refresh tokens* com TTL automático (`iam:refresh:*`), cache de alta leitura de eventos e disponibilidade (`inventario:catalogo:*`) e *locks* distribuídos de curta duração durante picos de reserva |
-| **Cluster Kafka + UI de Mensageria** | Apache Kafka (KRaft) + Kafka UI (ex.: Provectus Kafka-UI / Redpanda Console) | `infra/` (`docker-compose.yml`) | Barramento de streaming em tempo real para comunicação assíncrona entre serviços, com retenção configurada, particionamento por agregado e tópicos de falha (*Dead Letter Topics* — DLT). A UI permite inspecionar tópicos, partições, mensagens e *consumer lag* |
-| **Storage de Ingressos PDF** | Volume Docker compartilhado / Object Storage local (ex.: MinIO ou volume montado) | `infra/` (`docker-compose.yml`) | Armazena os arquivos PDF imutáveis gerados na emissão, referenciados pelo atributo `INGRESSO.pdf_ref`, evitando que o PDF precise ser regerado a cada download |
+| **Cluster Kafka + UI de Mensageria** | Apache Kafka (KRaft) + Kafka UI (kafbat/kafka-ui, continuação mantida da Provectus Kafka-UI) | `infra/kafka/` (`docker-compose.yml`) | Barramento de streaming em tempo real para comunicação assíncrona entre serviços, com retenção configurada, particionamento por agregado e tópicos de falha (*Dead Letter Topics* — DLT). A UI permite inspecionar tópicos, partições, mensagens e *consumer lag* |
+| **Storage de Ingressos PDF** | Volume Docker nomeado (`ingressos-pdf`), montado em `/data/ingressos` no contêiner da Emissão | `docker-compose.yml` | Armazena os arquivos PDF imutáveis gerados na emissão, referenciados pelo atributo `INGRESSO.pdf_ref`, evitando que o PDF precise ser regerado a cada download |
 
 ### 4.2 Comunicação síncrona vs. assíncrona entre contêineres
 
@@ -200,11 +200,11 @@ A arquitetura combina chamadas síncronas (onde o usuário precisa de confirmaç
 |---|---|---|---|
 | SPA | API Gateway → Microsserviços | Síncrono (`HTTPS / REST`) | Operações iniciadas pelo usuário (login, consulta ao catálogo, reserva de assento, criação/pagamento de pedido, download de PDF e leitura de painéis) |
 | Checkout | Inventário | Síncrono (`HTTP / REST`) ou validação de estado da Reserva | Ao criar o pedido a partir de um `reserva_id`, o Checkout valida/obtém os dados da reserva ativa (assentos, lote, valor e `expira_em`) para copiá-los ao `PEDIDO` (seção 8.1) |
-| Inventário | Kafka → Checkout, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled` / tópicos de reservas) |
-| Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento (`order.paid` / `pagamentos-confirmados`, `pagamentos-recusados`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
-| Emissão | Kafka → Telemetria (e interno) | Assíncrono (`Kafka`) | Publicação via Outbox de `ticket.issued` (`ingressos-emitidos`) após geração do PDF e do QR Code |
+| Inventário | Kafka → Checkout, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published` no tópico `inventario.eventos`; `reservation.created`, `reservation.expired` e `reservation.cancelled` no tópico `inventario.reservas`) |
+| Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento no tópico `checkout.pedidos` (`order.status-changed`, inclusive a recusa de pagamento, e `order.paid`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
+| Emissão | Kafka → Telemetria e a própria Emissão | Assíncrono (`Kafka`) | Publicação via Outbox de `ticket.issued` no tópico `emissao.ingressos` após geração do PDF e do QR Code |
 | Emissão | SPA (via API Gateway) | Assíncrono bidirecional (`WebSocket`) | Push em tempo real para o navegador do comprador assim que o pagamento é processado e o ingresso emitido (US-37) |
-| SPA | Telemetria → Kafka | Assíncrono (`HTTP 202` → `Kafka`) | Coleta não-bloqueante de cliques e navegação do usuário (US-41), escrita diretamente no tópico de navegação sem passar por banco relacional antes do broker |
+| SPA | Telemetria → Kafka | Assíncrono (`HTTP 202` → `Kafka`) | Coleta não-bloqueante de cliques e navegação do usuário (US-41), escrita diretamente no tópico `telemetria.navegacao` sem passar por banco relacional antes do broker |
 
 ---
 
@@ -678,7 +678,7 @@ sequenceDiagram
 
 ## 8. Decisões arquiteturais e alinhamento entre documentos
 
-Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para responder aos pontos de integração com o Modelo de Dados Conceitual (`US-05` — [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md)) e a Estrutura de Mensageria do Kafka (`US-06` — `estrutura-mensageria-kafka.md`):
+Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para responder aos pontos de integração com o Modelo de Dados Conceitual (`US-05` — [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md)) e a Estrutura de Mensageria do Kafka (`US-06` — [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md)):
 
 | # | Ponto de decisão | Decisão adotada na Arquitetura C4 (US-04) |
 |---|---|---|
@@ -687,7 +687,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | 3 | **Localização do Servidor WebSocket** | O servidor WebSocket é executado dentro do **Serviço de Emissão e Notificações (`services/emissao`)**, roteado pelo API Gateway (`/ws/**`). Como a Emissão é o serviço que conclui o fluxo assíncrono pós-pagamento (geração do ingresso e envio de comprovante), manter o WebSocket nesse contêiner evita um microsserviço adicional apenas para repasse de mensagens. |
 | 4 | **Defesa em profundidade na autenticação JWT** | O **API Gateway** valida a assinatura e expiração do JWT na borda para rejeitar tráfego não autenticado cedo, e cada microsserviço atua como *OAuth2 Resource Server* validando localmente as *claims* (`sub` e papéis RBAC) via chaves públicas JWKS do Keycloak em cache, sem acoplamento síncrono com o Serviço de IAM. |
 | 5 | **Corrida entre pagamento tardio e expiração da reserva** (ponto 1 da seção 12 de `modelo-dados-conceitual.md`) | Se um webhook de aprovação de pagamento chegar após a reserva já ter expirado e transicionado o pedido para `EXPIRADO`, a Máquina de Estados do Pedido rejeita a transição para `PAGO` (registrando a rejeição em `HISTORICO_PEDIDO` com `aceita = false`) e aciona o fluxo compensatório de estorno junto ao gateway financeiro, preservando a garantia de zero sobre-venda. |
-| 6 | **Nomenclatura de eventos e tópicos Kafka** | Nas especificações e no modelo de dados (`US-05`), os tipos de evento (`eventType`) seguem a convenção canônica do backlog (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled`, `order.paid`, `ticket.issued`), transportados nos tópicos de domínio descritos no documento de mensageria Kafka (`US-06`), utilizando o identificador do agregado (`evento_id`, `reserva_id` ou `pedido_id`) como chave de partição para preservar a ordem causal. |
+| 6 | **Nomenclatura de eventos e tópicos Kafka** | Nas especificações e no modelo de dados (`US-05`), os tipos de evento (`eventType`) seguem a convenção canônica do backlog (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled`, `order.paid`, `ticket.issued`), transportados nos tópicos de domínio descritos no documento de mensageria Kafka (`US-06`), um tópico por agregado (`inventario.eventos`, `inventario.reservas`, `checkout.pedidos`, `emissao.ingressos`), utilizando o identificador do agregado (`evento_id`, `reserva_id` ou `pedido_id`) como chave de partição para preservar a ordem causal. |
 
 ---
 
@@ -697,7 +697,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 |---|---|
 | Documentação da Arquitetura C4 (Níveis 1, 2 e 3) | Concluída neste documento (US-04) |
 | Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Implementado na US-11: serviços gerados de `services/_template/` com as camadas da seção 5 (regras verificadas por ArchUnit), `/actuator/health`, logs em JSON e Flyway com migração base; gateway com roteamento HTTP e WebSocket, CORS e `503` para serviço indisponível; SPA com rotas, layout e cliente HTTP. Validação de JWT ainda não implementada (US-13/14) |
-| Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Keycloak) | Não implementado (previsto na US-09) |
+| Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, serviços, gateway e SPA) | Implementada na US-09: [`docker-compose.yml`](../docker-compose.yml) com healthcheck em todos os contêineres de longa duração e `depends_on` conforme o Nível 2, bancos isolados por serviço, tópicos e realm `eventflow` criados na subida; verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh). Os serviços ainda não usam Kafka, Redis nem Keycloak: as variáveis de conexão já são passadas e ficam reservadas para as histórias da R1 e R2 |
 | Implementação dos componentes de domínio, Outbox, consumidores Kafka e WebSocket | Não implementado (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 
 A implementação física dos contêineres e componentes descritos aqui será realizada a partir das histórias do épico E1 (fundação técnica) e dos épicos funcionais E2 a E8 no Trello. Este documento deverá ser atualizado nos Pacotes 3 e 4 caso ocorram ajustes de design durante o desenvolvimento.
@@ -709,5 +709,5 @@ A implementação física dos contêineres e componentes descritos aqui será re
 Este documento é um item de configuração do projeto e segue as regras de versionamento e revisão de [`processo-gcs.md`](processo-gcs.md). Por pertencer ao épico E0 (documentação de arquitetura), a história US-04 segue diretamente o fluxo de branch e Pull Request do GCS, conforme [`processo-desenvolvimento-ia.md`](processo-desenvolvimento-ia.md).
 
 - **Modelo de Dados Conceitual (`docs/modelo-dados-conceitual.md` — US-05):** detalha as entidades de negócio e as tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) de cada um dos cinco bancos (`iam_db`, `inventario_db`, `checkout_db`, `emissao_db`, `telemetria_db`) representados no Nível 2 e manipulados pelos repositórios do Nível 3.
-- **Estrutura de Mensageria do Kafka (`US-06`):** especifica os tópicos, partições, grupos de consumo, *Dead Letter Topics* e payloads JSON que trafegam pelo cluster Apache Kafka representado nos Níveis 2 e 3.
+- **Estrutura de Mensageria do Kafka ([`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) — US-06):** especifica os tópicos, partições, grupos de consumo, *Dead Letter Topics* e payloads JSON que trafegam pelo cluster Apache Kafka representado nos Níveis 2 e 3.
 - **Pipeline de Desenvolvimento (`docs/pipeline-desenvolvimento.md` — US-07):** define os estágios automatizados de lint, compilação, testes unitários (cobertura ≥ 70% nos componentes de domínio do Nível 3), testes de integração com Testcontainers (PostgreSQL, Kafka e Redis do Nível 2), build de imagens Docker e *smoke test* via Docker Compose.
