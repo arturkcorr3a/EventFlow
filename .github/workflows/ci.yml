@@ -1,4 +1,4 @@
-# CI pipeline: stages 0 to 5 and 7 of docs/pipeline-desenvolvimento.md.
+# CI pipeline: stages 0 to 7 of docs/pipeline-desenvolvimento.md.
 # Per-component stages run only for the components changed in the PR or push,
 # and the single required check is ci-ok.
 name: CI
@@ -33,6 +33,8 @@ jobs:
       components: ${{ steps.matrix.outputs.components }}
       maven: ${{ steps.matrix.outputs.maven }}
       integration: ${{ steps.matrix.outputs.integration }}
+      # Docker Compose environment changed: runs stage 6 even with no changed component
+      environment: ${{ steps.filter.outputs.environment }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -55,6 +57,11 @@ jobs:
             telemetria: 'services/telemetria/**'
             gateway: 'services/gateway/**'
             frontend: 'frontend/**'
+            environment:
+              - 'docker-compose.yml'
+              - '.env.example'
+              - 'infra/**'
+              - 'scripts/check-environment.sh'
       - name: Montar as matrizes
         id: matrix
         env:
@@ -277,15 +284,66 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # TODO(US-09): stage 6, smoke test with Docker Compose. It needs docker-compose.yml and
-  # scripts/check-environment.sh, which reach develop with PR #14 (US-09). After that merge,
-  # add a smoke-test job here (needs: images) running `docker compose up -d --wait` and
-  # scripts/check-environment.sh (without --full), add it to the needs of ci-ok, and switch
-  # the needs of publish from images to smoke-test.
+  smoke-test:
+    name: 6. Smoke test (Docker Compose)
+    needs: [changes, images]
+    # images is skipped either because no component changed (environment-only change:
+    # run with the cached images) or because an earlier stage failed (do not run)
+    if: >-
+      always()
+      && (needs.changes.outputs.components != '[]' || needs.changes.outputs.environment == 'true')
+      && (needs.images.result == 'success'
+          || (needs.images.result == 'skipped' && needs.changes.outputs.components == '[]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Criar o .env
+        run: cp .env.example .env
+      - uses: docker/setup-buildx-action@v4
+      - name: Build das imagens
+        uses: docker/bake-action@v7
+        with:
+          # Local checkout instead of the Git context: Compose needs the untracked .env
+          source: .
+          files: docker-compose.yml
+          load: true
+          # eventflow-<service> is the image name Compose uses for a build service
+          # in the eventflow project; the cache is the one stage 5 writes
+          set: |
+            iam.tags=eventflow-iam
+            iam.cache-from=type=gha,scope=iam
+            inventario.tags=eventflow-inventario
+            inventario.cache-from=type=gha,scope=inventario
+            checkout.tags=eventflow-checkout
+            checkout.cache-from=type=gha,scope=checkout
+            emissao.tags=eventflow-emissao
+            emissao.cache-from=type=gha,scope=emissao
+            telemetria.tags=eventflow-telemetria
+            telemetria.cache-from=type=gha,scope=telemetria
+            gateway.tags=eventflow-gateway
+            gateway.cache-from=type=gha,scope=gateway
+            spa.tags=eventflow-spa
+            spa.cache-from=type=gha,scope=frontend
+      - name: Subir o ambiente
+        run: docker compose up -d --wait --wait-timeout 300 --no-build
+      - name: Verificar o ambiente
+        run: scripts/check-environment.sh
+      - name: Coletar os logs do Compose
+        if: failure()
+        run: |
+          mkdir -p compose-logs
+          docker compose ps -a | tee compose-logs/ps.txt
+          docker compose logs --no-color --timestamps >compose-logs/logs.txt
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: compose-logs
+          path: compose-logs/
 
   publish:
     name: 7. Publicação (${{ matrix.name }})
-    needs: [changes, images]
+    needs: [changes, smoke-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.changes.outputs.components != '[]'
     runs-on: ubuntu-latest
     permissions:
@@ -319,7 +377,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, pr-title, build, unit-tests, integration-tests, coverage-report, images]
+    needs: [changes, pr-title, build, unit-tests, integration-tests, coverage-report, images, smoke-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
