@@ -324,12 +324,15 @@ check_services() {
     check "$name applied its base migration" first_migration "$name"
   done
 
-  if curl -fsS -o /dev/null -D - -X OPTIONS http://localhost:8080/api/checkout/pedidos \
+  # The response is kept so a failure shows what the gateway answered.
+  local preflight
+  preflight="$(curl -fsS -o /dev/null -D - -X OPTIONS http://localhost:8080/api/checkout/pedidos \
     -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' \
-    -H 'Access-Control-Request-Headers: authorization, idempotency-key, content-type' |
-    grep -qi '^access-control-allow-origin: http://localhost:3000'; then
+    -H 'Access-Control-Request-Headers: authorization, idempotency-key, content-type' 2>&1)" || true
+  if grep -qi '^access-control-allow-origin: http://localhost:3000' <<<"$preflight"; then
     pass "gateway accepts the CORS preflight from the SPA origin (localhost:3000)"
   else
+    printf '%s\n' "$preflight" >&2
     fail "gateway accepts the CORS preflight from the SPA origin (localhost:3000)"
   fi
   if [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/meus-ingressos)" == 200 ]]; then
