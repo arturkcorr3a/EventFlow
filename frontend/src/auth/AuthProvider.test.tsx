@@ -31,15 +31,17 @@ describe('Session', () => {
 
   it('ends while the page is open, when the token expires', async () => {
     const auth = createTestAuth()
-    await signIn(auth.userManager, 'Ana Souza', 1)
+    // signIn rounds expires_at down to the second, so 1 s left anywhere between 0 and 1 s
+    // and the token could expire before the first render on a slow CI runner.
+    await signIn(auth.userManager, 'Ana Souza', 3)
     renderApp('/', auth)
     expect(await header().findByRole('link', { name: 'Ana Souza' })).toBeInTheDocument()
 
     await waitFor(
       () => expect(header().getByRole('link', { name: 'Entrar' })).toBeInTheDocument(),
-      { timeout: 3000 },
+      { timeout: 5000 },
     )
-  })
+  }, 10_000)
 })
 
 describe('safeReturnPath', () => {
