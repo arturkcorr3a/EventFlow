@@ -41,8 +41,10 @@ Conteúdo do realm `eventflow`:
 |---|---|
 | Papéis de realm | `CLIENTE`, `ORGANIZADOR`, `OPERADOR` e `ADMIN`; todo usuário novo recebe `CLIENTE` (`default-roles-eventflow`) |
 | Cliente `eventflow-spa` | Público, fluxo de código com PKCE (`S256`), origens `http://localhost:3000` (SPA no Compose) e `http://localhost:5173` (Vite) |
-| Cliente `eventflow-iam` | Confidencial, segredo `KEYCLOAK_IAM_CLIENT_SECRET` do `.env`; conta de serviço com `manage-users`, `view-users` e `query-users`, e *direct access grants* para o IAM coordenar o login |
-| Cadastro pela tela do Keycloak | Desabilitado: o cadastro passa pelo IAM |
+| Cliente `eventflow-iam` | Confidencial, segredo `KEYCLOAK_IAM_CLIENT_SECRET` do `.env`; conta de serviço com `manage-users`, `view-users` e `query-users` para a Admin API (US-15, US-16). Os *direct access grants* servem só para pedir um token de teste pelo terminal: o login da SPA não passa pelo IAM |
+| Cadastro e login (US-12) | Nas páginas do Keycloak, abertas pela SPA com PKCE; autocadastro habilitado, com e-mail como nome de usuário e páginas em pt-BR. Detalhes em [`keycloak/README.md`](keycloak/README.md) |
+
+Um ambiente criado antes da US-12 mantém o realm antigo, sem autocadastro, porque a importação é ignorada quando o realm já existe. Para recebê-lo, recrie os volumes com `docker compose down -v`.
 
 O segredo do `eventflow-iam` não fica no arquivo: o *placeholder* `${KEYCLOAK_IAM_CLIENT_SECRET}` é resolvido com a variável de ambiente do contêiner na importação.
 

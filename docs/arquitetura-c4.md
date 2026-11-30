@@ -118,7 +118,7 @@ flowchart TB
     end
 
     subgraph Microservices["Microsserviços de Domínio (Java / Spring Boot)"]
-        IAM["<b>Serviço de IAM</b><br/><i>[Contêiner: Spring Boot]</i><br/>Login/sessão, gestão de organizadores,<br/>usuários, RBAC e auditoria de credenciais."]
+        IAM["<b>Serviço de IAM</b><br/><i>[Contêiner: Spring Boot]</i><br/>Perfil do usuário, sessão, gestão de organizadores,<br/>usuários, RBAC e auditoria de credenciais."]
         INV["<b>Serviço de Inventário</b><br/><i>[Contêiner: Spring Boot]</i><br/>Catálogo de eventos, mapas de assentos,<br/>lotes, reserva atômica e expiração em 10 min."]
         CHK["<b>Serviço de Checkout</b><br/><i>[Contêiner: Spring Boot]</i><br/>Máquina de estados do pedido, Idempotency-Key,<br/>integração de pagamento e Transactional Outbox."]
         EMI["<b>Serviço de Emissão e Notificações</b><br/><i>[Contêiner: Spring Boot + WebSocket]</i><br/>Geração de PDF/QR Code assinado, envio de<br/>e-mails, validação de acesso e push WebSocket."]
@@ -144,6 +144,7 @@ flowchart TB
 
     USR -->|"Acessa aplicação<br/>[HTTPS]"| SPA
     SPA -->|"Chamadas de API REST<br/>( c/ JWT e Idempotency-Key )<br/>[HTTPS / JSON]"| APIGW
+    SPA -->|"Cadastro e login nas páginas<br/>do Keycloak<br/>[HTTPS / OIDC com PKCE]"| KC
     SPA <-->|"Atualização de pedido/ingresso<br/>e disponibilidade ao vivo<br/>[WebSocket / STOMP]"| APIGW
 
     APIGW -->|"Roteia /api/iam/**<br/>[HTTP]"| IAM
@@ -153,7 +154,7 @@ flowchart TB
     APIGW -->|"Roteia /api/telemetria/**<br/>[HTTP]"| TEL
     APIGW -.->|"Obtém chaves públicas JWKS<br/>[HTTP]"| KC
 
-    IAM -->|"Autentica e gerencia papéis<br/>[HTTP / Admin & OIDC API]"| KC
+    IAM -->|"Gerencia usuários e papéis<br/>[HTTP / Admin & OIDC API]"| KC
     IAM -->|"Lê/grava<br/>[JDBC]"| PG_IAM
     IAM -->|"Guarda refresh tokens<br/>[RESP]"| REDIS
 
@@ -182,7 +183,7 @@ flowchart TB
 |---|---|---|---|
 | **Single Page Application (SPA)** | React com TypeScript (Vite), servida via Nginx em produção/Compose | `frontend/` | Renderiza a vitrine de eventos, o mapa interativo de assentos, o fluxo de checkout com geração de `Idempotency-Key`, a carteira de ingressos com download de PDF e os painéis em tempo real (Organizador e Operador). Mantém conexão WebSocket para receber atualizações instantâneas sem *polling* |
 | **API Gateway** | Spring Cloud Gateway (variante reativa, que faz proxy de WebSocket) | `services/gateway/` | Ponto único de entrada da SPA; faz roteamento por prefixo de rota (`/api/iam`, `/api/inventario`, `/api/checkout`, `/api/emissao`, `/api/telemetria`) sem reescrever o caminho, encaminha conexões WebSocket (`/ws/**`), aplica a política de CORS e valida assinaturas JWT na borda |
-| **Serviço de IAM** | Java 21 + Spring Boot | `services/iam/` | Orquestra login/cadastro junto ao Keycloak, emite e revoga *refresh tokens* armazenados no Redis (`iam:refresh:<hash>`), mantém o cadastro e aprovação de organizadores (`ORGANIZADOR`) e grava registros imutáveis em `AUDITORIA_CREDENCIAL` |
+| **Serviço de IAM** | Java 21 + Spring Boot | `services/iam/` | Mantém o perfil local do usuário (`USUARIO`) a partir do JWT, emite e revoga *refresh tokens* armazenados no Redis (`iam:refresh:<hash>`, US-13), mantém o cadastro e aprovação de organizadores (`ORGANIZADOR`) e grava registros imutáveis em `AUDITORIA_CREDENCIAL` |
 | **Serviço de Inventário** | Java 21 + Spring Boot | `services/inventario/` | Gerencia eventos, setores (numerados e pista), filas, assentos e lotes. Serve o catálogo com cache em Redis (`inventario:catalogo:*`), executa a alocação atômica de reservas com validade de 10 minutos, roda o *worker* de expiração e confirma a venda definitiva (`VENDIDO`) ao consumir `order.paid` |
 | **Serviço de Checkout** | Java 21 + Spring Boot | `services/checkout/` | Controla a máquina de estados finitos do pedido (`CRIADO`, `RESERVADO`, `AGUARDANDO`, `PAGO`, `EXPIRADO`), valida `Idempotency-Key` via `CHAVE_IDEMPOTENCIA`, integra o simulador de gateway financeiro (envio e webhook) e publica eventos de pedido/pagamento via *Transactional Outbox* |
 | **Serviço de Emissão e Notificações** | Java 21 + Spring Boot + Spring WebSocket | `services/emissao/` | Consome de forma idempotente os eventos de pagamento confirmado (`order.paid`), gera o ingresso com carimbo de tempo e `qr_token` assinado, renderiza o arquivo PDF no volume de armazenamento, envia o comprovante por SMTP, valida leituras de QR Code na portaria e empurra notificações em tempo real para a SPA via **Servidor WebSocket** embutido |
@@ -198,7 +199,8 @@ A arquitetura combina chamadas síncronas (onde o usuário precisa de confirmaç
 
 | Origem | Destino | Tipo e Protocolo | Finalidade e justificativa arquitetural |
 |---|---|---|---|
-| SPA | API Gateway → Microsserviços | Síncrono (`HTTPS / REST`) | Operações iniciadas pelo usuário (login, consulta ao catálogo, reserva de assento, criação/pagamento de pedido, download de PDF e leitura de painéis) |
+| SPA | Keycloak | Síncrono (`HTTPS / OIDC`) | Cadastro e login nas páginas do Keycloak, pelo fluxo de código de autorização com PKCE (S256) do cliente público `eventflow-spa`. A senha não passa pela SPA nem pelos serviços (US-12) |
+| SPA | API Gateway → Microsserviços | Síncrono (`HTTPS / REST`) | Operações iniciadas pelo usuário (consulta ao catálogo, reserva de assento, criação/pagamento de pedido, download de PDF e leitura de painéis) |
 | Checkout | Inventário | Síncrono (`HTTP / REST`) ou validação de estado da Reserva | Ao criar o pedido a partir de um `reserva_id`, o Checkout valida/obtém os dados da reserva ativa (assentos, lote, valor e `expira_em`) para copiá-los ao `PEDIDO` (seção 8.1) |
 | Inventário | Kafka → Checkout, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published` no tópico `inventario.eventos`; `reservation.created`, `reservation.expired` e `reservation.cancelled` no tópico `inventario.reservas`) |
 | Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento no tópico `checkout.pedidos` (`order.status-changed`, inclusive a recusa de pagamento, e `order.paid`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
@@ -231,15 +233,15 @@ flowchart TB
 
     subgraph IAM_Svc["Serviço de IAM (Spring Boot)"]
         SEC_IAM["<b>Filtro de Segurança JWT & RBAC</b><br/><i>[Spring Security Resource Server]</i><br/>Valida assinatura JWT (JWKS) e extrai<br/>claims (sub, roles) e IP de origem."]
-        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Rotas de cadastro, login, renovação<br/>de sessão (refresh) e logout."]
+        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Perfil do usuário autenticado (/me),<br/>renovação de sessão (refresh) e logout."]
         ORG_CTRL["<b>Controlador de Organizadores e Usuários</b><br/><i>[REST Controller]</i><br/>Cadastro/aprovação de organizadores,<br/>gestão de papéis e consulta de auditoria."]
 
-        AUTH_UC["<b>Serviço de Autenticação e Sessão</b><br/><i>[Caso de Uso]</i><br/>Coordena login no Keycloak, rotação de<br/>refresh token e revogação no logout."]
+        AUTH_UC["<b>Serviço de Autenticação e Sessão</b><br/><i>[Caso de Uso]</i><br/>Sincroniza USUARIO a partir do JWT, rotação<br/>de refresh token e revogação no logout."]
         ORG_UC["<b>Serviço de Governança e Organizadores</b><br/><i>[Caso de Uso]</i><br/>Valida CNPJ único, aprova/suspende produtora<br/>e sincroniza papel ORGANIZADOR no Keycloak."]
         AUD_UC["<b>Serviço de Auditoria de Credenciais</b><br/><i>[Caso de Uso]</i><br/>Registra eventos imutáveis de login, falha,<br/>logout, troca de senha, papel e bloqueio."]
 
-        KC_CLI["<b>Adaptador Keycloak</b><br/><i>[HTTP Client]</i><br/>Consome API OIDC de token e Admin REST API<br/>para criação de contas e atribuição de papéis."]
-        USR_REPO["<b>Repositório de Usuários e Organizadores</b><br/><i>[Spring Data JPA]</i><br/>Persiste USUARIO e ORGANIZADOR."]
+        KC_CLI["<b>Adaptador Keycloak</b><br/><i>[HTTP Client]</i><br/>Consome a API OIDC de token e a Admin REST API<br/>para atribuição de papéis e bloqueio."]
+        USR_REPO["<b>Repositório de Usuários e Organizadores</b><br/><i>[JDBC]</i><br/>Persiste USUARIO e ORGANIZADOR."]
         AUD_REPO["<b>Repositório Append-Only de Auditoria</b><br/><i>[JDBC / JPA Repository]</i><br/>Executa exclusivamente INSERT e SELECT<br/>filtrados em AUDITORIA_CREDENCIAL."]
         REF_REPO["<b>Repositório de Refresh Tokens</b><br/><i>[Spring Data Redis]</i><br/>Armazena e invalida hashes de refresh<br/>tokens com TTL da sessão."]
     end
@@ -272,12 +274,12 @@ flowchart TB
 | Componente | Responsabilidade interna | Histórias |
 |---|---|---|
 | **Filtro de Segurança JWT & RBAC** | Valida tokens JWT emitidos pelo Keycloak e aplica controle de acesso granular por papel (`CLIENTE`, `ORGANIZADOR`, `OPERADOR`, `ADMIN`) nas rotas administrativas e de perfil | US-13, US-14 |
-| **Controlador de Autenticação** | Expõe endpoints públicos e autenticados para registro de cliente, login, renovação de access token via refresh token e encerramento de sessão | US-12, US-13 |
+| **Controlador de Autenticação** | Expõe o perfil do usuário autenticado (`GET /api/iam/me`) e, na US-13, a renovação do access token via refresh token e o encerramento de sessão. Cadastro e login não passam pelo IAM: acontecem nas páginas do Keycloak, abertas pela SPA com OIDC e PKCE | US-12, US-13 |
 | **Controlador de Organizadores e Usuários** | Expõe rotas para solicitação de cadastro de produtora, aprovação/suspensão por Admin, gestão de papéis de usuários e consulta filtrada da trilha de auditoria | US-15, US-16, US-17 |
-| **Serviço de Autenticação e Sessão** | Orquestra a emissão do par JWT + refresh token, grava o hash do refresh token no Redis com TTL e garante sua remoção imediata no logout ou bloqueio | US-12, US-13 |
+| **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, coordena a emissão do par JWT + refresh token, grava o hash do refresh token no Redis com TTL e garante sua remoção imediata no logout ou bloqueio | US-12, US-13 |
 | **Serviço de Governança e Organizadores** | Garante a unicidade de CNPJ, aplica a transição de estado do `ORGANIZADOR` (`PENDENTE` → `APROVADO` / `SUSPENSO`) e sincroniza o papel correspondente no Keycloak | US-15, US-16 |
 | **Serviço de Auditoria de Credenciais** | Grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only* | US-17 |
-| **Adaptador Keycloak** | Isola as chamadas HTTP para o servidor Keycloak (autenticação OIDC e administração de usuários/roles) | US-12 a US-16 |
+| **Adaptador Keycloak** | Isola as chamadas HTTP para o servidor Keycloak (troca e renovação de tokens da sessão e administração de usuários/roles) | US-13 a US-16 |
 | **Repositórios (`USR_REPO`, `AUD_REPO`, `REF_REPO`)** | Persistência relacional em `iam_db` e gerenciamento de chaves `iam:refresh:<hash>` no Redis | US-12 a US-17 |
 
 ---

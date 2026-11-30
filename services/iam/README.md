@@ -28,9 +28,10 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `DB_USER` | Sim | — | Usuário do banco |
 | `DB_PASSWORD` | Sim | — | Senha do banco |
 | `PORT` | Não | `8081` | Porta HTTP |
-| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Reservada | — | Validação do JWT emitido pelo Keycloak (US-13, US-14); passada pelo Compose, ainda não lida pelo código |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Reservada | — | Redis dos *refresh tokens* (US-12, US-13); passada pelo Compose, ainda não lida pelo código |
-| `KEYCLOAK_URL`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Reservada | — | Adaptador do Keycloak para login e Admin API, com o cliente `eventflow-iam` (US-12 a US-16); passada pelo Compose, ainda não lida pelo código |
+| `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
+| `KEYCLOAK_JWK_SET_URI` | Sim | — | Endereço das chaves públicas (JWKS) do realm, usado para validar a assinatura do JWT |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Reservada | — | Redis dos *refresh tokens* (US-13); passada pelo Compose, ainda não lida pelo código |
+| `KEYCLOAK_URL`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Reservada | — | Admin API do Keycloak com o cliente `eventflow-iam` (US-15, US-16); passada pelo Compose, ainda não lida pelo código |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
@@ -55,6 +56,26 @@ set -a; source .env.example; set +a
 
 Os logs saem em JSON (formato ECS), uma linha por entrada.
 
+## Perfil do usuário (US-12)
+
+Toda rota, exceto o Actuator, exige um access token JWT emitido pelo realm `eventflow` do Keycloak, no cabeçalho `Authorization: Bearer`. O IAM confere a assinatura pelas chaves públicas do realm, o emissor e a expiração; sem token válido, a resposta é `401`.
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/iam/me` | Perfil de quem chama: `id`, `nome`, `email`, `estado`, `papeis` (só `CLIENTE`, `ORGANIZADOR`, `OPERADOR` e `ADMIN`, lidos do token) e `criadoEm`. No primeiro acesso, cria o registro em `usuario`; nos seguintes, atualiza nome e e-mail com os valores do token |
+
+O cadastro e o login não passam pelo IAM: acontecem nas páginas do Keycloak, abertas pela SPA com PKCE ([`infra/keycloak/README.md`](../../infra/keycloak/README.md)).
+
+Para testar a rota pelo terminal, crie uma conta pela SPA ou pela página do Keycloak e peça um token pelo cliente `eventflow-iam`, que aceita usuário e senha (só para testes; a SPA não usa esse fluxo). Com o Keycloak avulso de `infra/keycloak/README.md`, o segredo é `iam-client-secret-dev`:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8180/realms/eventflow/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=eventflow-iam -d client_secret=iam-client-secret-dev \
+  -d scope=openid -d username=ana@example.com -d password='sua-senha' | jq -r .access_token)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/iam/me
+```
+
 ## Verificações
 
 | Comando | O que faz |
@@ -62,5 +83,5 @@ Os logs saem em JSON (formato ECS), uma linha por entrada.
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` sobe o Keycloak com o realm de `infra/keycloak/` e leva cerca de 20 s |
 | `docker build -t eventflow-iam .` | Imagem do serviço |
