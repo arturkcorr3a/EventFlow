@@ -35,7 +35,7 @@ A SPA redireciona para o Keycloak tanto para entrar quanto para criar conta. O a
 
 `oidc-client-ts` 3.5 (`UserManager`) faz o fluxo de código com PKCE S256 por padrão, gera e valida `state` e `nonce` e troca o código no endpoint de token. Configuração: `authority` = `VITE_OIDC_AUTHORITY` (padrão `http://localhost:8180/realms/eventflow`), `client_id` = `VITE_OIDC_CLIENT_ID` (padrão `eventflow-spa`), `redirect_uri` = `<origin>/auth/callback`, `response_type: code`, `scope: openid profile email`, `automaticSilentRenew: false` e `userStore` em `sessionStorage`. O `returnTo` vai no `state` da requisição, e o callback navega para ele, ou para `/` quando o destino é `/login` ou está ausente.
 
-"Criar conta" é o mesmo `signinRedirect` com `prompt=create`, parâmetro de cadastro do OIDC que o Keycloak 26 atende abrindo o formulário de cadastro. Se não funcionar na versão usada, a alternativa é o endpoint `/protocol/openid-connect/registrations` do realm, com os mesmos parâmetros. A escolha final é registrada nas tarefas.
+"Criar conta" é o mesmo `signinRedirect` com `prompt=create`, parâmetro de cadastro do OIDC. O `KeycloakRealmIT` confirmou que o Keycloak 26.8.2 responde a ele abrindo o formulário de cadastro, então o endpoint `/registrations` não é necessário.
 
 Os padrões das variáveis apontam para o ambiente local, então a SPA funciona com o compose da US-09 sem mudar o `docker-compose.yml`, o que evita conflito com o PR #14.
 
@@ -113,7 +113,8 @@ Em A e em C, a falha de login acontece na página do Keycloak, e o IAM não a v�
 
 ## Risks / Trade-offs
 
-- [Conta travada pela proteção contra força bruta pode exibir uma mensagem diferente de "credenciais inválidas" e revelar que o e-mail existe] → O `KeycloakRealmIT` inclui um caso que estoura o limite de tentativas e compara a mensagem. Se divergir, ajustar a configuração de brute force no realm (por exemplo, `permanentLockout: false` com espera curta) e registrar aqui.
+- [Conta travada pela proteção contra força bruta pode exibir uma mensagem diferente de "credenciais inválidas" e revelar que o e-mail existe] → Verificado no `KeycloakRealmIT`: falhas seguidas travam a conta temporariamente, e a tentativa com a senha correta durante o travamento exibe a mesma mensagem de credenciais inválidas ("Nome de usuário ou senha inválida."). A configuração padrão de brute force do realm é suficiente.
+- [O `CookieManager` do Java não reenvia por HTTP os cookies `Secure` que o Keycloak emite para `localhost`] → O `KeycloakRealmIT` usa um pote de cookies próprio. Navegadores reais aceitam esses cookies em `localhost`, então a SPA não é afetada.
 - [O formulário de cadastro informa "e-mail já existe", o que revela a existência da conta] → É comportamento do cadastro, não do login, e o critério 3 trata só de credenciais inválidas. Fica registrado como limitação conhecida.
 - [Tokens em `sessionStorage` ficam acessíveis a um XSS] → A SPA não renderiza HTML vindo de fora, e o access token tem vida curta. A US-13 revê o armazenamento quando introduzir o refresh token.
 - [Dois PRs adicionam o mesmo arquivo de realm] → D6. Se o PR #14 mudar o realm antes do merge, o primeiro commit é refeito com a versão nova.
@@ -124,7 +125,3 @@ Em A e em C, a falha de login acontece na página do Keycloak, e o IAM não a v�
 
 - A migração `V2__usuario.sql` só cria uma tabela nova e é aplicada pelo Flyway na subida. Para reverter, basta o revert do PR, e a tabela pode ser descartada sem impacto, porque nenhum outro serviço a lê.
 - Ordem de integração: o PR #14 (US-09) entra primeiro. Esta branch é rebaseada sobre `develop` e o PR da US-12 é aberto em seguida.
-
-## Open Questions
-
-- Se o Keycloak 26.8.2 não abrir o formulário de cadastro com `prompt=create`, usar o endpoint `/registrations` (D2). Isso não muda specs nem tarefas.
