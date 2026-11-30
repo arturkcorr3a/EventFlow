@@ -28,6 +28,8 @@ O script copia o modelo, troca os marcadores `__service__`, `__Service__` e `__p
 
 O modelo não é compilado diretamente. Uma mudança comum a todos os serviços (versão do Spring Boot, plugin, configuração) é feita no modelo e nos cinco serviços no mesmo PR, para que eles não divirjam.
 
+Um serviço novo só entra na pipeline depois de cadastrado em três lugares: o catálogo de [`scripts/ci-components.sh`](../scripts/ci-components.sh), os filtros do job `changes` em [`ci.yml`](../.github/workflows/ci.yml) e a matriz de [`release.yml`](../.github/workflows/release.yml).
+
 ## Convenções
 
 - Os controladores declaram o prefixo `/api/<servico>`. O gateway repassa o caminho sem reescrever, e as chamadas entre serviços usam o mesmo caminho.

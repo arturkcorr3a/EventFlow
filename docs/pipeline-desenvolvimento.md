@@ -76,20 +76,20 @@ flowchart LR
     P -->|merge em develop<br/>ou tag pacote-*| G([7. Publicação<br/>imagens no GHCR])
 ```
 
-Os estágios 1 a 5 rodam **por serviço**, numa matriz do GitHub Actions. Cada microsserviço (IAM, Inventário, Checkout, Emissão, Telemetria), o API Gateway e a SPA são um item da matriz, e o estágio 0 filtra a matriz para executar apenas os serviços cujos arquivos mudaram no PR. Os estágios 6 e 7 rodam uma vez para o sistema inteiro.
+Os estágios 1 a 5 rodam **por serviço**, numa matriz do GitHub Actions. Cada microsserviço (IAM, Inventário, Checkout, Emissão, Telemetria), o API Gateway e a SPA são um item da matriz, e o estágio 0 filtra a matriz para executar apenas os serviços cujos arquivos mudaram no PR. Uma mudança na própria pipeline (`.github/workflows/` ou os scripts que ela usa) executa a matriz inteira. O estágio 4 só existe nos cinco serviços de domínio: os testes do gateway usam WireMock e rodam como unitários, e a SPA não tem testes com contêineres. O estágio 6 roda uma vez para o sistema inteiro, e o estágio 7 publica a imagem de cada componente alterado.
 
 Um PR só de documentação não altera nenhum serviço, então os estágios 1 a 6 são pulados, como prevê a seção 8 do processo de GCS. Para que isso não trave o merge, a proteção de branch exige um único check agregador, `ci-ok`, que passa quando todos os estágios aplicáveis passaram ou foram pulados por falta de mudança, e falha se qualquer um falhou.
 
 | # | Estágio | Ferramenta e comando indicativo | Bloqueia o PR quando | Artefato gerado |
 |---|---|---|---|---|
-| 0 | Detectar mudanças e validar título do PR | `dorny/paths-filter` sobre `services/<nome>/**` e `frontend/**`; verificação do título no formato `tipo: US-nn descricao` | Título do PR fora do formato, pois ele vira a mensagem do squash | Lista de serviços alterados |
-| 1 | Lint | `./mvnw -B spotless:check checkstyle:check`; `npm run lint` na SPA | Código fora do padrão de formatação ou estilo | Relatório do Checkstyle |
-| 2 | Compilação | `./mvnw -B compile`; `npm run build` na SPA | Erro de compilação | — |
-| 3 | Testes unitários | `./mvnw -B test` com JaCoCo (`jacoco:check`) | Teste falhando ou cobertura do pacote de domínio abaixo de 70% | Relatório de testes e de cobertura |
-| 4 | Testes de integração | `./mvnw -B verify` (Failsafe) com Testcontainers | Teste de integração falhando | Relatório de testes |
+| 0 | Detectar mudanças e validar título do PR | `dorny/paths-filter` sobre `services/<nome>/**` e `frontend/**`; verificação do título no formato `tipo: US-nn descricao` nos PRs para `develop` | Título de um PR para `develop` fora do formato, pois ele vira a mensagem do squash. O PR de entrega para `main` usa merge commit (seção 7.2 do GCS) e não tem o título validado | Lista de serviços alterados |
+| 1 | Lint | `./mvnw -B spotless:check checkstyle:check`; `npm run lint` na SPA | Código fora do padrão de formatação ou estilo | Violações no log do job |
+| 2 | Compilação | `./mvnw -B test-compile` (código e testes); `npm run build` na SPA | Erro de compilação | — |
+| 3 | Testes unitários | `./mvnw -B test jacoco:report` e `./mvnw -B jacoco:check@domain-coverage`; `npm test` na SPA | Teste falhando ou cobertura do pacote de domínio abaixo de 70% | Relatório de testes e de cobertura; tabela de cobertura no resumo da execução e num comentário do PR |
+| 4 | Testes de integração | `./mvnw -B test-compile failsafe:integration-test failsafe:verify` com Testcontainers, nos serviços de domínio | Teste de integração falhando | Relatório de testes |
 | 5 | Build das imagens | `docker build` com o Dockerfile de cada serviço | Falha no build da imagem | Imagem local (não publicada em PR) |
-| 6 | Smoke test | `docker compose up -d --wait` e consulta a `/actuator/health` de cada serviço | Algum contêiner não fica saudável | Logs do Compose |
-| 7 | Publicação | `docker push` para `ghcr.io/arturkcorr3a/eventflow-<serviço>` | — (só roda após merge ou tag) | Imagens com tags `develop`, `sha` ou `pacote-N-vM` |
+| 6 | Smoke test (**pendente**, ver seção 6) | `docker compose up -d --wait` e consulta a `/actuator/health` de cada serviço | Algum contêiner não fica saudável | Logs do Compose |
+| 7 | Publicação | `docker push` para `ghcr.io/arturkcorr3a/eventflow-<serviço>` (a SPA é `eventflow-frontend`) | — (só roda após merge ou tag) | Imagens com tags `develop` e `sha-<commit>` após o merge, ou `pacote-N-vM` na entrega |
 
 ### 3.1 Por que essa ordem
 
@@ -98,7 +98,25 @@ Um PR só de documentação não altera nenhum serviço, então os estágios 1 a
 - **Smoke test com o Compose real**: garante que o `docker-compose.yml` exigido pelo enunciado continua subindo o ambiente completo (backend, frontend, PostgreSQL, Redis, Kafka, UI do Kafka e Keycloak) a cada mudança, e não só no dia da entrega.
 - **Publicação só depois do merge**: imagens de PR não são publicadas, então o registro só contém código revisado.
 
-### 3.2 Testes e o enunciado
+### 3.2 Jobs no GitHub Actions
+
+| Job do `ci.yml` | Estágio | Roda para |
+|---|---|---|
+| `0. Detectar mudanças` | 0 | Sempre; monta as matrizes com [`scripts/ci-components.sh`](../scripts/ci-components.sh) |
+| `0. Título do PR` | 0 | PRs para `develop` |
+| `1-2. Lint e compilação (<componente>)` | 1 e 2 | Componentes alterados |
+| `3. Testes unitários (<componente>)` | 3 | Componentes alterados |
+| `3. Relatório de cobertura` | 3 | Execuções com testes de serviços Maven |
+| `4. Testes de integração (<serviço>)` | 4 | Serviços de domínio alterados |
+| `5. Imagem Docker (<componente>)` | 5 | Componentes alterados, depois dos estágios 3 e 4 |
+| `7. Publicação (<componente>)` | 7 | Push em `develop`, depois do estágio 5 |
+| `ci-ok` | agregador | Sempre |
+
+- **Cobertura:** o gate conta só os testes unitários, porque a exigência é sobre as máquinas de estado do domínio (seção 3.3). O `./mvnw verify` local soma também os testes de integração, então o CI é o critério mais restritivo. O relatório, gerado por [`scripts/coverage-report.sh`](../scripts/coverage-report.sh), mostra a cobertura de linhas do pacote `domain` e a total de cada serviço e o resultado do gate. Ele aparece no resumo da execução e, nos PRs, num único comentário atualizado a cada execução. Os relatórios HTML do JaCoCo e os dos testes ficam como artefatos da execução.
+- **Ordem entre estágios:** os jobs dependem uns dos outros como um todo, não por componente. Se o lint de um componente falha, os testes de todos são pulados, e o `ci-ok` falha.
+- **Entregas:** o [`release.yml`](../.github/workflows/release.yml) roda nas tags `pacote-*`. Ele confere que o commit da tag está em `main`, publica as imagens de todos os componentes com a tag da entrega e cria a GitHub Release com o texto da tag anotada. Não repete a validação, já feita no PR que chegou a `main`.
+
+### 3.3 Testes e o enunciado
 
 | Exigência do enunciado | Onde é atendida |
 |---|---|
@@ -120,10 +138,12 @@ A seção 6 do processo de GCS define a proteção de `main` e `develop`: merge 
 ```
 .github/
 └── workflows/
-    ├── ci.yml          # estágios 0 a 6 (PR e push em develop/main)
+    ├── ci.yml          # estágios 0 a 5 e 7 (PR para develop/main e push em develop); estágio 6 pendente
     ├── release.yml     # estágio 7 para tags pacote-* (imagens da entrega + GitHub Release)
-    └── carga.yml       # testes de carga, disparo manual (bônus)
+    └── carga.yml       # testes de carga, disparo manual (bônus, ainda não criado)
 scripts/
+├── ci-components.sh    # monta as matrizes do ci.yml a partir dos componentes alterados
+├── coverage-report.sh  # tabela de cobertura publicada pelo ci.yml
 └── new-service.sh      # gera um serviço a partir de services/_template/
 services/
 ├── _template/          # modelo dos serviços de domínio (não é compilado diretamente)
@@ -141,9 +161,9 @@ docker-compose.yml
 
 | Item | Situação |
 |---|---|
-| Workflows do GitHub Actions | Não implementado |
+| Workflows do GitHub Actions | Implementados na US-10: [`ci.yml`](../.github/workflows/ci.yml) com os estágios 0 a 5 e 7 e o check `ci-ok`, e [`release.yml`](../.github/workflows/release.yml) para as tags `pacote-*`. O estágio 6 está **pendente**: depende do `docker-compose.yml` e do `scripts/check-environment.sh` da US-09, que chegam a `develop` com o PR #11. Até lá, o estágio 7 depende do estágio 5, e um `TODO` no `ci.yml` marca onde o job `smoke-test` entra. O `carga.yml` (bônus) ainda não existe |
 | Projetos Spring Boot dos serviços, gateway e SPA | Implementados na US-11. Os comandos dos estágios 1 a 5 já rodam localmente: `./mvnw spotless:check checkstyle:check verify` (com JaCoCo exigindo 70% no pacote `domain` e Failsafe para os testes de integração com Testcontainers) e `docker build` em cada serviço; `npm run lint`, `npm test` e `npm run build` na SPA |
 | `docker-compose.yml` | Não implementado |
-| Proteção das branches no GitHub | Configurada no ruleset `Main Protection` para `main` e `develop`: PR obrigatório com 1 aprovação, descarte de aprovações antigas, sem force push, sem exclusão da branch e apenas squash ou merge commit. Falta exigir o check `ci-ok`, o que depende dos workflows |
+| Proteção das branches no GitHub | Configurada no ruleset `Main Protection` para `main` e `develop`: PR obrigatório com 1 aprovação, descarte de aprovações antigas, sem force push, sem exclusão da branch e apenas squash ou merge commit. Falta exigir o check `ci-ok`, criado na US-10; ele entra no ruleset depois da primeira execução do workflow, porque o GitHub só oferece checks que já rodaram |
 
 A implementação é feita pelas histórias do épico E1 (fundação técnica) no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os jobs reais.
