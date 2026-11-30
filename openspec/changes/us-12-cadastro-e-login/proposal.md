@@ -30,6 +30,7 @@ Fora do escopo: renovação do access token, refresh token no Redis e logout (US
 ### Modified Capabilities
 
 - `spa-base`: o requisito "Rotas iniciais" ganha `/perfil` e `/auth/callback`, o requisito "Layout comum" passa a mostrar o nome do usuário autenticado, com link para `/perfil`, no lugar do link "Entrar", e entra o requisito novo "Página de perfil".
+- `pipeline-ci`: o requisito "Execução só dos componentes alterados" passa a contar o realm do Keycloak (`infra/keycloak/`) como arquivo do IAM. O realm agora é entrada de um teste do IAM (`KeycloakRealmIT`), e uma mudança só nele precisa rodar esse teste.
 
 ## Impact
 
@@ -38,4 +39,5 @@ Fora do escopo: renovação do access token, refresh token no Redis e logout (US
 - **API:** nova rota `GET /api/iam/me`, que exige token. O gateway já roteia `/api/iam/**` e preserva `Authorization`, então não muda.
 - **SPA (`frontend`):** dependência `oidc-client-ts`, variáveis de build `VITE_OIDC_AUTHORITY` e `VITE_OIDC_CLIENT_ID` com padrões para o ambiente local, novas páginas e testes.
 - **Documentos:** `docs/arquitetura-c4.md` §5.1, `services/iam/README.md`, `frontend/README.md`.
+- **Pipeline:** em `.github/workflows/ci.yml`, o filtro do IAM passa a incluir `infra/keycloak/**`, e `docs/pipeline-desenvolvimento.md` registra isso. A mudança na spec `pipeline-ci` (US-10) deve ser revisada por quem cuidou da pipeline.
 - **Outras histórias:** depende do realm da US-09. Depois do merge do PR #14, a branch é rebaseada sobre `develop`. A US-13 herda o refresh token que o Keycloak entrega à SPA e decide como levá-lo ao Redis.

@@ -42,6 +42,7 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 - [x] 5.1 Atualizar `docs/arquitetura-c4.md` §5.1 (D8.1): descrições do Controlador de Autenticação e do Serviço de Autenticação e Sessão, e o login e o cadastro entre a SPA e o Keycloak. Verificar que as linhas da tabela de componentes continuam citando US-12 e US-13 corretamente e que os links do documento funcionam
 - [ ] 5.2 Roteiro manual com Keycloak, PostgreSQL e IAM locais e a SPA em `npm run dev`: criar conta, voltar autenticado, ver o nome no cabeçalho, abrir `/perfil` e conferir a linha em `iam_db.usuario`; no DevTools, conferir `code_verifier` na troca do código e decodificar o access token; testar e-mail inexistente e senha errada. Registrar o resultado na descrição do PR
 - [x] 5.3 Rodar `openspec validate us-12-cadastro-e-login --strict` e as verificações completas do IAM (`./mvnw -B spotless:check checkstyle:check verify`) e da SPA (`npm run lint && npm test && npm run build`), todas passando
+- [x] 5.4 Incluir `infra/keycloak/**` no filtro do IAM em `.github/workflows/ci.yml`, para que uma mudança só no realm rode o `KeycloakRealmIT` (delta em `pipeline-ci`), e citar o realm em `docs/pipeline-desenvolvimento.md`. Verificado com o YAML válido, com o padrão casando `infra/keycloak/eventflow-realm.json` e não o resto de `infra/` (picomatch, como o `dorny/paths-filter`), e com `scripts/ci-components.sh '["iam"]'` incluindo o IAM nos testes de integração
 
 ## Workflow follow-up
 
