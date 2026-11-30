@@ -73,7 +73,7 @@
     {
       "clientId": "eventflow-iam",
       "name": "EventFlow IAM",
-      "description": "Serviço de IAM (cliente confidencial): login em nome da SPA e administração de usuários e papéis",
+      "description": "Serviço de IAM (cliente confidencial): administração de usuários e papéis pela Admin API",
       "enabled": true,
       "publicClient": false,
       "protocol": "openid-connect",

@@ -18,7 +18,7 @@ E-mail inexistente, senha errada e conta travada exibem a mesma mensagem ("Nome 
 
 ## Subir só o Keycloak
 
-Para desenvolver a SPA ou o IAM sem o ambiente completo, rode da raiz do repositório:
+Com o ambiente Docker Compose, `docker compose up -d --wait keycloak` sobe o Keycloak e o banco dele ([`infra/README.md`](../README.md#keycloak)). Para não depender de nada além do Docker, rode da raiz do repositório:
 
 ```bash
 docker run -d --rm --name eventflow-keycloak -p 8180:8080 \

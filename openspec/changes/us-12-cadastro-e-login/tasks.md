@@ -39,13 +39,13 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 ## 5. Documentação e verificação ponta a ponta
 
-- [ ] 5.1 Atualizar `docs/arquitetura-c4.md` §5.1 (D8.1): descrições do Controlador de Autenticação e do Serviço de Autenticação e Sessão, e o login e o cadastro entre a SPA e o Keycloak. Verificar que as linhas da tabela de componentes continuam citando US-12 e US-13 corretamente e que os links do documento funcionam
+- [x] 5.1 Atualizar `docs/arquitetura-c4.md` §5.1 (D8.1): descrições do Controlador de Autenticação e do Serviço de Autenticação e Sessão, e o login e o cadastro entre a SPA e o Keycloak. Verificar que as linhas da tabela de componentes continuam citando US-12 e US-13 corretamente e que os links do documento funcionam
 - [ ] 5.2 Roteiro manual com Keycloak, PostgreSQL e IAM locais e a SPA em `npm run dev`: criar conta, voltar autenticado, ver o nome no cabeçalho, abrir `/perfil` e conferir a linha em `iam_db.usuario`; no DevTools, conferir `code_verifier` na troca do código e decodificar o access token; testar e-mail inexistente e senha errada. Registrar o resultado na descrição do PR
 - [ ] 5.3 Rodar `openspec validate us-12-cadastro-e-login --strict` e as verificações completas do IAM (`./mvnw -B spotless:check checkstyle:check verify`) e da SPA (`npm run lint && npm test && npm run build`), todas passando
 
 ## Workflow follow-up
 
 - Arquivar a mudança com `/opsx:archive` na própria branch, como último commit antes de pedir revisão (specs consolidadas em `openspec/specs/` e mudança em `changes/archive/`).
-- Depois do merge do PR #14 (US-09), rebasear sobre `origin/develop`. O commit do item 1.1 deve ficar vazio.
-- No mesmo rebase, corrigir na tabela do realm do `infra/README.md` (vindo da US-09) as linhas "Cadastro pela tela do Keycloak: Desabilitado, o cadastro passa pelo IAM" e "direct access grants para o IAM coordenar o login", e apontar para `infra/keycloak/README.md` (D8.1).
+- Feito: rebase sobre `origin/develop` depois do merge do PR #14 (US-09). O commit do item 1.1 ficou vazio e foi descartado, e os conflitos em `services/iam/README.md` e `.env.example` foram resolvidos.
+- Feito: corrigidas no `infra/README.md` (vindo da US-09) e na descrição do cliente `eventflow-iam` no realm as menções a cadastro e login pelo IAM (D8.1), com aviso para recriar os volumes de quem já tinha o realm antigo.
 - Abrir o PR para `develop` com o template do repositório e o link do cartão. Registrar a branch e o PR no cartão do Trello e marcar os itens US-12.1 a US-12.4 do checklist.
