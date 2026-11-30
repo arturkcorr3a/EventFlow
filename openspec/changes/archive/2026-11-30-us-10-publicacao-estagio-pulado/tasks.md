@@ -8,7 +8,7 @@ Correção da US-10. Verificação de workflow com `docker run --rm -v "$PWD":/r
 
 ## 2. Verificação
 
-- [ ] 2.1 Abrir o PR e conferir na execução que o `ci-ok` passa e que o `publish` é pulado no PR
+- [x] 2.1 Abrir o PR e conferir na execução que o `ci-ok` passa e que o `publish` é pulado no PR. Feito na [execução 46537713107](https://github.com/arturkcorr3a/EventFlow/actions/runs/46537713107)
 
 ## Depois do merge
 
