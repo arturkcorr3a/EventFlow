@@ -1,18 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { RouterProvider, createMemoryRouter } from 'react-router'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { routes } from './routes'
+import { createTestAuth, signIn } from '../test/auth'
+import { renderApp } from '../test/render'
 
 function open(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
-  return router
+  return renderApp(path).router
 }
 
 const PAGES: [string, string][] = [
   ['/', 'Catálogo de eventos'],
   ['/eventos/42', 'Evento'],
   ['/login', 'Entrar'],
+  ['/perfil', 'Meu perfil'],
   ['/meus-ingressos', 'Meus ingressos'],
   ['/organizador', 'Painel do organizador'],
   ['/operador', 'Painel do operador'],
@@ -62,5 +61,29 @@ describe('SPA routes', () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/meus-ingressos')
     expect(screen.getByRole('banner')).toBe(header)
+  })
+
+  it('without a session, the header offers "Entrar"', async () => {
+    open('/')
+
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
+    expect(await within(nav).findByRole('link', { name: 'Entrar' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+  })
+
+  it('with a session, the header shows the user name linking to the profile', async () => {
+    const auth = createTestAuth()
+    await signIn(auth.userManager, 'Ana Souza')
+
+    renderApp('/', auth)
+
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
+    expect(await within(nav).findByRole('link', { name: 'Ana Souza' })).toHaveAttribute(
+      'href',
+      '/perfil',
+    )
+    expect(within(nav).queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument()
   })
 })

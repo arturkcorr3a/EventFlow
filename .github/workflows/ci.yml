@@ -47,7 +47,10 @@ jobs:
               - '.github/workflows/**'
               - 'scripts/ci-components.sh'
               - 'scripts/coverage-report.sh'
-            iam: 'services/iam/**'
+            iam:
+              - 'services/iam/**'
+              # Realm imported by KeycloakRealmIT, which checks registration and login (US-12)
+              - 'infra/keycloak/**'
             inventario: 'services/inventario/**'
             checkout: 'services/checkout/**'
             emissao: 'services/emissao/**'
