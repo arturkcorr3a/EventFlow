@@ -28,7 +28,7 @@ Os grupos 1 a 5 correspondem aos itens do checklist `Tasks` do cartão no Trello
 - [x] 3.1 Criar a porta `ArmazenamentoImagem` e `persistence/ArmazenamentoImagemLocal` (D6): detecção por *magic bytes*, limite de 2 MiB, nome gerado, gravação em temporário com `ATOMIC_MOVE`, remoção da imagem anterior. Testes unitários e de arquivo temporário (`@TempDir`): PNG, JPEG e WebP aceitos; texto chamado `foto.png` recusado; nome com `../` ignorado, sem nada gravado fora do diretório; substituição apaga a anterior. Verificar com `./mvnw test`
 - [x] 3.2 Implementar `PUT /api/inventario/organizador/eventos/{id}/imagem` e `GET /api/inventario/imagens/{nome}` (padrão estrito de nome, `Cache-Control` e `X-Content-Type-Options: nosniff`), a variável `IMAGENS_DIR` e `spring.servlet.multipart.*`. Verificar com testes `@WebMvcTest` de `200`, `415`, `413`, `409` (evento publicado), `404` (outro dono) e `404` para `..%2F`
 - [x] 3.3 Acrescentar ao `EventoApiIT` o ciclo de imagem de ponta a ponta com diretório temporário: enviar, ler sem token com o `Content-Type` certo, substituir, e se a atualização do banco falha o arquivo novo é removido. Verificar com `./mvnw verify`
-- [ ] 3.4 Adicionar ao `docker-compose.yml` o volume `evento-imagens` montado em `/data/imagens` e `IMAGENS_DIR` no serviço `inventario`, e `IMAGENS_DIR` ao `services/inventario/.env.example`. Verificar com `docker compose config`, e subindo o Inventário: enviar uma imagem, `docker compose down`, subir de novo e a imagem ainda responde `200`
+- [x] 3.4 Adicionar ao `docker-compose.yml` o volume `evento-imagens` montado em `/data/imagens` e `IMAGENS_DIR` no serviço `inventario`, e `IMAGENS_DIR` ao `services/inventario/.env.example`. Verificar com `docker compose config`, e subindo o Inventário: enviar uma imagem, `docker compose down`, subir de novo e a imagem ainda responde `200`
 
 ## 4. Publicação e event.published (US-18.4)
 
@@ -59,7 +59,8 @@ Os grupos 1 a 5 correspondem aos itens do checklist `Tasks` do cartão no Trello
 - Os testes de persistência (itens 1.3, 1.4, 4.1 e 4.3) foram cobertos dentro de `EventoApiIT` (corrida de duas publicações, paginação, `CHECK` de estado pela API, queda na gravação da `outbox` simulada renomeando a tabela) e de `OutboxRelayIT` (`SKIP LOCKED`, queda do broker, reentrega), em vez de um `EventoPersistenceIT` à parte.
 - O teste `BaseServiceIT` passou a esperar as migrações 1 a 3, e a migração quebrada do teste foi renomeada para `V99__broken.sql` para não colidir com a `V2__evento.sql`.
 - Evento com `..%2F` no nome da imagem: a borda HTTP (Spring Security) recusa antes do serviço; a spec passou a aceitar `400` ou `404`, nunca `200`.
-- Pendentes: 0.1 (combinar com o Artur), 0.2 (tela do Figma), 3.4 e 6.3 (verificação no Compose real e roteiro manual) e 6.4 (`check-environment.sh`).
+- Verificado no Compose real (Keycloak, Kafka, PostgreSQL): usuário com papel `ORGANIZADOR`, `401` sem token, criação, upload multipart, imagem pública e `422` na publicação; a imagem continua servida depois de recriar o contêiner. O roteiro pela SPA (6.3) e `scripts/check-environment.sh` com o ambiente completo (6.4) não foram rodados.
+- Pendentes: 0.1 (combinar com o Artur), 0.2 (tela do Figma), 6.3 e 6.4.
 
 ## Workflow follow-up
 
