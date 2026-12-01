@@ -118,7 +118,7 @@ class AdminUsuarioServiceTest {
   }
 
   @Test
-  void unavailableProviderOnARoleChangeIsPropagated() {
+  void unavailableProviderOnRoleChangeIsPropagated() {
     doThrow(new IdentityProviderUnavailableException("down", null))
         .when(roleAdmin)
         .grant(CONTA, Papel.OPERADOR);
