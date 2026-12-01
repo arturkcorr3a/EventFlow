@@ -8,7 +8,7 @@ Os grupos 1 a 3 correspondem ao item US-16.1 do checklist do cartão no Trello (
 
 ## 2. Regras de domínio e casos de uso (US-16.1)
 
-- [ ] 2.1 Implementar no `domain` `ContaUsuario`, `Papel.isManagedByAdmin()`, `GestaoConta` (`checkRoleChange`, `checkBlock`) e as exceções `PapelNaoGerenciavelException` e `PropriaContaException` (D3, D8). Verificar com `GestaoContaTest`, `ContaUsuarioTest` e `PapelTest`
+- [x] 2.1 Implementar no `domain` `ContaUsuario`, `Papel.isManagedByAdmin()`, `GestaoConta` (`checkRoleChange`, `checkBlock`) e as exceções `PapelNaoGerenciavelException` e `PropriaContaException` (D3, D8). Verificar com `GestaoContaTest`, `ContaUsuarioTest` e `PapelTest`
 - [ ] 2.2 Criar a porta `UserDirectory`, `UsuarioRepository.updateEstado` e o `JdbcUsuarioRepository.updateEstado`. Verificar com `UsuarioPersistenceIT` (com e sem perfil; `./mvnw verify -Dit.test=UsuarioPersistenceIT`)
 - [ ] 2.3 Implementar `AdminUsuarioService` (buscar, atribuir e remover papel com a porta `RoleAdmin`, bloquear e desbloquear com Keycloak primeiro e compensação, D2, D4, D5) e `UsuarioNaoEncontradoException`. Verificar com `AdminUsuarioServiceTest` (Mockito): paginação e contagem zero; regras antes de qualquer chamada; `404`; ordem `setEnabled` → `logout` → banco; `503` sem gravar; compensação quando o banco falha; falha da compensação registrada sem esconder o erro original
 
