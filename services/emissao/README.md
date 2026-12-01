@@ -28,7 +28,8 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `DB_USER` | Sim | — | Usuário do banco |
 | `DB_PASSWORD` | Sim | — | Senha do banco |
 | `PORT` | Não | `8084` | Porta HTTP |
-| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Reservada | — | Validação do JWT emitido pelo Keycloak (US-13, US-14); passada pelo Compose, ainda não lida pelo código |
+| `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
+| `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
 | `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Consumidores e Outbox (US-34); passada pelo Compose, ainda não lida pelo código |
 | `SMTP_HOST`, `SMTP_PORT` | Reservada | — | Envio do comprovante, recebido pelo Mailpit no Compose (US-36); passada pelo Compose, ainda não lida pelo código |
 | `PDF_STORAGE_DIR` | Reservada | — | Diretório dos PDFs dos ingressos, no volume `ingressos-pdf` no Compose (US-35); passada pelo Compose, ainda não lida pelo código |
@@ -36,6 +37,19 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
+
+## Autorização
+
+Toda rota sob `/api/emissao` exige um access token do realm `eventflow`, validado pelas chaves públicas (JWKS), pelo emissor e pela expiração; sem token válido, `401`. Os papéis vêm de `realm_access.roles` (US-14), por prefixo de caminho:
+
+| Rota | Papel exigido |
+|---|---|
+| `/api/emissao/admin/**` | `ADMIN` |
+| `/api/emissao/organizador/**` | `ORGANIZADOR` |
+| `/api/emissao/operador/**` | `OPERADOR` |
+| demais rotas de `/api/emissao` | qualquer papel |
+
+Papel insuficiente recebe `403`, e nenhum papel substitui outro. Só `/actuator/health` é público. A matriz completa está na spec [`autorizacao-rbac`](../../openspec/specs/autorizacao-rbac/spec.md).
 
 ## Executar localmente
 

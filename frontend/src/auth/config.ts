@@ -1,5 +1,5 @@
-import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
-import type { INavigator, UserManagerSettings } from 'oidc-client-ts'
+import { OidcClient, WebStorageStateStore } from 'oidc-client-ts'
+import type { OidcClientSettings } from 'oidc-client-ts'
 
 /** Realm of the identity provider and public client of the SPA, defined at build time. */
 export const oidcConfig = {
@@ -13,38 +13,29 @@ export const CALLBACK_PATH = '/auth/callback'
 interface Options {
   /** Origin of the SPA, used to build the redirect URI. */
   origin?: string
-  /** Where tokens and pending login requests live; the tab's sessionStorage by default. */
+  /** Where pending login requests (state and PKCE verifier) live; the tab's sessionStorage by default. */
   storage?: Storage
   /** Extra settings, such as fixed provider metadata in tests. */
-  settings?: Partial<UserManagerSettings>
-  /** How the browser is sent to the provider; tests capture the URL instead. */
-  redirectNavigator?: INavigator
+  settings?: Partial<OidcClientSettings>
 }
 
 /**
- * OIDC client of the SPA: authorization code flow with PKCE (S256), as a public client.
- * Renewing the access token is not done here (US-13); an expired session ends.
+ * OIDC client of the SPA: builds the authorization request of the code flow with PKCE (S256), as a
+ * public client, and reads the callback. The code is redeemed by the IAM, not here (US-13), so
+ * tokens never reach the browser storage.
  */
-export function createUserManager({
+export function createOidcClient({
   origin = window.location.origin,
   storage = window.sessionStorage,
   settings,
-  redirectNavigator,
-}: Options = {}): UserManager {
-  const store = new WebStorageStateStore({ store: storage })
-  return new UserManager(
-    {
-      authority: oidcConfig.authority,
-      client_id: oidcConfig.clientId,
-      redirect_uri: origin + CALLBACK_PATH,
-      response_type: 'code',
-      scope: 'openid profile email',
-      automaticSilentRenew: false,
-      monitorSession: false,
-      userStore: store,
-      stateStore: store,
-      ...settings,
-    },
-    redirectNavigator,
-  )
+}: Options = {}): OidcClient {
+  return new OidcClient({
+    authority: oidcConfig.authority,
+    client_id: oidcConfig.clientId,
+    redirect_uri: origin + CALLBACK_PATH,
+    response_type: 'code',
+    scope: 'openid profile email',
+    stateStore: new WebStorageStateStore({ store: storage }),
+    ...settings,
+  })
 }

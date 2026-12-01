@@ -192,11 +192,14 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/iam_db
       DB_USER: iam
       DB_PASSWORD: ${IAM_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: US-12 to US-16 (refresh tokens and Keycloak Admin API).
+      # Sessions (US-13): refresh tokens in Redis, and the login code redeemed in Keycloak through
+      # the internal address, as the SPA's client (the code is issued to it).
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env (cp .env.example .env)}
       KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_SPA_CLIENT_ID: eventflow-spa
+      # Keycloak Admin API as the eventflow-iam service account: ORGANIZADOR role (US-15).
       KEYCLOAK_CLIENT_ID: eventflow-iam
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_IAM_CLIENT_SECRET:?set it in .env (cp .env.example .env)}
     ports:

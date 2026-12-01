@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../api/client'
 import type { Evento } from '../../api/eventos'
-import { createTestAuth, signIn } from '../../test/auth'
+import { ANA_ACCESS_TOKEN, createTestAuth } from '../../test/auth'
 import { renderApp } from '../../test/render'
 
-const HEADERS = { headers: { Authorization: 'Bearer access-token-of-ana' } }
+const HEADERS = { headers: { Authorization: `Bearer ${ANA_ACCESS_TOKEN}` } }
 
 function evento(estado: Evento['estado'] = 'RASCUNHO', imagemUrl: string | null = null): Evento {
   return {
@@ -24,9 +24,8 @@ function evento(estado: Evento['estado'] = 'RASCUNHO', imagemUrl: string | null 
 }
 
 async function signedIn() {
-  const auth = createTestAuth()
-  await signIn(auth.userManager)
-  return auth
+  // The browser has a session cookie: the SPA restores the session on load.
+  return createTestAuth({ session: true })
 }
 
 function fill(label: RegExp, value: string) {

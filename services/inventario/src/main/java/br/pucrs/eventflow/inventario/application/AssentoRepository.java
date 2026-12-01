@@ -20,9 +20,11 @@ public interface AssentoRepository {
   List<Assento> findAssentos(Collection<UUID> assentoIds);
 
   /**
-   * Locks, until the end of the transaction, the seats with these ids that no other transaction
-   * holds, in ascending order of id, and returns them. Seats locked by another transaction are
-   * skipped instead of waited for (US-23, design D1).
+   * Locks, until the end of the transaction, the free seats with these ids that no other
+   * transaction holds, in ascending order of id, and returns them. Seats locked by another
+   * transaction are skipped instead of waited for (US-23, design D1), and seats that are not free
+   * are neither locked nor returned, so that a reservation never holds a seat the expiration
+   * (US-24) needs while it waits for the batches.
    */
   List<Assento> tryLockAssentos(Collection<UUID> assentoIds);
 

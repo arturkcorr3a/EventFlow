@@ -49,6 +49,17 @@ describe('HTTP client', () => {
     })
   })
 
+  it('sends cookies only when asked to', async () => {
+    const fetchFn = vi.fn().mockImplementation(async () => jsonResponse(200, {}))
+    const client = createHttpClient('http://gw', fetchFn)
+
+    await client.request('/api/inventario/eventos')
+    await client.request('/api/iam/sessao/renovacao', { method: 'POST', credentials: 'include' })
+
+    expect(fetchFn.mock.calls[0][1]).not.toHaveProperty('credentials')
+    expect(fetchFn.mock.calls[1][1].credentials).toBe('include')
+  })
+
   it('returns the response body already parsed', async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse(200, { id: 42, nome: 'Show' }))
 

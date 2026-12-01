@@ -101,7 +101,7 @@ O Cliente reserva assentos de setores numerados e lugares de setores de pista de
 
 | Rota | Quem | O que faz |
 |---|---|---|
-| `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`): `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
+| `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`), no máximo 10 lugares no total: `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
 | `GET /api/inventario/reservas/{id}` | Dono da reserva | Consulta a reserva |
 | `POST /api/inventario/reservas/{id}/cancelamento` | Dono da reserva | Desiste de uma reserva `ATIVA` no prazo: `200` com a reserva `CANCELADA`, assentos e lotes devolvidos, `reservation.cancelled` na outbox e o catálogo invalidado, tudo numa transação (US-25) |
 

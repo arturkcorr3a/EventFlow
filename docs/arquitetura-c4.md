@@ -233,17 +233,17 @@ flowchart TB
 
     subgraph IAM_Svc["Serviço de IAM (Spring Boot)"]
         SEC_IAM["<b>Filtro de Segurança JWT & RBAC</b><br/><i>[Spring Security Resource Server]</i><br/>Valida assinatura JWT (JWKS) e extrai<br/>claims (sub, roles) e IP de origem."]
-        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Perfil do usuário autenticado (/me),<br/>renovação de sessão (refresh) e logout."]
+        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Perfil do usuário autenticado (/me),<br/>início, renovação e encerramento da sessão."]
         ORG_CTRL["<b>Controlador de Organizadores e Usuários</b><br/><i>[REST Controller]</i><br/>Cadastro/aprovação de organizadores,<br/>gestão de papéis e consulta de auditoria."]
 
         AUTH_UC["<b>Serviço de Autenticação e Sessão</b><br/><i>[Caso de Uso]</i><br/>Sincroniza USUARIO a partir do JWT, rotação<br/>de refresh token e revogação no logout."]
         ORG_UC["<b>Serviço de Governança e Organizadores</b><br/><i>[Caso de Uso]</i><br/>Valida CNPJ único, aprova/suspende produtora<br/>e sincroniza papel ORGANIZADOR no Keycloak."]
-        AUD_UC["<b>Serviço de Auditoria de Credenciais</b><br/><i>[Caso de Uso]</i><br/>Registra eventos imutáveis de login, falha,<br/>logout, troca de senha, papel e bloqueio."]
+        AUD_UC["<b>Serviço de Auditoria de Credenciais</b><br/><i>[Caso de Uso + Worker]</i><br/>Importa do Keycloak, a cada 30 s, os eventos de login,<br/>falha, logout, troca de senha, papel e bloqueio."]
 
         KC_CLI["<b>Adaptador Keycloak</b><br/><i>[HTTP Client]</i><br/>Consome a API OIDC de token e a Admin REST API<br/>para atribuição de papéis e bloqueio."]
         USR_REPO["<b>Repositório de Usuários e Organizadores</b><br/><i>[JDBC]</i><br/>Persiste USUARIO e ORGANIZADOR."]
         AUD_REPO["<b>Repositório Append-Only de Auditoria</b><br/><i>[JDBC / JPA Repository]</i><br/>Executa exclusivamente INSERT e SELECT<br/>filtrados em AUDITORIA_CREDENCIAL."]
-        REF_REPO["<b>Repositório de Refresh Tokens</b><br/><i>[Spring Data Redis]</i><br/>Armazena e invalida hashes de refresh<br/>tokens com TTL da sessão."]
+        REF_REPO["<b>Repositório de Refresh Tokens</b><br/><i>[Spring Data Redis]</i><br/>Guarda o refresh token sob o hash do<br/>cookie de sessão, com TTL da sessão."]
     end
 
     APIGW -->|"HTTPS / REST"| SEC_IAM
@@ -257,12 +257,11 @@ flowchart TB
     AUTH_UC --> KC_CLI
     AUTH_UC --> USR_REPO
     AUTH_UC --> REF_REPO
-    AUTH_UC --> AUD_UC
 
     ORG_UC --> KC_CLI
     ORG_UC --> USR_REPO
-    ORG_UC --> AUD_UC
 
+    AUD_UC --> KC_CLI
     AUD_UC --> AUD_REPO
 
     KC_CLI -->|"HTTPS"| KC
@@ -274,11 +273,11 @@ flowchart TB
 | Componente | Responsabilidade interna | Histórias |
 |---|---|---|
 | **Filtro de Segurança JWT & RBAC** | Valida tokens JWT emitidos pelo Keycloak e aplica controle de acesso granular por papel (`CLIENTE`, `ORGANIZADOR`, `OPERADOR`, `ADMIN`) nas rotas administrativas e de perfil | US-13, US-14 |
-| **Controlador de Autenticação** | Expõe o perfil do usuário autenticado (`GET /api/iam/me`) e, na US-13, a renovação do access token via refresh token e o encerramento de sessão. Cadastro e login não passam pelo IAM: acontecem nas páginas do Keycloak, abertas pela SPA com OIDC e PKCE | US-12, US-13 |
-| **Controlador de Organizadores e Usuários** | Expõe rotas para solicitação de cadastro de produtora, aprovação/suspensão por Admin, gestão de papéis de usuários e consulta filtrada da trilha de auditoria | US-15, US-16, US-17 |
-| **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, coordena a emissão do par JWT + refresh token, grava o hash do refresh token no Redis com TTL e garante sua remoção imediata no logout ou bloqueio | US-12, US-13 |
+| **Controlador de Autenticação** | Expõe o perfil do usuário autenticado (`GET /api/iam/me`) e as rotas de sessão da US-13, autenticadas por um cookie `HttpOnly` e não pelo bearer: `POST /api/iam/sessao` (recebe o código de autorização e o `code_verifier` do login), `POST /api/iam/sessao/renovacao` e `DELETE /api/iam/sessao`. Cadastro e login acontecem nas páginas do Keycloak, abertas pela SPA com OIDC e PKCE; o IAM só troca o código | US-12, US-13 |
+| **Controlador de Organizadores e Usuários** | Expõe rotas para solicitação de cadastro de produtora, aprovação/suspensão por Admin, gestão de papéis de usuários e consulta filtrada da trilha de auditoria. Na US-15, a produtora solicita e consulta o credenciamento em `/api/iam/organizadores` e `/api/iam/organizadores/me`, e o Admin lista, aprova e suspende em `/api/iam/admin/organizadores` (exige `ADMIN`). O papel `ORGANIZADOR` é alterado pela Admin API do Keycloak antes de o estado ser gravado | US-15, US-16, US-17 |
+| **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, troca o código de autorização pelos tokens no Keycloak, grava o refresh token no Redis sob o hash de um token de sessão opaco (entregue à SPA em cookie), troca esse token a cada renovação e remove a sessão no logout, encerrando-a também no Keycloak. A remoção no bloqueio de conta fica para a US-16 | US-12, US-13 |
 | **Serviço de Governança e Organizadores** | Garante a unicidade de CNPJ, aplica a transição de estado do `ORGANIZADOR` (`PENDENTE` → `APROVADO` / `SUSPENSO`) e sincroniza o papel correspondente no Keycloak | US-15, US-16 |
-| **Serviço de Auditoria de Credenciais** | Grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only* | US-17 |
+| **Serviço de Auditoria de Credenciais** | Um worker lê periodicamente os eventos de usuário e administrativos do próprio Keycloak (Admin API, service account `eventflow-iam`) e grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only*, com cursor por fonte e sem duplicar eventos. Assim cobre o que acontece nas páginas do Keycloak e as ações administrativas de qualquer história, sem que os outros casos de uso gravem auditoria | US-17 |
 | **Adaptador Keycloak** | Isola as chamadas HTTP para o servidor Keycloak (troca e renovação de tokens da sessão e administração de usuários/roles) | US-13 a US-16 |
 | **Repositórios (`USR_REPO`, `AUD_REPO`, `REF_REPO`)** | Persistência relacional em `iam_db` e gerenciamento de chaves `iam:refresh:<hash>` no Redis | US-12 a US-17 |
 
@@ -698,7 +697,8 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | Item | Situação |
 |---|---|
 | Documentação da Arquitetura C4 (Níveis 1, 2 e 3) | Concluída neste documento (US-04) |
-| Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Implementado na US-11: serviços gerados de `services/_template/` com as camadas da seção 5 (regras verificadas por ArchUnit), `/actuator/health`, logs em JSON e Flyway com migração base; gateway com roteamento HTTP e WebSocket, CORS e `503` para serviço indisponível; SPA com rotas, layout e cliente HTTP. Validação de JWT ainda não implementada (US-13/14) |
+| Esqueleto dos 5 microsserviços Spring Boot, API Gateway e SPA | Implementado na US-11: serviços gerados de `services/_template/` com as camadas da seção 5 (regras verificadas por ArchUnit), `/actuator/health`, logs em JSON e Flyway com migração base; gateway com roteamento HTTP e WebSocket, CORS e `503` para serviço indisponível; SPA com rotas, layout e cliente HTTP. Validação de JWT e RBAC: ver a linha da US-14 |
+| Autorização RBAC em todas as rotas (US-14) | Implementada: os cinco serviços validam o JWT pelo JWKS do Keycloak (assinatura, emissor e expiração) e convertem `realm_access.roles` em papéis. Matriz por prefixo de caminho, igual em todos: `/api/<servico>/admin/**` exige `ADMIN`, `/organizador/**` exige `ORGANIZADOR` e `/operador/**` exige `OPERADOR` (no IAM só há rotas de Admin), sem hierarquia entre papéis; as demais rotas aceitam qualquer token válido; públicas só a saúde, o catálogo e as imagens do Inventário e a sessão do IAM. Sem token, `401`; papel insuficiente, `403`; evento de outro Organizador, `404`. O gateway valida o token quando ele vem (`401` na borda, com CORS) e deixa a requisição sem token e a matriz de papéis para o serviço, o que difere em parte da decisão 4 da seção 8 ("rejeitar tráfego não autenticado cedo"). A SPA esconde menus e protege `/admin`, `/organizador` e `/operador` por papel. Spec: [`autorizacao-rbac`](../openspec/specs/autorizacao-rbac/spec.md) |
 | Orquestração `docker-compose.yml` (PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, serviços, gateway e SPA) | Implementada na US-09: [`docker-compose.yml`](../docker-compose.yml) com healthcheck em todos os contêineres de longa duração e `depends_on` conforme o Nível 2, bancos isolados por serviço, tópicos e realm `eventflow` criados na subida; verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh). Os serviços ainda não usam Kafka, Redis nem Keycloak: as variáveis de conexão já são passadas e ficam reservadas para as histórias da R1 e R2 |
 | Implementação dos componentes de domínio, Outbox, consumidores Kafka e WebSocket | Não implementado (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 

@@ -1,11 +1,12 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api } from '../api/client'
-import { createTestAuth, signIn } from '../test/auth'
+import { authorizationOf, callsTo, createTestAuth } from '../test/auth'
+import type { TestAuth } from '../test/auth'
 import { renderApp } from '../test/render'
 import type { Reserva } from './ReservaPage'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
+const PATH = '/api/inventario/reservas/r-1'
 
 function reserva(overrides: Partial<Reserva> = {}): Reserva {
   return {
@@ -25,13 +26,18 @@ function reserva(overrides: Partial<Reserva> = {}): Reserva {
   }
 }
 
-async function openAsCliente(body: Reserva) {
-  const request = vi.spyOn(api, 'request').mockResolvedValue(body)
-  const auth = createTestAuth()
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status })
+}
+
+/** A signed-in customer whose gateway answers the reservation with `body`. */
+function openAsCliente(body: Reserva): TestAuth {
+  const auth = createTestAuth({ session: true })
   // Valid for an hour, so that advancing the clock 9 minutes does not end the session.
-  await signIn(auth.userManager, 'Ana Souza', 3600)
+  auth.iam.nextExpiresIn = [3600]
+  auth.iam.routes[`GET ${PATH}`] = () => json(200, body)
   renderApp('/reservas/r-1', auth)
-  return request
+  return auth
 }
 
 beforeEach(() => {
@@ -47,18 +53,17 @@ afterEach(() => {
 
 describe('Reserva page', () => {
   it('fetches the reservation with the access token and shows the time left', async () => {
-    const request = await openAsCliente(reserva())
+    const auth = openAsCliente(reserva())
 
     expect(await screen.findByRole('timer')).toHaveTextContent('09:05')
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.getByText(/R\$\s*340,00/)).toBeInTheDocument()
-    expect(request).toHaveBeenCalledWith('/api/inventario/reservas/r-1', {
-      headers: { Authorization: 'Bearer access-token-of-ana' },
-    })
+    const [call] = callsTo(auth.iam, 'GET', PATH)
+    expect(authorizationOf(call)).toBe(`Bearer ${auth.iam.issued.at(-1)}`)
   })
 
   it('counts down every second', async () => {
-    await openAsCliente(reserva())
+    openAsCliente(reserva())
     await screen.findByRole('timer')
 
     act(() => vi.advanceTimersByTime(1000))
@@ -67,7 +72,7 @@ describe('Reserva page', () => {
   })
 
   it('shows the reservation as expired when the time runs out', async () => {
-    await openAsCliente(reserva())
+    openAsCliente(reserva())
     await screen.findByRole('timer')
 
     act(() => vi.advanceTimersByTime((9 * 60 + 5) * 1000))
@@ -79,7 +84,7 @@ describe('Reserva page', () => {
   })
 
   it('shows an expired reservation without a countdown', async () => {
-    await openAsCliente(
+    openAsCliente(
       reserva({
         estado: 'EXPIRADA',
         encerradaEm: '2026-12-01T11:59:00Z',
@@ -94,19 +99,17 @@ describe('Reserva page', () => {
   it('without a session, offers login and does not call the API', async () => {
     // The OIDC redirect runs on real timers.
     vi.useRealTimers()
-    const request = vi.spyOn(api, 'request')
-    const { redirects } = renderApp('/reservas/r-1')
+    const { redirects, iam } = renderApp('/reservas/r-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
 
     await waitFor(() => expect(redirects).toHaveLength(1))
-    expect(request).not.toHaveBeenCalled()
+    expect(callsTo(iam, 'GET', PATH)).toHaveLength(0)
   })
 
   it('shows an error when the reservation cannot be loaded', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(new ApiError(403, undefined))
-    const auth = createTestAuth()
-    await signIn(auth.userManager)
+    const auth = createTestAuth({ session: true })
+    auth.iam.routes[`GET ${PATH}`] = () => json(403, { codigo: 'RESERVA_DE_OUTRO_USUARIO' })
 
     renderApp('/reservas/r-1', auth)
 

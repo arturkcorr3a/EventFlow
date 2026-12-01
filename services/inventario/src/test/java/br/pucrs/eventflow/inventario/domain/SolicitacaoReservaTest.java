@@ -62,11 +62,60 @@ class SolicitacaoReservaTest {
   }
 
   @Test
+  void upToTheMaximumOfPlacesIsAccepted() {
+    List<UUID> assentos = seats(SolicitacaoReserva.MAX_LUGARES - 3);
+    SolicitacaoReserva solicitacao =
+        new SolicitacaoReserva(
+            EVENTO, assentos, List.of(new QuantidadePista(UUID.randomUUID(), 3)));
+
+    assertThat(solicitacao.assentoIds()).hasSize(SolicitacaoReserva.MAX_LUGARES - 3);
+  }
+
+  @Test
+  void moreSeatsThanTheMaximumAreInvalid() {
+    assertInvalid(EVENTO, seats(SolicitacaoReserva.MAX_LUGARES + 1), List.of());
+  }
+
+  @Test
+  void moreStandingPlacesThanTheMaximumAreInvalid() {
+    assertInvalid(
+        EVENTO,
+        List.of(),
+        List.of(new QuantidadePista(UUID.randomUUID(), SolicitacaoReserva.MAX_LUGARES + 1)));
+  }
+
+  @Test
+  void seatsAndStandingPlacesCountTogetherForTheMaximum() {
+    assertInvalid(
+        EVENTO,
+        seats(SolicitacaoReserva.MAX_LUGARES),
+        List.of(new QuantidadePista(UUID.randomUUID(), 1)));
+  }
+
+  @Test
+  void hugeQuantitiesAreInvalidWithoutOverflow() {
+    assertInvalid(
+        EVENTO,
+        List.of(),
+        List.of(
+            new QuantidadePista(UUID.randomUUID(), Integer.MAX_VALUE),
+            new QuantidadePista(UUID.randomUUID(), Integer.MAX_VALUE)));
+  }
+
+  @Test
   void standingPlacesWithoutSectorAreInvalid() {
     assertInvalid(EVENTO, List.of(), List.of(new QuantidadePista(null, 1)));
     List<QuantidadePista> withNull = new ArrayList<>();
     withNull.add(null);
     assertInvalid(EVENTO, List.of(), withNull);
+  }
+
+  private static List<UUID> seats(int count) {
+    List<UUID> assentos = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      assentos.add(UUID.randomUUID());
+    }
+    return assentos;
   }
 
   private static void assertInvalid(

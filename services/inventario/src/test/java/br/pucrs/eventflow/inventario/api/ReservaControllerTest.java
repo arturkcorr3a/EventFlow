@@ -147,6 +147,21 @@ class ReservaControllerTest {
   }
 
   @Test
+  void tooManyPlacesIsBadRequest() throws Exception {
+    mvc.perform(
+            asCliente(
+                post("/api/inventario/reservas")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"eventoId\":\"%s\",\"pista\":[{\"setorId\":\"%s\",\"quantidade\":%d}]}"
+                            .formatted(EVENTO, UUID.randomUUID(), Integer.MAX_VALUE))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("RESERVA_INVALIDA"));
+
+    verify(reservaService, never()).reserve(any(), any());
+  }
+
+  @Test
   void malformedBodyIsBadRequest() throws Exception {
     mvc.perform(
             asCliente(

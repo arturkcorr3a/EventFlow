@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { api } from '../api/client'
 import { useAuth } from '../auth/context'
 
 /** One place of a reservation. assentoId is null in a standing sector. */
@@ -29,28 +28,25 @@ type Loaded = { key: string; reserva: Reserva } | { key: string; failed: true }
 /** The temporary reservation of the customer, with the time left to pay (US-24). */
 export function ReservaPage() {
   const { reservaId } = useParams()
-  const { user, login } = useAuth()
-  const accessToken = user?.accessToken
-  const key = `${reservaId}:${accessToken}`
+  const { user, login, authRequest } = useAuth()
+  const signedIn = user !== null && user !== undefined
+  const key = `${reservaId}`
   const [loaded, setLoaded] = useState<Loaded | null>(null)
 
   useEffect(() => {
-    if (accessToken === undefined || reservaId === undefined) {
+    if (!signedIn || reservaId === undefined) {
       return
     }
     let active = true
-    api
-      .request<Reserva>(`/api/inventario/reservas/${reservaId}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
-      .then(
-        (reserva) => active && setLoaded({ key, reserva }),
-        () => active && setLoaded({ key, failed: true }),
-      )
+    // The authenticated call of the session (US-13): renews the access token when it expires.
+    authRequest<Reserva>(`/api/inventario/reservas/${reservaId}`).then(
+      (reserva) => active && setLoaded({ key, reserva }),
+      () => active && setLoaded({ key, failed: true }),
+    )
     return () => {
       active = false
     }
-  }, [accessToken, reservaId, key])
+  }, [signedIn, authRequest, reservaId, key])
 
   if (user === null) {
     return (
@@ -64,7 +60,7 @@ export function ReservaPage() {
     )
   }
 
-  // A result loaded for another reservation or token (or none yet) is still loading for this one.
+  // A result loaded for another reservation (or none yet) is still loading for this one.
   const current = loaded?.key === key ? loaded : null
   return (
     <section>
