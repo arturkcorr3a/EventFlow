@@ -146,6 +146,9 @@ class BaseServiceIT {
     args.add("--DB_USER=" + pg.getUsername());
     args.add("--DB_PASSWORD=" + pg.getPassword());
     args.add("--PORT=0");
+    // Required, but only read when a request carries a token; the health check needs none.
+    args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
+    args.add("--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs");
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));

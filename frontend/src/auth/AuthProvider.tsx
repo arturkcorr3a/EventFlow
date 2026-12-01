@@ -6,6 +6,7 @@ import type { HttpClient, RequestOptions } from '../api/client'
 import { AuthContext } from './context'
 import type { AuthUser } from './context'
 import { safeReturnPath } from './returnPath'
+import { rolesFromClaims } from './roles'
 
 /** Kept in the state of the login request and read back by the callback. */
 interface LoginState {
@@ -195,7 +196,8 @@ export function AuthProvider({
   )
 
   const user = useMemo<AuthUser | null | undefined>(
-    () => session && { name: session.name, accessToken: session.accessToken },
+    () =>
+      session && { name: session.name, accessToken: session.accessToken, roles: session.roles },
     [session],
   )
   const value = useMemo(
@@ -210,27 +212,34 @@ function withToken(options: RequestOptions, accessToken: string): RequestOptions
 }
 
 function toSession({ accessToken, expiresIn }: SessaoResponse): Session {
+  const claims = claimsOf(accessToken)
   return {
     accessToken,
     expiresAt: Date.now() + expiresIn * 1000,
-    name: nameFromToken(accessToken),
+    name: nameFrom(claims),
+    roles: rolesFromClaims(claims),
   }
 }
 
 /**
- * Name to show, from the claims of the access token. The signature is not checked: the name is
- * only displayed, and the services validate the token on every call.
+ * Claims of the access token. The signature is not checked: name and roles are only used for
+ * display, and the services validate the token on every call.
  */
-function nameFromToken(accessToken: string): string {
+function claimsOf(accessToken: string): Record<string, unknown> {
   try {
     const payload = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
     const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
-    const claims = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>
-    const name = [claims.name, claims.preferred_username, claims.email].find(
-      (value) => typeof value === 'string' && value !== '',
-    )
-    return (name as string | undefined) ?? ''
+    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes))
+    return typeof claims === 'object' && claims !== null ? (claims as Record<string, unknown>) : {}
   } catch {
-    return ''
+    return {}
   }
+}
+
+/** Name to show: the full name, else the username, else the e-mail. */
+function nameFrom(claims: Record<string, unknown>): string {
+  const name = [claims.name, claims.preferred_username, claims.email].find(
+    (value) => typeof value === 'string' && value !== '',
+  )
+  return (name as string | undefined) ?? ''
 }

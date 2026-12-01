@@ -14,14 +14,18 @@ const PAGES: [string, string][] = [
   ['/login', 'Entrar'],
   ['/perfil', 'Meu perfil'],
   ['/meus-ingressos', 'Meus ingressos'],
+  ['/caminho-que-nao-existe', 'Página não encontrada'],
+]
+
+/** Pages under a role prefix (US-14): opened by the default test user, who has every role. */
+const ROLE_PAGES: [string, string][] = [
   ['/organizador', 'Painel do organizador'],
   ['/organizador/eventos', 'Meus eventos'],
-  ['/organizador/eventos/novo', 'Evento'],
+  ['/organizador/eventos/novo', 'Novo evento'],
   ['/organizador/eventos/ev-1/mapa', 'Mapa de assentos'],
   ['/organizador/eventos/ev-1/lotes', 'Lotes de venda'],
   ['/operador', 'Painel do operador'],
   ['/admin', 'Administração'],
-  ['/caminho-que-nao-existe', 'Página não encontrada'],
 ]
 
 describe('SPA routes', () => {
@@ -39,6 +43,13 @@ describe('SPA routes', () => {
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
   })
 
+  it.each(ROLE_PAGES)('%s shows "%s" to whom has the role', async (path, title) => {
+    renderApp(path, createTestAuth({ session: true }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByRole('banner')).toHaveTextContent('EventFlow')
+  })
+
   it('the evento page asks the catalog for the route id', () => {
     open('/eventos/42')
 
@@ -51,12 +62,12 @@ describe('SPA routes', () => {
     expect(screen.getByRole('link', { name: 'Voltar ao catálogo' })).toHaveAttribute('href', '/')
   })
 
-  it('the header links to the initial routes', () => {
+  it('without a session, the header links only to the pages anyone may open', () => {
     open('/')
 
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
     const targets = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))
-    expect(targets).toEqual(['/', '/meus-ingressos', '/organizador', '/operador', '/admin', '/login'])
+    expect(targets).toEqual(['/', '/meus-ingressos', '/login'])
   })
 
   it('navigates through the header without reloading the document', async () => {
