@@ -123,6 +123,31 @@ class UsuarioPersistenceIT {
     assertThat(jdbc.sql("SELECT count(*) FROM usuario").query(Integer.class).single()).isEqualTo(1);
   }
 
+  @Test
+  void stateOfTheProfileIsUpdatedByKeycloakId() {
+    UUID keycloakId = UUID.randomUUID();
+    repository.save(newUsuario(keycloakId, "Ana Souza", "ana@example.com"));
+
+    assertThat(repository.updateEstado(keycloakId, EstadoUsuario.BLOQUEADO)).isTrue();
+    assertThat(repository.findByKeycloakId(keycloakId).orElseThrow().estado())
+        .isEqualTo(EstadoUsuario.BLOQUEADO);
+
+    // A later first access with the token (GET /api/iam/me) keeps the state.
+    repository.save(newUsuario(keycloakId, "Ana Souza", "ana@example.com"));
+    assertThat(repository.findByKeycloakId(keycloakId).orElseThrow().estado())
+        .isEqualTo(EstadoUsuario.BLOQUEADO);
+
+    assertThat(repository.updateEstado(keycloakId, EstadoUsuario.ATIVO)).isTrue();
+    assertThat(repository.findByKeycloakId(keycloakId).orElseThrow().estado())
+        .isEqualTo(EstadoUsuario.ATIVO);
+  }
+
+  @Test
+  void stateOfAnAccountWithoutProfileCreatesNothing() {
+    assertThat(repository.updateEstado(UUID.randomUUID(), EstadoUsuario.BLOQUEADO)).isFalse();
+    assertThat(jdbc.sql("SELECT count(*) FROM usuario").query(Integer.class).single()).isZero();
+  }
+
   private static Usuario newUsuario(UUID keycloakId, String nome, String email) {
     return Usuario.create(keycloakId, nome, email, Instant.parse("2026-11-30T12:00:00.123456Z"));
   }

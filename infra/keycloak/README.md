@@ -64,6 +64,24 @@ Desde o Keycloak 26.8, a Admin API só aceita tokens com a audiência dela, que 
 
 O `--import-realm` não altera um realm que já existe. Num Keycloak local criado antes desta mudança, ajuste pelo console (em Clients → `eventflow-iam`: Service account roles → Assign role → `realm-management` `view-realm`; e Client scopes → Add client scope → `kc-admin-api` como Optional), ou recrie o ambiente com `docker compose down -v`, que apaga os dados locais. Sem esses ajustes, aprovar ou suspender responde `503`.
 
+## Contas e bloqueio pela Admin API (US-16)
+
+A gestão de usuários do IAM usa a mesma service account, sem papel novo ([`services/iam/README.md`](../../services/iam/README.md#gestão-de-usuários-us-16)):
+
+| Chamada | Papel de `realm-management` |
+|---|---|
+| `GET /admin/realms/eventflow/users?search=&first=&max=&briefRepresentation=true` e `/users/count` | `view-users`, `query-users` |
+| `GET /users/{id}` e `/users/{id}/role-mappings/realm/composite` | `view-users` |
+| `POST` e `DELETE` em `/users/{id}/role-mappings/realm` (`OPERADOR` e `ADMIN`) | `manage-users` e `view-realm` (ler o papel) |
+| `PUT /users/{id}` com `{"enabled": false}` ou `true` | `manage-users` |
+| `POST /users/{id}/logout` | `manage-users` |
+
+Comportamentos do Keycloak 26.8 em que o IAM se apoia (verificados pelo `UsuarioKeycloakIT`):
+
+- A busca separa o texto em palavras, e cada uma precisa casar com o login, o nome, o sobrenome ou o e-mail. Uma palavra casa por prefixo, a não ser que venha entre `*` (o IAM envia `*palavra*`). A conta técnica da service account não aparece.
+- Conta desabilitada não entra (`invalid_grant`, "Account disabled") e não renova o refresh token que já tinha ("User disabled"). Depois do `logout` pela Admin API, a renovação responde "Session not active", mesmo que a conta seja reabilitada.
+- Desabilitar gera um admin event `UPDATE` com `updated_enabled=false`, que a auditoria importa como `BLOQUEIO`. Reabilitar não gera registro.
+
 ## Subir só o Keycloak
 
 Com o ambiente Docker Compose, `docker compose up -d --wait keycloak` sobe o Keycloak e o banco dele ([`infra/README.md`](../README.md#keycloak)). Para não depender de nada além do Docker, rode da raiz do repositório:
