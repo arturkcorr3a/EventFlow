@@ -64,7 +64,8 @@ class PrometheusMetricasClient implements ColetorMetricasOperacionais {
                   + "\"}[1m]))");
       double latenciaP95Total =
           scalarQuery(
-              "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=~\""
+              "histogram_quantile(0.95, sum(rate("
+                  + "http_server_requests_seconds_bucket{application=~\""
                   + SERVICES_REGEX
                   + "\"}[5m])) by (le)) * 1000");
       double errosTotal =
@@ -92,7 +93,8 @@ class PrometheusMetricasClient implements ColetorMetricasOperacionais {
               janelaMinutos);
       List<PontoSerieOperacional> serieLatencia =
           rangeQuery(
-              "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=~\""
+              "histogram_quantile(0.95, sum(rate("
+                  + "http_server_requests_seconds_bucket{application=~\""
                   + SERVICES_REGEX
                   + "\"}[5m])) by (le)) * 1000",
               now,
@@ -141,7 +143,8 @@ class PrometheusMetricasClient implements ColetorMetricasOperacionais {
     List<SaudeServico> list = new ArrayList<>();
     for (ServiceSpec spec : SERVICOS) {
       boolean up = upByApp.getOrDefault(spec.codigo(), 0.0) >= 1.0;
-      Double vazao = rateByApp.containsKey(spec.codigo()) ? round1(rateByApp.get(spec.codigo())) : null;
+      Double vazao =
+          rateByApp.containsKey(spec.codigo()) ? round1(rateByApp.get(spec.codigo())) : null;
       Double p95 = p95ByApp.containsKey(spec.codigo()) ? round1(p95ByApp.get(spec.codigo())) : null;
       double erros = round2(errByApp.getOrDefault(spec.codigo(), 0.0));
       EstadoServico estado = EstadoServico.classificar(up, p95, erros);
@@ -212,11 +215,11 @@ class PrometheusMetricasClient implements ColetorMetricasOperacionais {
                 uriBuilder ->
                     uriBuilder
                         .path("/api/v1/query_range")
-                        .queryParam("query", promQl)
+                        .queryParam("query", "{q}")
                         .queryParam("start", start.getEpochSecond())
                         .queryParam("end", end.getEpochSecond())
                         .queryParam("step", stepSeconds)
-                        .build())
+                        .build(promQl))
             .retrieve()
             .body(String.class);
 
@@ -240,7 +243,9 @@ class PrometheusMetricasClient implements ColetorMetricasOperacionais {
     String body =
         restClient
             .get()
-            .uri(uriBuilder -> uriBuilder.path("/api/v1/query").queryParam("query", promQl).build())
+            .uri(
+                uriBuilder ->
+                    uriBuilder.path("/api/v1/query").queryParam("query", "{q}").build(promQl))
             .retrieve()
             .body(String.class);
     return parseResultArray(body);

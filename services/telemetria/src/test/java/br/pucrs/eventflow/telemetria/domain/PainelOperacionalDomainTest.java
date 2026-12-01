@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class PainelOperacionalDomainTest {
 
   @Test
-  void classificaEstadoServicoPorDisponibilidadeLatenciaEErros() {
+  void classifiesServiceHealthByLivenessLatencyAndErrors() {
     assertThat(EstadoServico.classificar(false, 10.0, 0.0)).isEqualTo(EstadoServico.INDISPONIVEL);
     assertThat(EstadoServico.classificar(true, 1200.0, 0.1)).isEqualTo(EstadoServico.CRITICO);
     assertThat(EstadoServico.classificar(true, 50.0, 5.5)).isEqualTo(EstadoServico.CRITICO);
@@ -27,7 +27,7 @@ class PainelOperacionalDomainTest {
   }
 
   @Test
-  void normalizaValoresNegativosENaoFinitos() {
+  void normalizesNegativeAndNonFiniteValues() {
     LagConsumidor lag = new LagConsumidor("order.paid", "emissao", -10, TendenciaLag.ESTAVEL);
     assertThat(lag.lag()).isZero();
 
