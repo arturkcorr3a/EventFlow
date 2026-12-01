@@ -4,7 +4,7 @@ Os grupos seguem os itens do cartão da US-42 (US-42.1 a US-42.4). Comandos `./m
 
 ## 1. Definição de métricas e janelas (US-42.1)
 
-- [ ] 1.1 Modelar em `domain` os tipos puros `JanelaMetrica`, `IncrementoMetrica`, `MetricaJanela`, `OcupacaoSetor`, `MetricasAcumuladas` e `AtualizacaoMetrica`, com cálculo de conversão visita→compra e ocupação por setor + testes unitários cobrindo ≥ 70% de `domain`
+- [x] 1.1 Modelar em `domain` os tipos puros `JanelaMetrica`, `IncrementoMetrica`, `MetricaJanela`, `OcupacaoSetor`, `MetricasAcumuladas` e `AtualizacaoMetrica`, com cálculo de conversão visita→compra e ocupação por setor + testes unitários cobrindo ≥ 70% de `domain`
 
 ## 2. Persistência histórica (US-42.3)
 
