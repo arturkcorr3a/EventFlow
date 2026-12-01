@@ -283,15 +283,18 @@ check_containers() {
   done
 }
 
-# Startup dependencies, from the table of design decision D8 (C4 architecture).
+# Startup dependencies, from the table of design decision D8 (C4 architecture) + US-44 observability.
 expected_dependencies='checkout: kafka-init=service_completed_successfully keycloak=service_healthy postgres=service_healthy
 emissao: kafka-init=service_completed_successfully keycloak=service_healthy mailpit=service_healthy postgres=service_healthy
 gateway: checkout=service_healthy emissao=service_healthy iam=service_healthy inventario=service_healthy keycloak=service_healthy telemetria=service_healthy
+grafana: prometheus=service_healthy
 iam: keycloak=service_healthy postgres=service_healthy redis=service_healthy
 inventario: kafka-init=service_completed_successfully keycloak=service_healthy postgres=service_healthy redis=service_healthy
+kafka-exporter: kafka-init=service_completed_successfully
 kafka-init: kafka=service_healthy
 kafka-ui: kafka=service_healthy
 keycloak: postgres=service_healthy
+prometheus: kafka-exporter=service_healthy
 spa: gateway=service_healthy
 telemetria: kafka-init=service_completed_successfully keycloak=service_healthy postgres=service_healthy'
 

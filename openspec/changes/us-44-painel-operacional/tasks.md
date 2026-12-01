@@ -9,8 +9,8 @@ Os grupos seguem os itens do cartão da US-44 (US-44.1 a US-44.3).
 
 ## 2. Coleta de lag do Kafka e stack no Docker Compose (US-44.2, US-44.3)
 
-- [ ] 2.1 Criar `infra/prometheus/prometheus.yml`, provisioning do Grafana (`infra/grafana/provisioning/**`) e dashboard pré-configurado `infra/grafana/dashboards/painel-operacional.json`
-- [ ] 2.2 Adicionar `kafka-exporter`, `prometheus` e `grafana` ao `docker-compose.yml` (com healthchecks e `PROMETHEUS_URL` na Telemetria) e atualizar `scripts/check-environment.sh`
+- [x] 2.1 Criar `infra/prometheus/prometheus.yml`, provisioning do Grafana (`infra/grafana/provisioning/**`) e dashboard pré-configurado `infra/grafana/dashboards/painel-operacional.json`
+- [x] 2.2 Adicionar `kafka-exporter`, `prometheus` e `grafana` ao `docker-compose.yml` (com healthchecks e `PROMETHEUS_URL` na Telemetria) e atualizar `scripts/check-environment.sh`
 
 ## 3. API do painel operacional na Telemetria (US-44.3)
 
