@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.telemetria.api;
 
+import br.pucrs.eventflow.telemetria.application.PainelOrganizadorService;
 import br.pucrs.eventflow.telemetria.application.PublicadorAtualizacaoMetrica;
 import br.pucrs.eventflow.telemetria.domain.AtualizacaoMetrica;
 import br.pucrs.eventflow.telemetria.domain.MetricaJanela;
@@ -8,6 +9,7 @@ import br.pucrs.eventflow.telemetria.domain.OcupacaoSetor;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -42,10 +45,12 @@ class WebSocketMetricaBroadcaster extends TextWebSocketHandler
   private static final Logger log = LoggerFactory.getLogger(WebSocketMetricaBroadcaster.class);
 
   private final JsonMapper json;
+  private final PainelOrganizadorService painelService;
   private final Map<UUID, Set<WebSocketSession>> sessionsByEvent = new ConcurrentHashMap<>();
 
-  WebSocketMetricaBroadcaster(JsonMapper json) {
+  WebSocketMetricaBroadcaster(JsonMapper json, PainelOrganizadorService painelService) {
     this.json = json;
+    this.painelService = painelService;
   }
 
   @Override
@@ -53,6 +58,11 @@ class WebSocketMetricaBroadcaster extends TextWebSocketHandler
     UUID eventoId = extractEventoId(session.getUri());
     if (eventoId == null) {
       session.close(CloseStatus.BAD_DATA);
+      return;
+    }
+    UUID organizadorId = extractOrganizadorId(session.getPrincipal());
+    if (organizadorId == null || !painelService.pertenceAoOrganizador(eventoId, organizadorId)) {
+      session.close(CloseStatus.POLICY_VIOLATION);
       return;
     }
     sessionsByEvent
@@ -114,6 +124,24 @@ class WebSocketMetricaBroadcaster extends TextWebSocketHandler
     }
     try {
       return UUID.fromString(matcher.group(1));
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
+  }
+
+  private static UUID extractOrganizadorId(Principal principal) {
+    if (principal == null) {
+      return null;
+    }
+    String raw =
+        principal instanceof JwtAuthenticationToken jwtAuth
+            ? jwtAuth.getToken().getSubject()
+            : principal.getName();
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return UUID.fromString(raw);
     } catch (IllegalArgumentException ignored) {
       return null;
     }

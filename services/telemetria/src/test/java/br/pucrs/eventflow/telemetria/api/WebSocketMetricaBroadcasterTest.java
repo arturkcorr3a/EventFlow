@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import br.pucrs.eventflow.telemetria.application.PainelOrganizadorService;
 import br.pucrs.eventflow.telemetria.domain.AtualizacaoMetrica;
 import br.pucrs.eventflow.telemetria.domain.MetricaJanela;
 import br.pucrs.eventflow.telemetria.domain.MetricasAcumuladas;
@@ -30,12 +31,17 @@ class WebSocketMetricaBroadcasterTest {
 
   @Test
   void broadcastsOnlyToSessionsSubscribedToThatEvent() throws Exception {
-    WebSocketMetricaBroadcaster broadcaster = new WebSocketMetricaBroadcaster(json);
+    PainelOrganizadorService painelService = mock(PainelOrganizadorService.class);
+    WebSocketMetricaBroadcaster broadcaster = new WebSocketMetricaBroadcaster(json, painelService);
+    UUID orgA = UUID.randomUUID();
+    UUID orgB = UUID.randomUUID();
     UUID eventA = UUID.randomUUID();
     UUID eventB = UUID.randomUUID();
+    when(painelService.pertenceAoOrganizador(eventA, orgA)).thenReturn(true);
+    when(painelService.pertenceAoOrganizador(eventB, orgB)).thenReturn(true);
 
-    WebSocketSession sessionA = mockSession(eventA);
-    WebSocketSession sessionB = mockSession(eventB);
+    WebSocketSession sessionA = mockSession(eventA, orgA);
+    WebSocketSession sessionB = mockSession(eventB, orgB);
     broadcaster.afterConnectionEstablished(sessionA);
     broadcaster.afterConnectionEstablished(sessionB);
 
@@ -64,21 +70,29 @@ class WebSocketMetricaBroadcasterTest {
   }
 
   @Test
-  void closesSessionWhenEventIdIsInvalid() throws Exception {
-    WebSocketMetricaBroadcaster broadcaster = new WebSocketMetricaBroadcaster(json);
+  void closesSessionWhenEventIdIsInvalidOrNotOwnedByOrganizador() throws Exception {
+    PainelOrganizadorService painelService = mock(PainelOrganizadorService.class);
+    WebSocketMetricaBroadcaster broadcaster = new WebSocketMetricaBroadcaster(json, painelService);
     WebSocketSession badSession = mock(WebSocketSession.class);
     when(badSession.getUri())
         .thenReturn(URI.create("ws://localhost:8085/api/telemetria/organizador/eventos/bad/ws"));
 
     broadcaster.afterConnectionEstablished(badSession);
-
     verify(badSession).close(CloseStatus.BAD_DATA);
+
+    UUID eventoId = UUID.randomUUID();
+    UUID otherOrg = UUID.randomUUID();
+    when(painelService.pertenceAoOrganizador(eventoId, otherOrg)).thenReturn(false);
+    WebSocketSession foreignSession = mockSession(eventoId, otherOrg);
+    broadcaster.afterConnectionEstablished(foreignSession);
+    verify(foreignSession).close(CloseStatus.POLICY_VIOLATION);
   }
 
-  private static WebSocketSession mockSession(UUID eventoId) {
+  private static WebSocketSession mockSession(UUID eventoId, UUID organizadorId) {
     WebSocketSession session = mock(WebSocketSession.class);
     when(session.getId()).thenReturn(UUID.randomUUID().toString());
     when(session.isOpen()).thenReturn(true);
+    when(session.getPrincipal()).thenReturn(organizadorId::toString);
     when(session.getUri())
         .thenReturn(
             URI.create(

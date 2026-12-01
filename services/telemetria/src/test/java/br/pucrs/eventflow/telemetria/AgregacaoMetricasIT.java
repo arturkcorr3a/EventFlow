@@ -289,10 +289,22 @@ class AgregacaoMetricasIT {
 
   @Test
   void organizadorWebSocketReceivesLiveMetricUpdateAfterCommit() throws Exception {
+    UUID orgId = UUID.randomUUID();
     UUID eventoId = UUID.randomUUID();
     UUID setorId = UUID.randomUUID();
+    send(
+        "inventario.eventos",
+        eventoId.toString(),
+        eventPublishedJson(
+            UUID.randomUUID(), eventoId, orgId, setorId, 100, UUID.randomUUID(), 50));
+    awaitCondition(
+        () ->
+            service
+                .getBean(br.pucrs.eventflow.telemetria.application.PainelOrganizadorService.class)
+                .pertenceAoOrganizador(eventoId, orgId));
+
     String port = service.getEnvironment().getProperty("local.server.port");
-    String token = signToken(UUID.randomUUID(), List.of("ORGANIZADOR"));
+    String token = signToken(orgId, List.of("ORGANIZADOR"));
     BlockingQueue<String> received = new LinkedBlockingQueue<>();
 
     WebSocket ws =
@@ -367,6 +379,11 @@ class AgregacaoMetricasIT {
 
   private static String eventPublishedJson(
       UUID eventId, UUID eventoId, UUID setor1, int cap1, UUID setor2, int cap2) {
+    return eventPublishedJson(eventId, eventoId, UUID.randomUUID(), setor1, cap1, setor2, cap2);
+  }
+
+  private static String eventPublishedJson(
+      UUID eventId, UUID eventoId, UUID orgId, UUID setor1, int cap1, UUID setor2, int cap2) {
     String body =
         """
         {
@@ -389,7 +406,7 @@ class AgregacaoMetricasIT {
           }
         }
         """
-            .formatted(eventId, eventoId, eventoId, UUID.randomUUID(), setor1, cap1, setor2, cap2);
+            .formatted(eventId, eventoId, eventoId, orgId, setor1, cap1, setor2, cap2);
     return body;
   }
 
