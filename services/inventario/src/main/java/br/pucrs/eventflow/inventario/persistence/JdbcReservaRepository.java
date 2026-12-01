@@ -74,7 +74,7 @@ class JdbcReservaRepository implements ReservaRepository {
   @Override
   public List<UUID> lockExpired(Instant now, int limit) {
     // SKIP LOCKED: several instances scan in parallel without expiring the same reservation twice
-    // (US-24, design D1). The partial index of V5 serves the WHERE and the ORDER BY.
+    // (US-24, design D1). The partial index of V7 serves the WHERE and the ORDER BY.
     return jdbc.sql(
             """
             SELECT id FROM reserva

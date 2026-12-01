@@ -140,6 +140,10 @@ O Inventário DEVE (MUST) expirar toda reserva `ATIVA` cujo `expira_em` já pass
 - **QUANDO** uma reserva expira
 - **ENTÃO** outro cliente consegue reservar os mesmos assentos
 
+#### Scenario: Reserva disputando assentos que estão expirando
+- **QUANDO** um cliente pede assentos ainda `RESERVADO` enquanto o worker expira, na mesma transação, várias reservas dos mesmos setores
+- **ENTÃO** a reserva responde `409` sem travar esses assentos, e nem ela nem a expiração terminam em deadlock
+
 ### Requirement: Evento de expiração
 O Inventário DEVE (MUST) publicar `reservation.expired` em `inventario.reservas` para cada reserva expirada, com o mesmo `payload` de `reservation.created`, `estado` `EXPIRADA` e `encerradaEm` preenchido.
 
