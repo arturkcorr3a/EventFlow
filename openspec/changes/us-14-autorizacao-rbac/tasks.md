@@ -4,8 +4,8 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 1. IAM (US-14.3 e US-14.5)
 
-- [ ] 1.1 Copiar `e2-shared/SecurityConfig.java` para `services/iam/src/main/java/br/pucrs/eventflow/iam/config/SecurityConfig.java` com `cp`, sem outra edição (D4). Verificar com `diff` vazio contra o arquivo compartilhado
-- [ ] 1.2 Criar `AdminAuthorizationIT` no IAM (D8): sem token `401`; `CLIENTE`, `ORGANIZADOR`+`OPERADOR` e token sem papéis `403`; `ADMIN` nem `401` nem `403`; token expirado, de outra chave e de outro emissor `401`. Verificar com `./mvnw -B spotless:check checkstyle:check verify` no IAM
+- [x] 1.1 Copiar `e2-shared/SecurityConfig.java` para `services/iam/src/main/java/br/pucrs/eventflow/iam/config/SecurityConfig.java` com `cp`, sem outra edição (D4). Verificar com `diff` vazio contra o arquivo compartilhado
+- [x] 1.2 Criar `AdminAuthorizationIT` no IAM (D8): sem token `401`; `CLIENTE`, `ORGANIZADOR`+`OPERADOR` e token sem papéis `403`; `ADMIN` nem `401` nem `403`; token expirado, de outra chave e de outro emissor `401`. Verificar com `./mvnw -B spotless:check checkstyle:check verify` no IAM
 
 ## 2. Inventário (US-14.3 e US-14.5)
 
