@@ -4,7 +4,6 @@ import br.pucrs.eventflow.iam.application.IdentityEventSource;
 import br.pucrs.eventflow.iam.application.IdentityProviderUnavailableException;
 import br.pucrs.eventflow.iam.domain.AdminEvent;
 import br.pucrs.eventflow.iam.domain.UserEvent;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,14 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -37,53 +34,39 @@ import tools.jackson.databind.node.MissingNode;
  * and {@code /admin-events}) with the service account of the {@code eventflow-iam} client (design
  * D1, D2 and D8 of US-17).
  *
- * <p>The token comes from the client credentials grant with the {@code kc-admin-api} scope, which
- * adds the audience the Admin API requires since Keycloak 26.8, and is reused until shortly before
- * it expires. Both endpoints are reached through {@code keycloakUrl}, the internal address,
- * followed by the path of the issuer, as in {@link KeycloakIdentityProvider}.
+ * <p>The token of the service account comes from {@link KeycloakAdminToken}, shared with the other
+ * adapters of the Admin API (design D7 of US-16); a token the Admin API refuses is forgotten.
  */
 @Component
 class KeycloakEventSource implements IdentityEventSource {
 
-  static final String ADMIN_API_SCOPE = "kc-admin-api";
-
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
-  /** A token this close to expiring is renewed before use. */
-  private static final Duration TOKEN_MARGIN = Duration.ofSeconds(30);
-
   private final RestClient http;
   private final JsonMapper json;
-  private final Clock clock;
-  private final String tokenEndpoint;
-  private final String adminRealmUrl;
-  private final String clientId;
-  private final String clientSecret;
+  private final KeycloakAdminToken token;
 
-  private String token;
-  private Instant tokenRenewAt = Instant.MIN;
-
-  KeycloakEventSource(
-      JsonMapper json,
-      Clock clock,
-      @Value("${eventflow.keycloak-admin.keycloak-url}") String keycloakUrl,
-      @Value("${eventflow.keycloak-admin.issuer-uri}") String issuerUri,
-      @Value("${eventflow.keycloak-admin.client-id}") String clientId,
-      @Value("${eventflow.keycloak-admin.client-secret}") String clientSecret) {
+  @Autowired
+  KeycloakEventSource(JsonMapper json, KeycloakAdminToken token) {
     JdkClientHttpRequestFactory requests =
         new JdkClientHttpRequestFactory(
             HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
     requests.setReadTimeout(READ_TIMEOUT);
     this.http = RestClient.builder().requestFactory(requests).build();
     this.json = json;
-    this.clock = clock;
-    String base = keycloakUrl.replaceAll("/+$", "");
-    String realmPath = URI.create(issuerUri).getPath();
-    this.tokenEndpoint = base + realmPath + "/protocol/openid-connect/token";
-    this.adminRealmUrl = base + "/admin" + realmPath;
-    this.clientId = clientId;
-    this.clientSecret = clientSecret;
+    this.token = token;
+  }
+
+  /** An event source with a token of its own, for the tests of this class. */
+  KeycloakEventSource(
+      JsonMapper json,
+      Clock clock,
+      String keycloakUrl,
+      String issuerUri,
+      String clientId,
+      String clientSecret) {
+    this(json, new KeycloakAdminToken(clock, keycloakUrl, issuerUri, clientId, clientSecret));
   }
 
   @Override
@@ -99,7 +82,7 @@ class KeycloakEventSource implements IdentityEventSource {
   private <E> List<E> read(
       String path, Instant from, int first, int max, Function<JsonNode, E> convert) {
     UriComponentsBuilder uri =
-        UriComponentsBuilder.fromUriString(adminRealmUrl + path)
+        UriComponentsBuilder.fromUriString(token.adminRealmUrl() + path)
             .queryParam("direction", "asc")
             .queryParam("first", first)
             .queryParam("max", max);
@@ -111,13 +94,13 @@ class KeycloakEventSource implements IdentityEventSource {
       body =
           http.get()
               .uri(uri.build().toUri())
-              .header(HttpHeaders.AUTHORIZATION, "Bearer " + token())
+              .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.get())
               .accept(MediaType.APPLICATION_JSON)
               .retrieve()
               .body(String.class);
     } catch (RestClientResponseException e) {
       if (e.getStatusCode().isSameCodeAs(HttpStatus.UNAUTHORIZED)) {
-        forgetToken();
+        token.forget();
       }
       throw new IdentityProviderUnavailableException(
           "Keycloak answered " + e.getStatusCode() + " to " + path, e);
@@ -134,52 +117,6 @@ class KeycloakEventSource implements IdentityEventSource {
       throw new IdentityProviderUnavailableException(
           "Keycloak answered events that could not be read from " + path, e);
     }
-  }
-
-  /** The access token of the service account, renewed shortly before it expires. */
-  private synchronized String token() {
-    Instant now = clock.instant();
-    if (token != null && now.isBefore(tokenRenewAt)) {
-      return token;
-    }
-    if (clientSecret == null || clientSecret.isBlank()) {
-      throw new IdentityProviderUnavailableException(
-          "KEYCLOAK_CLIENT_SECRET is not set: the events of Keycloak cannot be read", null);
-    }
-    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-    form.add("grant_type", "client_credentials");
-    form.add("client_id", clientId);
-    form.add("client_secret", clientSecret);
-    form.add("scope", ADMIN_API_SCOPE);
-    JsonNode response;
-    try {
-      response =
-          json.readTree(
-              http.post()
-                  .uri(tokenEndpoint)
-                  .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                  .body(form)
-                  .retrieve()
-                  .body(String.class));
-    } catch (RestClientResponseException e) {
-      throw new IdentityProviderUnavailableException(
-          "Keycloak refused the client credentials of " + clientId + " (" + e.getStatusCode() + ")",
-          e);
-    } catch (ResourceAccessException e) {
-      throw new IdentityProviderUnavailableException("Could not reach Keycloak for a token", e);
-    }
-    String accessToken = text(response, "access_token");
-    if (accessToken == null) {
-      throw new IdentityProviderUnavailableException("Keycloak answered without a token", null);
-    }
-    long expiresIn = response.path("expires_in").asLong(0);
-    token = accessToken;
-    tokenRenewAt = now.plusSeconds(expiresIn).minus(TOKEN_MARGIN);
-    return token;
-  }
-
-  private synchronized void forgetToken() {
-    token = null;
   }
 
   private UserEvent toUserEvent(JsonNode node) {

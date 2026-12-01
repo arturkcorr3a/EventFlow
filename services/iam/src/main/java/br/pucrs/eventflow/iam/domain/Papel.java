@@ -14,6 +14,15 @@ public enum Papel {
   ADMIN;
 
   /**
+   * Whether the Admin gives and takes this role in the user management (US-16): only OPERADOR and
+   * ADMIN. ORGANIZADOR changes with the accreditation of the producer (US-15), and CLIENTE is the
+   * default role of every account.
+   */
+  public boolean isManagedByAdmin() {
+    return this == OPERADOR || this == ADMIN;
+  }
+
+  /**
    * The platform roles among the realm roles of a token, in declaration order. Technical roles of
    * the identity provider, such as {@code offline_access}, are left out.
    */

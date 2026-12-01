@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { CatalogoPage } from '../pages/catalogo/CatalogoPage'
 import { EventoPage } from '../pages/catalogo/EventoPage'
 import { OrganizadoresPage } from '../pages/admin/OrganizadoresPage'
+import { UsuariosPage } from '../pages/admin/UsuariosPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CredenciamentoPage } from '../pages/CredenciamentoPage'
 import { LoginPage } from '../pages/LoginPage'
@@ -17,6 +18,7 @@ import { EventosPage } from '../pages/organizador/EventosPage'
 import { LotesPage } from '../pages/organizador/LotesPage'
 import { MapaPage } from '../pages/organizador/MapaPage'
 import { PerfilPage } from '../pages/PerfilPage'
+import { ReservaPage } from '../pages/ReservaPage'
 import { AuditoriaPage } from '../pages/admin/AuditoriaPage'
 import { Layout } from './Layout'
 
@@ -30,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: '/login', element: <LoginPage /> },
       { path: '/auth/callback', element: <AuthCallbackPage /> },
       { path: '/perfil', element: <PerfilPage /> },
+      { path: '/reservas/:reservaId', element: <ReservaPage /> },
       { path: '/credenciamento', element: <CredenciamentoPage /> },
       { path: '/meus-ingressos', element: <IngressosPage /> },
       { path: '/organizador', element: <OrganizadorDashboardPage /> },
@@ -40,6 +43,7 @@ export const routes: RouteObject[] = [
       { path: '/organizador/eventos/:eventoId/lotes', element: <LotesPage /> },
       { path: '/operador', element: <OperadorDashboardPage /> },
       { path: '/admin/organizadores', element: <OrganizadoresPage /> },
+      { path: '/admin/usuarios', element: <UsuariosPage /> },
       { path: '/admin', element: <AdminPage /> },
       { path: '/admin/auditoria', element: <AuditoriaPage /> },
       { path: '*', element: <NotFoundPage /> },

@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.iam.application;
 
+import br.pucrs.eventflow.iam.domain.EstadoUsuario;
 import br.pucrs.eventflow.iam.domain.Usuario;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,4 +17,10 @@ public interface UsuarioRepository {
    * ones when two first accesses of the same user race.
    */
   Usuario save(Usuario usuario);
+
+  /**
+   * Sets the state of the profile linked to the Keycloak account, if there is one; a missing
+   * profile is not created. Returns whether a profile was changed.
+   */
+  boolean updateEstado(UUID keycloakId, EstadoUsuario estado);
 }
