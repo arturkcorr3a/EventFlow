@@ -14,7 +14,7 @@ Os grupos seguem os itens do cartão da US-43 (US-43.1 a US-43.3).
 
 ## 3. Painel do Organizador na SPA (US-43.2, US-43.3)
 
-- [ ] 3.1 Criar `frontend/src/api/painelOrganizador.ts` (chamadas REST + cliente WebSocket com reconexão e merge de janelas) + testes unitários
+- [x] 3.1 Criar `frontend/src/api/painelOrganizador.ts` (chamadas REST + cliente WebSocket com reconexão e merge de janelas) + testes unitários
 - [ ] 3.2 Criar `frontend/src/pages/organizador/OrganizadorDashboardPage.tsx`, estilos em `index.css`, conectar `/organizador` em `routes.tsx` e criar `OrganizadorDashboardPage.test.tsx`; rodar `npm run lint && npm test && npm run build`
 
 ## 4. Documentação e arquivamento
