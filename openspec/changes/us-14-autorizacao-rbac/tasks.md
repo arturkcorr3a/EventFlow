@@ -32,7 +32,7 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 6. Documentação e verificação final (US-14.2)
 
-- [ ] 6.1 Atualizar só as linhas da US-14 em `docs/arquitetura-c4.md` (estado na §9, com a matriz papel × rota da D1 e a nota do gateway) e verificar que os links do documento continuam válidos
+- [x] 6.1 Atualizar só as linhas da US-14 em `docs/arquitetura-c4.md` (estado na §9, com a matriz papel × rota da D1 e a nota do gateway) e verificar que os links do documento continuam válidos
 - [ ] 6.2 Rodar `openspec validate us-14-autorizacao-rbac --strict` e, de novo, as verificações completas de cada serviço alterado e da SPA, todas passando
 
 ## Workflow follow-up
