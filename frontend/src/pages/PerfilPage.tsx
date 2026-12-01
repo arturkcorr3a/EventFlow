@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 
 /** Response of GET /api/iam/me. */
@@ -65,6 +66,9 @@ export function PerfilPage() {
         </p>
       )}
       {current !== null && 'perfil' in current && <PerfilDetails perfil={current.perfil} />}
+      <p>
+        <Link to="/credenciamento">Credenciamento de organizador</Link>
+      </p>
     </section>
   )
 }

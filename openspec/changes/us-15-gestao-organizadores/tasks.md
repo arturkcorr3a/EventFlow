@@ -21,8 +21,8 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 
 ## 4. Telas da produtora e do Admin (US-15.4)
 
-- [ ] 4.1 Criar `src/api/organizadores.ts` e a `CredenciamentoPage` (`/credenciamento`, logo após `/perfil` em `routes.tsx`) e o link "Credenciamento de organizador" na `PerfilPage` (D9). Verificar com Vitest: sem sessão → "Entrar" sem chamar a API; sem solicitação → formulário e envio com o token; com solicitação → situação sem formulário; mensagens de `CNPJ_INVALIDO` e `CNPJ_DUPLICADO` mantendo os campos; link no perfil
-- [ ] 4.2 Criar a `OrganizadoresPage` (`/admin/organizadores`, logo após `/operador` em `routes.tsx`). Verificar com Vitest: lista pendentes por padrão; filtro chama `estado=SUSPENSO`; "Aprovar" e "Suspender" chamam a rota e recarregam a lista; `403` → mensagem de acesso negado sem ações; erro na decisão mantém a lista com mensagem. Rodar `npm run lint && npx tsc -b && npm test && npm run build`
+- [x] 4.1 Criar `src/api/organizadores.ts` e a `CredenciamentoPage` (`/credenciamento`, logo após `/perfil` em `routes.tsx`) e o link "Credenciamento de organizador" na `PerfilPage` (D9). Verificar com Vitest: sem sessão → "Entrar" sem chamar a API; sem solicitação → formulário e envio com o token; com solicitação → situação sem formulário; mensagens de `CNPJ_INVALIDO` e `CNPJ_DUPLICADO` mantendo os campos; link no perfil
+- [x] 4.2 Criar a `OrganizadoresPage` (`/admin/organizadores`, logo após `/operador` em `routes.tsx`). Verificar com Vitest: lista pendentes por padrão; filtro chama `estado=SUSPENSO`; "Aprovar" e "Suspender" chamam a rota e recarregam a lista; `403` → mensagem de acesso negado sem ações; erro na decisão mantém a lista com mensagem. Rodar `npm run lint && npx tsc -b && npm test && npm run build`
 - [ ] 4.3 Documentar as páginas no `frontend/README.md`. Verificar relendo a seção
 
 ## 5. Documentação e integração
