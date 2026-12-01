@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../api/client'
 import type { DetalheEvento, EventoPublico } from '../../api/catalogo'
 import type { Pagina } from '../../api/eventos'
+import { telemetria } from '../../api/telemetria'
 import { renderApp } from '../../test/render'
 
 function evento(n: number): EventoPublico {
@@ -153,5 +154,19 @@ describe('Event page', () => {
     renderApp('/eventos/id-9')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Evento não encontrado.')
+  })
+
+  it('tracks VISUALIZACAO_EVENTO once the event page loads', async () => {
+    const uuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+    const trackSpy = vi.spyOn(telemetria, 'trackVisualizacaoEvento')
+    vi.spyOn(api, 'request').mockResolvedValue({
+      ...detalhe,
+      evento: { ...detalhe.evento, id: uuid },
+    })
+
+    renderApp(`/eventos/${uuid}`)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Show 1' })).toBeInTheDocument()
+    expect(trackSpy).toHaveBeenCalledWith(uuid)
   })
 })

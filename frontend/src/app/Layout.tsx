@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { telemetria } from '../api/telemetria'
 import { useAuth } from '../auth/context'
 import { RoleGuard } from '../auth/RoleGuard'
 import { canAccess } from '../auth/roles'
@@ -21,6 +23,10 @@ const LINKS = [
 export function Layout() {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
+
+  useEffect(() => {
+    telemetria.setAccessTokenProvider(() => user?.accessToken ?? null)
+  }, [user])
 
   return (
     <>
