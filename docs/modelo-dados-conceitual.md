@@ -505,7 +505,7 @@ O Redis guarda dados de vida curta. Cada serviço só usa as chaves com o seu pr
 
 | Dono | Chave | Conteúdo | Validade | Fonte de verdade |
 |---|---|---|---|---|
-| IAM | `iam:refresh:<hash>` | Refresh token da sessão | TTL da sessão; removido no logout | O próprio Redis (US-13) |
+| IAM | `iam:refresh:<hash>` | JSON `{refreshToken, sub}`: o refresh token do Keycloak e o usuário da sessão. `<hash>` é o SHA-256 do valor do cookie de sessão, que não é gravado | TTL igual ao `refresh_expires_in` do Keycloak (até 30 min sem renovação, no máximo 10 h); trocada a cada renovação e removida no logout | O próprio Redis (US-13) |
 | Inventário | `inventario:catalogo:*` | Catálogo e disponibilidade por setor | Invalidado por eventos | `inventario_db` (US-21) |
 
 O refresh token é o único dado cuja fonte de verdade é o Redis: se ele for perdido, o usuário apenas faz login de novo. Um eventual lock de assento (US-23) também usaria o prefixo `inventario:`.
@@ -546,7 +546,8 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
 | Migrações das entidades de domínio | Não implementado |
 | Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
-| Refresh tokens e cache no Redis | Não implementado |
+| Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
+| Cache do catálogo no Redis | Não implementado |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 
