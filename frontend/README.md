@@ -90,3 +90,5 @@ A URL do gateway vem de `VITE_API_URL` no **build** (padrão `http://localhost:8
 | `docker build --build-arg VITE_API_URL=http://localhost:8080 -t eventflow-spa .` | Imagem com Nginx, que devolve o `index.html` para as rotas da SPA, com `HEALTHCHECK` (`wget` na página inicial, por `127.0.0.1`: o Nginx só escuta em IPv4) |
 
 No [`docker-compose.yml`](../docker-compose.yml) da raiz, a SPA é servida em http://localhost:3000 (a porta 5173 fica livre para o `npm run dev`), com `VITE_API_URL=http://localhost:8080`.
+
+A pipeline publica a imagem no GHCR como `ghcr.io/arturkcorr3a/eventflow-frontend`, com as tags `develop` e `sha-<commit>` a cada merge em `develop` e `pacote-N-vM` nas entregas ([`docs/pipeline-desenvolvimento.md`](../docs/pipeline-desenvolvimento.md)). Ela é construída sem `--build-arg`, então usa os padrões de build: `VITE_API_URL=http://localhost:8080` e o Keycloak em `http://localhost:8180`, os endereços do Compose no host.
