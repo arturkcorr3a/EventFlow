@@ -163,6 +163,21 @@ class RoutingTest {
     assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
   }
 
+  @Test
+  void preflightFromAllowedOriginAllowsCredentials() throws Exception {
+    HttpResponse<String> response =
+        send(
+            request("/api/iam/sessao/renovacao")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .header("Origin", ALLOWED_ORIGIN)
+                .header("Access-Control-Request-Method", "POST"));
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Access-Control-Allow-Credentials")).hasValue("true");
+    assertThat(response.headers().firstValue("Access-Control-Allow-Origin"))
+        .hasValue(ALLOWED_ORIGIN);
+  }
+
   private HttpRequest.Builder request(String path) {
     return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
   }
