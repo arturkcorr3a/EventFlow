@@ -13,6 +13,7 @@ const PAGES: [string, string][] = [
   ['/eventos/42', 'Evento'],
   ['/login', 'Entrar'],
   ['/perfil', 'Meu perfil'],
+  ['/reservas/abc', 'Sua reserva'],
   ['/meus-ingressos', 'Meus ingressos'],
   ['/organizador', 'Painel do organizador'],
   ['/organizador/eventos', 'Meus eventos'],

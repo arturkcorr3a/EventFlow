@@ -15,6 +15,7 @@ import { EventosPage } from '../pages/organizador/EventosPage'
 import { LotesPage } from '../pages/organizador/LotesPage'
 import { MapaPage } from '../pages/organizador/MapaPage'
 import { PerfilPage } from '../pages/PerfilPage'
+import { ReservaPage } from '../pages/ReservaPage'
 import { Layout } from './Layout'
 
 /** SPA routes, all inside the shared layout. Used by the browser router and by the tests. */
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
       { path: '/login', element: <LoginPage /> },
       { path: '/auth/callback', element: <AuthCallbackPage /> },
       { path: '/perfil', element: <PerfilPage /> },
+      { path: '/reservas/:reservaId', element: <ReservaPage /> },
       { path: '/meus-ingressos', element: <IngressosPage /> },
       { path: '/organizador', element: <OrganizadorDashboardPage /> },
       { path: '/organizador/eventos', element: <EventosPage /> },
