@@ -199,7 +199,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env (cp .env.example .env)}
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_SPA_CLIENT_ID: eventflow-spa
-      # Reserved: US-15 and US-16 (Keycloak Admin API).
+      # Keycloak Admin API with the service account of eventflow-iam: credential events of the
+      # audit trail (US-17); also reserved for US-15 and US-16.
       KEYCLOAK_CLIENT_ID: eventflow-iam
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_IAM_CLIENT_SECRET:?set it in .env (cp .env.example .env)}
     ports:
