@@ -34,10 +34,11 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `IMAGENS_DIR` | Sim | — | Diretório das imagens dos eventos (volume `evento-imagens` no Compose, em `/data/imagens`) |
 | `REDIS_HOST`, `REDIS_PORT` | Sim | — | Redis do cache do catálogo (US-21) |
 | `REDIS_PASSWORD` | Não | vazio | Senha do Redis (o Compose a passa) |
+| `RESERVA_EXPIRATION_INTERVAL` | Não | `1s` | Intervalo entre duas varreduras de reservas vencidas; uma reserva expira até esse tempo depois do prazo (US-24) |
 
 Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
-As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2` (eventos, outbox, mapa e lotes nas US-18 a US-20; reservas na `V6`, US-23).
+As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2` (eventos, outbox, mapa e lotes nas US-18 a US-20; reservas na `V6`, US-23; índice das reservas ativas por prazo na `V7`, US-24).
 
 ## Eventos (US-18)
 
@@ -106,6 +107,8 @@ O Cliente reserva assentos de setores numerados e lugares de setores de pista de
 Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCONTRADO` ou `RESERVA_NAO_ENCONTRADA`, `403` `RESERVA_DE_OUTRO_USUARIO`, `422` `RESERVA_RECUSADA` (evento fora de venda ou lugar de outro evento) e `409` `LUGARES_INDISPONIVEIS` com `assentosEmConflito` e `setoresSemDisponibilidade`.
 
 **Zero sobre-venda.** Os assentos são travados com `FOR UPDATE SKIP LOCKED` (quem disputa um assento já travado recebe `409` na hora, sem esperar) e só passam de `LIVRE` a `RESERVADO` por escrita condicional; os lotes são travados em ordem de `id` e decrementados sem ficar negativos. Cada lugar recebe o preço do lote vigente (`LoteVigente`, US-20); se ele esgota no meio da reserva, os lugares restantes vão para o lote liberado. A reserva grava `reservation.created` na `outbox` na mesma transação, o `OutboxRelay` a publica em `inventario.reservas`, e o cache do catálogo é invalidado depois do commit.
+
+**Expiração (US-24).** O worker `ReservaExpirationWorker` varre, a cada `RESERVA_EXPIRATION_INTERVAL`, as reservas `ATIVA` com `expira_em` vencido (`FOR UPDATE SKIP LOCKED`, então várias instâncias podem rodar juntas) e, numa transação, as passa a `EXPIRADA`, devolve os assentos a `LIVRE` e os lugares aos lotes, grava `reservation.expired` na outbox e invalida o cache do catálogo. O prazo está no banco, então um reinício do serviço não perde nenhuma expiração. `EXPIRADA` e `CANCELADA` são finais, e uma reserva vencida não pode mais ser confirmada.
 
 ## Executar localmente
 
