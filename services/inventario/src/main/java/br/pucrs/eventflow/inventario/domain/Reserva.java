@@ -88,6 +88,20 @@ public record Reserva(
         id, eventoId, clienteId, EstadoReserva.CONFIRMADA, criadaEm, expiraEm, null, itens);
   }
 
+  /**
+   * The reservation given up by its customer before paying (US-25, design D3). Only an open
+   * reservation can be cancelled: a paid one (CONFIRMADA), a closed one or one past its deadline
+   * cannot.
+   *
+   * @throws ReservaEncerradaException when the reservation is not open
+   */
+  public Reserva cancel(Instant now) {
+    if (!isOpen(now)) {
+      throw new ReservaEncerradaException(id, estado);
+    }
+    return close(EstadoReserva.CANCELADA, now);
+  }
+
   /** The same reservation in a final state, closed at {@code now}. */
   private Reserva close(EstadoReserva finalState, Instant now) {
     return new Reserva(id, eventoId, clienteId, finalState, criadaEm, expiraEm, now, itens);

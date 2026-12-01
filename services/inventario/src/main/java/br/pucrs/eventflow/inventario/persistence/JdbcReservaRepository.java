@@ -61,11 +61,23 @@ class JdbcReservaRepository implements ReservaRepository {
 
   @Override
   public Optional<Reserva> findById(UUID reservaId) {
+    return selectById(reservaId, "");
+  }
+
+  @Override
+  public Optional<Reserva> lockById(UUID reservaId) {
+    // Waits for the expiration worker if it holds the row, then reads the state it left
+    // (US-25, design D2).
+    return selectById(reservaId, "FOR UPDATE");
+  }
+
+  private Optional<Reserva> selectById(UUID reservaId, String lock) {
     return jdbc.sql(
             """
             SELECT id, evento_id, cliente_id, estado, criada_em, expira_em, encerrada_em
             FROM reserva WHERE id = :id
-            """)
+            """
+                + lock)
         .param("id", reservaId)
         .query((row, rowNumber) -> toReserva(row, items(reservaId)))
         .optional();

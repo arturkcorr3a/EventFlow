@@ -16,6 +16,12 @@ public interface ReservaRepository {
   Optional<Reserva> findById(UUID reservaId);
 
   /**
+   * The reservation with this id, with its items, locked until the end of the transaction. Waits
+   * for a transaction that holds it, such as the expiration worker (US-25, design D2).
+   */
+  Optional<Reserva> lockById(UUID reservaId);
+
+  /**
    * Locks until the end of the transaction up to {@code limit} active reservations whose deadline
    * is at or before {@code now}, oldest deadline first, skipping the ones another transaction holds
    * (US-24, design D1), and returns their ids.

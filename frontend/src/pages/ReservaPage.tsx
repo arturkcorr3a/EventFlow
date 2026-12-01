@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { useAuth } from '../auth/context'
+import type { AuthContextValue } from '../auth/context'
 
 /** One place of a reservation. assentoId is null in a standing sector. */
 export interface ReservaItem {
@@ -71,21 +72,58 @@ export function ReservaPage() {
           Não foi possível carregar a reserva.
         </p>
       )}
-      {current !== null && 'reserva' in current && <ReservaDetails reserva={current.reserva} />}
+      {current !== null && 'reserva' in current && (
+        <ReservaDetails initial={current.reserva} authRequest={authRequest} />
+      )}
     </section>
   )
 }
 
-function ReservaDetails({ reserva }: { reserva: Reserva }) {
+interface DetailsProps {
+  initial: Reserva
+  authRequest: AuthContextValue['authRequest']
+}
+
+function ReservaDetails({ initial, authRequest }: DetailsProps) {
+  const [reserva, setReserva] = useState(initial)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelFailed, setCancelFailed] = useState(false)
   const remaining = useSecondsUntil(reserva.expiraEm)
-  const expired = reserva.estado === 'EXPIRADA' || (reserva.estado === 'ATIVA' && remaining === 0)
+  const expired =
+    reserva.estado === 'EXPIRADA' || (reserva.estado === 'ATIVA' && remaining === 0)
+  const open = reserva.estado === 'ATIVA' && !expired
+
+  // US-25: the customer gives the places up before paying.
+  function cancel() {
+    setCancelling(true)
+    setCancelFailed(false)
+    authRequest<Reserva>(`/api/inventario/reservas/${reserva.id}/cancelamento`, {
+      method: 'POST',
+    })
+      .then(setReserva, () => setCancelFailed(true))
+      .finally(() => setCancelling(false))
+  }
+
   return (
     <>
       {expired && <p role="status">Reserva expirada. Os lugares voltaram à venda.</p>}
-      {!expired && reserva.estado === 'ATIVA' && (
+      {reserva.estado === 'CANCELADA' && (
+        <p role="status">Reserva cancelada. Os lugares voltaram à venda.</p>
+      )}
+      {open && (
         <p>
           Tempo restante para pagar: <strong role="timer">{formatSeconds(remaining)}</strong>
         </p>
+      )}
+      {cancelFailed && (
+        <p role="alert" className="error">
+          Não foi possível cancelar a reserva.
+        </p>
+      )}
+      {open && (
+        <button type="button" onClick={cancel} disabled={cancelling}>
+          Desistir da reserva
+        </button>
       )}
       <dl className="details">
         <dt>Lugares</dt>
