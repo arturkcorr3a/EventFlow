@@ -94,7 +94,7 @@ class BaseServiceIT {
     String database = newDatabase();
     start(PG, database);
 
-    assertThat(migrationHistory(database)).containsExactly("1:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true", "3:true", "4:true");
   }
 
   @Test
@@ -106,7 +106,7 @@ class BaseServiceIT {
     ConfigurableApplicationContext service = start(PG, database);
 
     assertThat(get(service, "/actuator/health").statusCode()).isEqualTo(200);
-    assertThat(migrationHistory(database)).containsExactly("1:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true", "3:true", "4:true");
     assertThat(baseMigrationInstant(database)).isEqualTo(appliedAt);
   }
 
@@ -119,7 +119,7 @@ class BaseServiceIT {
         .isInstanceOf(Exception.class);
 
     assertThat(logLines(output)).anyMatch(line -> "ERROR".equals(level(line)));
-    assertThat(output.getOut()).contains("V2__broken.sql");
+    assertThat(output.getOut()).contains("V99__broken.sql");
   }
 
   @Test
@@ -149,7 +149,7 @@ class BaseServiceIT {
     // Required, but only read when a request carries a token; the health check needs none.
     args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
     args.add("--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs");
-    args.addAll(TicketTestSettings.args());
+    args.addAll(ServiceTestSettings.args());
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));

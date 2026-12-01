@@ -19,6 +19,22 @@ spring:
           # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+  kafka:
+    # Empty default for the same reason as the Keycloak ones above.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
+    consumer:
+      # The consumer group has the name of the service (docs/estrutura-mensageria-kafka.md, 3.1).
+      group-id: emissao
+      auto-offset-reset: earliest
+      # Offsets are committed by the listener container, after the transaction (US-34, D2).
+      enable-auto-commit: false
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    listener:
+      # One offset commit per record, once the listener method returned.
+      ack-mode: record
 
 emissao:
   ingresso:
@@ -26,6 +42,13 @@ emissao:
     # them, and the signer refuses a key shorter than 32 bytes. The key is never logged.
     token-secret: ${INGRESSO_TOKEN_SECRET:}
     pdf-dir: ${PDF_STORAGE_DIR:}
+  consumidor:
+    # First wait of the retries of a failed order.paid: 1 s, then 2 s and 4 s (US-34, D2).
+    backoff-inicial: 1s
+
+outbox:
+  relay:
+    interval-ms: 1000
 
 server:
   port: ${PORT:8084}

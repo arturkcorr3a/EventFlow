@@ -33,7 +33,7 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
 | `INGRESSO_TOKEN_SECRET` | Sim | — | Chave HMAC que assina o token do QR Code dos ingressos, com no mínimo 32 bytes (US-35). No Compose, vem do `.env` da raiz |
 | `PDF_STORAGE_DIR` | Sim | — | Diretório dos PDFs dos ingressos, criado na subida se não existir; no Compose, o volume `ingressos-pdf` em `/data/ingressos` (US-35) |
-| `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Consumidores e Outbox (US-34); passada pelo Compose, ainda não lida pelo código |
+| `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Broker do Kafka: consumo de `order.paid` e publicação de `ticket.issued` pelo Outbox (US-34). No Compose, `kafka:9092` |
 | `SMTP_HOST`, `SMTP_PORT` | Reservada | — | Envio do comprovante, recebido pelo Mailpit no Compose (US-36); passada pelo Compose, ainda não lida pelo código |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`); com `INGRESSO_TOKEN_SECRET` de menos de 32 bytes, também não sobe, sem mostrar o valor. Valores de exemplo estão em [`.env.example`](.env.example). Quem já tinha um `.env` na raiz antes da US-35 precisa acrescentar `INGRESSO_TOKEN_SECRET` (o valor de exemplo está no [`.env.example` da raiz](../../.env.example)).
@@ -55,7 +55,7 @@ Papel insuficiente recebe `403`, e nenhum papel substitui outro. Só `/actuator/
 
 ## Documento do ingresso
 
-O caso de uso `DocumentoIngressoService.gerar(DadosIngresso)` (US-35) produz o documento de um ingresso e devolve o `qr_token` e o `pdf_ref`, que a US-34 grava no `INGRESSO` ao consumir `order.paid`. Ainda não há rota HTTP nem consumidor que o chamem. Requisitos na spec [`ingresso-pdf`](../../openspec/specs/ingresso-pdf/spec.md).
+O caso de uso `DocumentoIngressoService.gerar(DadosIngresso)` (US-35) produz o documento de um ingresso e devolve o `qr_token` e o `pdf_ref`, que a emissão de ingressos (abaixo) grava no `INGRESSO` ao consumir `order.paid`. Ainda não há rota HTTP que o chame. Requisitos na spec [`ingresso-pdf`](../../openspec/specs/ingresso-pdf/spec.md).
 
 - **Código** (`CodigoIngresso`): 12 caracteres do Base32 de Crockford (sem `I`, `L`, `O` e `U`), no formato `XXXX-XXXX-XXXX`, de um gerador aleatório seguro.
 - **Token do QR Code** (`JwsTicketTokenSigner`): JWS compacto com HMAC-SHA256, cabeçalho `{"alg":"HS256","kid":"ingresso-v1"}` e conteúdo `sub` (id do ingresso), `cod` (código), `evt` (id do evento) e `iat` (instante da emissão). Os mesmos dados geram o mesmo token. A verificação recusa token alterado, assinado com outra chave, com outro algoritmo (inclusive `none`) ou malformado. A chave é `INGRESSO_TOKEN_SECRET` e nunca vai para o banco, o PDF ou os logs.
@@ -63,6 +63,19 @@ O caso de uso `DocumentoIngressoService.gerar(DadosIngresso)` (US-35) produz o d
 - **Armazenamento** (`LocalPdfStorage`): `<ingressoId>.pdf` em `PDF_STORAGE_DIR`, escrito num temporário oculto e ligado ao nome final num passo atômico que falha se o arquivo já existe. Assim, um PDF gravado nunca é regerado nem sobrescrito, e uma falha não deixa arquivo pela metade. A leitura pelo `pdf_ref` (para o anexo do e-mail da US-36) só aceita um nome simples terminado em `.pdf` dentro do diretório.
 
 Com mais de uma instância da Emissão, o diretório precisa ser compartilhado entre elas (ou trocado por armazenamento de objetos); o Compose sobe uma só.
+
+## Emissão de ingressos
+
+A Emissão consome `order.paid` de `checkout.pedidos` no grupo `emissao` e emite os ingressos do pedido (US-34). Requisitos na spec [`emissao-ingressos`](../../openspec/specs/emissao-ingressos/spec.md); contrato das mensagens em [`estrutura-mensageria-kafka.md`](../../docs/estrutura-mensageria-kafka.md) (seções 4, 5.4, 5.5 e 6).
+
+- **Uma transação por mensagem** (`EmissaoIngressosService`): grava a mensagem em `evento_processado`, cria um `ingresso` por item do pedido (o item é um lugar, então a pista gera um ingresso por lugar) com o código, o `qr_token` e o PDF do documento do ingresso, e grava `ticket.issued` na `outbox`. O offset só é confirmado depois do commit (`ack-mode: record`). Os demais tipos de evento do tópico são ignorados.
+- **Idempotência:** uma mensagem já registrada em `evento_processado` é descartada; um pedido que já tem ingressos também (republicação com outro `eventId`). A restrição única (`pedido_id`, `item_pedido_id`) é a última barreira.
+- **Um assento, um ingresso:** a restrição única parcial (`evento_id`, `assento_id`) recusa um segundo ingresso para o mesmo assento; o pedido inteiro não é emitido e a mensagem vai para a DLT, com log de erro.
+- **Retentativa e DLT** (`KafkaConsumerConfig`): falha transitória é retentada 3 vezes (1 s, 2 s e 4 s, a partir de `emissao.consumidor.backoff-inicial`) e depois vai para `checkout.pedidos.DLT`, na mesma partição, com os cabeçalhos de origem e da exceção. JSON inválido, `schemaVersion` diferente de 1, conteúdo inválido e assento já emitido vão direto para a DLT. Para reprocessar, republique a mensagem em `checkout.pedidos`: a idempotência evita duplicidade.
+- **Outbox** (`OutboxRelay`, no padrão do Inventário): publica `ticket.issued` em `emissao.ingressos` com a chave `pedidoId`, `acks=all` e produtor idempotente; uma linha só é marcada depois da confirmação do Kafka. Desligável com `outbox.relay.enabled=false`.
+- **PDFs órfãos:** se a transação desfaz depois de gravar um PDF, o arquivo fica no diretório sem `ingresso` que o referencie. Só acontece em falha no meio da emissão e nunca é confundido com outro ingresso; a limpeza ainda não existe.
+
+Enquanto o Checkout não publica `order.paid`, dá para testar no ambiente local publicando uma mensagem no formato da seção 4 da mensageria em `checkout.pedidos` pela Kafka UI (`http://localhost:8090`), com a chave igual ao `pedidoId`. Os ingressos aparecem na tabela `ingresso` do `emissao_db`, os PDFs no volume `ingressos-pdf` e o `ticket.issued` no tópico `emissao.ingressos`.
 
 ## Executar localmente
 

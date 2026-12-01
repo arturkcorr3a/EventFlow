@@ -325,6 +325,7 @@ erDiagram
         uuid pedido_id "ref Checkout"
         uuid item_pedido_id "ref Checkout"
         uuid evento_id "ref Inventário"
+        uuid setor_id "ref Inventário"
         uuid assento_id "ref Inventário, vazio em pista"
         uuid cliente_id "ref IAM"
         text codigo UK
@@ -362,7 +363,7 @@ erDiagram
 | Regra | Como o modelo sustenta | História |
 |---|---|---|
 | Reprocessar `order.paid` não duplica ingresso | Restrição única em (`pedido_id`, `item_pedido_id`), além de `EVENTO_PROCESSADO`. O item representa um lugar, então a regra vale também para pista, onde não há assento | US-34 |
-| Nenhum assento tem dois ingressos | Restrição única parcial em (`evento_id`, `assento_id`) quando há assento. É a última barreira contra sobre-venda, e o conflito deve gerar alerta em vez de ingresso | US-49 |
+| Nenhum assento tem dois ingressos | Restrição única parcial em (`evento_id`, `assento_id`) quando há assento. É a última barreira contra sobre-venda, e o conflito deve gerar alerta em vez de ingresso. Criada na US-34 junto com a tabela: o conflito leva o `order.paid` à DLT sem emitir o pedido | US-34, US-49 |
 | O QR Code não pode ser forjado | `qr_token` é um JWS assinado com HMAC-SHA256 (`HS256`) sobre o id do ingresso, o código, o evento e `emitido_em`. A chave (`INGRESSO_TOKEN_SECRET`, no mínimo 32 bytes) fica na configuração do serviço, nunca no banco nem no PDF | US-35 |
 | O PDF não é regerado | `pdf_ref` é o nome do arquivo (`<ingresso_id>.pdf`) no volume `ingressos-pdf`, gravado uma única vez; uma nova emissão do mesmo ingresso devolve o mesmo arquivo | US-35 |
 | Um pedido não gera e-mails duplicados | Restrição única em (`pedido_id`, `canal`) | US-36 |
@@ -556,7 +557,8 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
-| Documento do `INGRESSO` | Implementado na Emissão (US-35), sem tabela: código, `qr_token` assinado e PDF em `PDF_STORAGE_DIR`, gerados pelo caso de uso que a US-34 vai chamar ao criar o `INGRESSO`. O carimbo de tempo é o `emitido_em` impresso no PDF, nos metadados e no `iat` do token, sem autoridade de tempo externa |
+| Documento do `INGRESSO` | Implementado na Emissão (US-35): código, `qr_token` assinado e PDF em `PDF_STORAGE_DIR`, gerados pelo caso de uso que a US-34 chama ao criar o `INGRESSO`. O carimbo de tempo é o `emitido_em` impresso no PDF, nos metadados e no `iat` do token, sem autoridade de tempo externa |
+| `INGRESSO`, `EVENTO_PROCESSADO` e `OUTBOX` da Emissão | Implementados na US-34 (`V2__ingresso.sql`, `V3__evento_processado.sql` e `V4__outbox.sql`): um ingresso por item de `order.paid`, com restrição única em (`pedido_id`, `item_pedido_id`) e parcial em (`evento_id`, `assento_id`), que entrou já nesta história. `INGRESSO` ganhou `setor_id`, que o `ticket.issued` (mensageria, seção 5.5) leva por ingresso e o modelo não tinha (design D5 da US-34) |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

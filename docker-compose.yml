@@ -272,8 +272,9 @@ services:
       # Ticket PDF (US-35): HMAC key of the QR Code token (at least 32 bytes) and the volume.
       INGRESSO_TOKEN_SECRET: ${INGRESSO_TOKEN_SECRET:?set it in .env (cp .env.example .env)}
       PDF_STORAGE_DIR: /data/ingressos
-      # Reserved: consumers and Outbox (US-34) and e-mail (US-36).
+      # order.paid consumer and ticket.issued outbox (US-34).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Reserved: e-mail (US-36).
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
     volumes:

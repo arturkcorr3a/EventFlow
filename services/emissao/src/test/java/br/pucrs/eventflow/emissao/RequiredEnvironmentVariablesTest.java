@@ -36,6 +36,7 @@ class RequiredEnvironmentVariablesTest {
                 assertThat(messageChain(error))
                     .contains("INGRESSO_TOKEN_SECRET")
                     .contains("PDF_STORAGE_DIR")
+                    .contains("KAFKA_BOOTSTRAP_SERVERS")
                     .doesNotContain("DB_URL"));
   }
 

@@ -58,9 +58,9 @@ class DocumentoIngressoIT {
 
   @Test
   void documentIsGeneratedStoredAndReadable() throws Exception {
-    Path pdfDirectory = TicketTestSettings.newPdfDirectory();
+    Path pdfDirectory = ServiceTestSettings.newPdfDirectory();
     ConfigurableApplicationContext service =
-        start(TicketTestSettings.args(TicketTestSettings.TOKEN_SECRET, pdfDirectory));
+        start(ServiceTestSettings.ticketArgs(ServiceTestSettings.TOKEN_SECRET, pdfDirectory));
     DadosIngresso dados = ticket();
 
     DocumentoIngresso documento = service.getBean(DocumentoIngressoService.class).gerar(dados);
@@ -83,9 +83,9 @@ class DocumentoIngressoIT {
 
   @Test
   void secondCallDoesNotGenerateThePdfAgain() throws Exception {
-    Path pdfDirectory = TicketTestSettings.newPdfDirectory();
+    Path pdfDirectory = ServiceTestSettings.newPdfDirectory();
     ConfigurableApplicationContext service =
-        start(TicketTestSettings.args(TicketTestSettings.TOKEN_SECRET, pdfDirectory));
+        start(ServiceTestSettings.ticketArgs(ServiceTestSettings.TOKEN_SECRET, pdfDirectory));
     DocumentoIngressoService documentos = service.getBean(DocumentoIngressoService.class);
     DadosIngresso dados = ticket();
     DocumentoIngresso first = documentos.gerar(dados);
@@ -106,7 +106,10 @@ class DocumentoIngressoIT {
     String shortKey = "k".repeat(31);
 
     assertThatThrownBy(
-            () -> start(TicketTestSettings.args(shortKey, TicketTestSettings.newPdfDirectory())))
+            () ->
+                start(
+                    ServiceTestSettings.ticketArgs(
+                        shortKey, ServiceTestSettings.newPdfDirectory())))
         .satisfies(
             error ->
                 assertThat(messageChain(error))
@@ -124,6 +127,7 @@ class DocumentoIngressoIT {
     args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
     args.add("--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs");
     args.addAll(ticketArgs);
+    args.addAll(ServiceTestSettings.withoutKafka());
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));
     contexts.add(context);

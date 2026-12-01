@@ -87,7 +87,7 @@ class AuthorizationIT {
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:"
                     + jwksServer.getAddress().getPort()
                     + "/certs"));
-    args.addAll(TicketTestSettings.args());
+    args.addAll(ServiceTestSettings.args());
     service =
         new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));
   }
