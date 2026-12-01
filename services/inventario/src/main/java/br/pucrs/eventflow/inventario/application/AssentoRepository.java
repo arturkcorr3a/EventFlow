@@ -1,0 +1,36 @@
+package br.pucrs.eventflow.inventario.application;
+
+import br.pucrs.eventflow.inventario.domain.Assento;
+import br.pucrs.eventflow.inventario.domain.EstadoAssento;
+import br.pucrs.eventflow.inventario.domain.Setor;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Sectors and seats of the event maps as the reservations need them, with the seat locks (outbound
+ * port).
+ */
+public interface AssentoRepository {
+
+  /** The sectors with these ids that exist. */
+  List<Setor> findSetores(Collection<UUID> setorIds);
+
+  /** The seats with these ids that exist, with their sector, event and state, without locking. */
+  List<Assento> findAssentos(Collection<UUID> assentoIds);
+
+  /**
+   * Locks, until the end of the transaction, the seats with these ids that no other transaction
+   * holds, in ascending order of id, and returns them. Seats locked by another transaction are
+   * skipped instead of waited for (US-23, design D1).
+   */
+  List<Assento> tryLockAssentos(Collection<UUID> assentoIds);
+
+  /**
+   * Moves the seats from {@code from} to {@code to}, only if all of them are in {@code from}.
+   *
+   * @throws IllegalStateException when a seat was not in {@code from}; the caller's transaction
+   *     must then roll back
+   */
+  void changeAssentos(Collection<UUID> assentoIds, EstadoAssento from, EstadoAssento to);
+}

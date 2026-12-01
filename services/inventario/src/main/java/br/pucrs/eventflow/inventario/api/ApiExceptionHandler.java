@@ -2,13 +2,20 @@ package br.pucrs.eventflow.inventario.api;
 
 import br.pucrs.eventflow.inventario.application.EventoNaoEncontradoException;
 import br.pucrs.eventflow.inventario.application.ImagemRejeitadaException;
+import br.pucrs.eventflow.inventario.application.NotOwnerException;
+import br.pucrs.eventflow.inventario.application.ReservaNaoEncontradaException;
+import br.pucrs.eventflow.inventario.application.ReservationConflictException;
+import br.pucrs.eventflow.inventario.application.ReservationRejectedException;
 import br.pucrs.eventflow.inventario.domain.AssentoEmUsoException;
 import br.pucrs.eventflow.inventario.domain.ConflitoDeLoteException;
 import br.pucrs.eventflow.inventario.domain.EventoInvalidoException;
+import br.pucrs.eventflow.inventario.domain.InvalidReservationRequestException;
 import br.pucrs.eventflow.inventario.domain.LoteInvalidoException;
 import br.pucrs.eventflow.inventario.domain.MapaInvalidoException;
 import br.pucrs.eventflow.inventario.domain.PublicacaoNegadaException;
 import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,6 +42,54 @@ class ApiExceptionHandler {
     return ResponseEntity.status(HttpStatus.NOT_FOUND)
         .body(ErroResponse.simples("EVENTO_NAO_ENCONTRADO", "Evento não encontrado."));
   }
+
+  // Reservations (US-23, design D5).
+
+  @ExceptionHandler(InvalidReservationRequestException.class)
+  ResponseEntity<ErroResponse> reservaInvalida() {
+    return ResponseEntity.badRequest()
+        .body(ErroResponse.simples("RESERVA_INVALIDA", "O pedido de reserva está incompleto."));
+  }
+
+  @ExceptionHandler(ReservationRejectedException.class)
+  ResponseEntity<ErroResponse> reservaRecusada() {
+    return ResponseEntity.unprocessableEntity()
+        .body(
+            ErroResponse.simples(
+                "RESERVA_RECUSADA", "Esses lugares não estão à venda para este evento."));
+  }
+
+  @ExceptionHandler(ReservationConflictException.class)
+  ResponseEntity<ConflitoReservaResponse> lugaresIndisponiveis(ReservationConflictException e) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            new ConflitoReservaResponse(
+                "LUGARES_INDISPONIVEIS",
+                "Alguns lugares não estão mais disponíveis.",
+                e.assentosEmConflito(),
+                e.setoresSemDisponibilidade()));
+  }
+
+  @ExceptionHandler(ReservaNaoEncontradaException.class)
+  ResponseEntity<ErroResponse> reservaNaoEncontrada() {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ErroResponse.simples("RESERVA_NAO_ENCONTRADA", "Reserva não encontrada."));
+  }
+
+  @ExceptionHandler(NotOwnerException.class)
+  ResponseEntity<ErroResponse> reservaDeOutroUsuario() {
+    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+        .body(
+            ErroResponse.simples(
+                "RESERVA_DE_OUTRO_USUARIO", "Esta reserva pertence a outro usuário."));
+  }
+
+  /** Body of a 409 on a reservation: the places that are not available. */
+  record ConflitoReservaResponse(
+      String codigo,
+      String mensagem,
+      List<UUID> assentosEmConflito,
+      List<UUID> setoresSemDisponibilidade) {}
 
   @ExceptionHandler(TransicaoInvalidaException.class)
   ResponseEntity<ErroResponse> transicao() {
