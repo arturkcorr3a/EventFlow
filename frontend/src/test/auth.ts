@@ -15,6 +15,9 @@ export const REALM_METADATA = {
 /** The authorization code the fake IAM accepts. */
 export const VALID_CODE = 'valid-code'
 
+/** The platform roles: the default user of the tests has all of them. */
+export const ALL_ROLES = ['CLIENTE', 'ORGANIZADOR', 'OPERADOR', 'ADMIN']
+
 /** A call received by the fake gateway. */
 export interface Call {
   method: string
@@ -30,6 +33,8 @@ export interface FakeIam {
   /** Whether the browser holds a valid session cookie. */
   sessionActive: boolean
   name: string
+  /** Realm roles put in the next access tokens; a test may change them, as an admin would. */
+  roles: string[]
   /** Validity, in seconds, of the next access tokens issued; 300 once the list is empty. */
   nextExpiresIn: number[]
   /** Access tokens issued so far, the last one being the current. */
@@ -57,6 +62,8 @@ interface Options {
   /** The browser already has a session cookie (a reload, or another tab logged in). */
   session?: boolean
   name?: string
+  /** Realm roles of the user; all the platform roles by default, so page tests pass the guard. */
+  roles?: string[]
   /** Storage of pending login requests; in memory by default. */
   storage?: Storage
 }
@@ -65,12 +72,14 @@ interface Options {
 export function createTestAuth({
   session = false,
   name = 'Ana Souza',
+  roles = ALL_ROLES,
   storage = new InMemoryWebStorage(),
 }: Options = {}): TestAuth {
   const redirects: string[] = []
   const iam: FakeIam = {
     sessionActive: session,
     name,
+    roles,
     nextExpiresIn: [],
     issued: [],
     rejected: new Set(),
@@ -128,7 +137,7 @@ async function fakeGateway(iam: FakeIam, url: string, init: RequestInit): Promis
 }
 
 function issue(iam: FakeIam): Response {
-  const accessToken = fakeAccessToken(iam.name, iam.issued.length + 1)
+  const accessToken = fakeAccessToken(iam.name, iam.issued.length + 1, iam.roles)
   iam.issued.push(accessToken)
   return json(200, { accessToken, expiresIn: iam.nextExpiresIn.shift() ?? 300 })
 }
@@ -137,7 +146,7 @@ function issue(iam: FakeIam): Response {
 export const ANA_ACCESS_TOKEN = fakeAccessToken('Ana Souza', 1)
 
 /** An unsigned JWT with the claims the SPA reads; each serial number gives another token. */
-export function fakeAccessToken(name: string, serial: number): string {
+export function fakeAccessToken(name: string, serial: number, roles: string[] = ALL_ROLES): string {
   const encode = (value: object) =>
     btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
       .replace(/\+/g, '-')
@@ -145,7 +154,13 @@ export function fakeAccessToken(name: string, serial: number): string {
       .replace(/=+$/, '')
   return [
     encode({ alg: 'none' }),
-    encode({ sub: 'ana', name, email: 'ana@example.com', jti: `token-${serial}` }),
+    encode({
+      sub: 'ana',
+      name,
+      email: 'ana@example.com',
+      jti: `token-${serial}`,
+      realm_access: { roles },
+    }),
     'signature',
   ].join('.')
 }

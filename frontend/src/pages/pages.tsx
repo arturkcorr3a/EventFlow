@@ -13,8 +13,21 @@ export function OperadorDashboardPage() {
   return <PlaceholderPage title="Painel do operador" />
 }
 
+/** Hub of the administration areas; each one comes with its story (US-15, US-17). */
 export function AdminPage() {
-  return <PlaceholderPage title="Administração" />
+  return (
+    <section>
+      <h1>Administração</h1>
+      <ul>
+        <li>
+          <Link to="/admin/organizadores">Organizadores</Link>
+        </li>
+        <li>
+          <Link to="/admin/auditoria">Auditoria de credenciais</Link>
+        </li>
+      </ul>
+    </section>
+  )
 }
 
 export function NotFoundPage() {

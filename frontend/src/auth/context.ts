@@ -1,10 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { RequestOptions } from '../api/client'
+import type { Papel } from './roles'
 
 /** The authenticated person, as the SPA needs it. */
 export interface AuthUser {
   name: string
   accessToken: string
+  /** Platform roles of the current access token (US-14); only for showing what the user may use. */
+  roles: Papel[]
 }
 
 export interface AuthContextValue {
