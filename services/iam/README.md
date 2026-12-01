@@ -12,7 +12,7 @@ Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com
 | `application` | Casos de uso e portas de saída |
 | `domain` | Regras de negócio em Java puro (alvo da cobertura mínima de 70%) |
 | `persistence` | Acesso ao banco `iam_db` e ao Redis |
-| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak |
+| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak e à Admin API (papéis) |
 | `messaging` | Consumidores e produtores Kafka |
 | `workers` | Tarefas agendadas |
 | `config` | Configuração do Spring |
@@ -35,9 +35,10 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_URL` | Sim | — | Endereço do Keycloak visto pelo IAM (`http://keycloak:8080` no Compose). Os endpoints de token e logout são esse endereço seguido do caminho do `KEYCLOAK_ISSUER_URI` |
 | `KEYCLOAK_SPA_CLIENT_ID` | Sim | — | Cliente com que a SPA faz login (`eventflow-spa`); o IAM troca o código e renova a sessão em nome dele |
 | `SESSAO_COOKIE_SECURE` | Não | `false` | Marca o cookie de sessão como `Secure`. Deve ser `true` atrás de HTTPS; fica `false` só porque o ambiente local usa HTTP |
-| `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Reservada | — | Admin API do Keycloak com o cliente `eventflow-iam` (US-15, US-16); passada pelo Compose, ainda não lida pelo código |
+| `KEYCLOAK_CLIENT_ID` | Não | `eventflow-iam` | Cliente confidencial cuja service account usa a Admin API do Keycloak para dar e tirar o papel `ORGANIZADOR` (US-15) |
+| `KEYCLOAK_CLIENT_SECRET` | Para aprovar e suspender | vazio | Segredo desse cliente (`KEYCLOAK_IAM_CLIENT_SECRET` no `.env` da raiz). Sem ele, o serviço sobe, mas aprovar ou suspender responde `503`, e o log nomeia a variável |
 
-As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 
@@ -101,6 +102,35 @@ curl -i -X POST --cookie "eventflow_sessao=<valor>" http://localhost:8080/api/ia
 docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'iam:refresh:*'
 ```
 
+## Gestão de organizadores (US-15)
+
+Uma produtora pede o credenciamento como organizadora, e o Admin aprova ou suspende. O estado fica em `organizador` (`V3__organizador.sql`), e o papel `ORGANIZADOR` fica no Keycloak, que o põe no JWT. O Inventário exige esse papel para cadastrar e publicar eventos.
+
+| Rota | Quem | Resposta |
+|---|---|---|
+| `POST /api/iam/organizadores` | Usuário autenticado | JSON `{razaoSocial, cnpj, contato}`. `201` com a solicitação `PENDENTE`; `400` `SOLICITACAO_INVALIDA` (com `campos`) ou `CNPJ_INVALIDO`; `409` `CNPJ_DUPLICADO` ou `SOLICITACAO_EXISTENTE` (uma por usuário) |
+| `GET /api/iam/organizadores/me` | Usuário autenticado | `200` com a própria solicitação; `404` `SOLICITACAO_NAO_ENCONTRADA` |
+| `GET /api/iam/admin/organizadores?estado=&page=&size=` | `ADMIN` | `200` com `{itens, total, page, size, totalPages}`, da mais antiga para a mais nova; `estado` é `PENDENTE`, `APROVADO` ou `SUSPENSO` (opcional); `size` de 1 a 100 (padrão 20); `400` `REQUISICAO_INVALIDA` fora disso |
+| `POST /api/iam/admin/organizadores/{id}/aprovar` | `ADMIN` | `PENDENTE` ou `SUSPENSO` → `APROVADO` e atribui o papel. `200`; `404`; `409` `TRANSICAO_INVALIDA` se já aprovada; `503` `PROVEDOR_INDISPONIVEL` |
+| `POST /api/iam/admin/organizadores/{id}/suspender` | `ADMIN` | `PENDENTE` ou `APROVADO` → `SUSPENSO` e remove o papel. `200`; `404`; `409` se já suspensa; `503` |
+
+- **Solicitação:** cada item traz `id`, `razaoSocial`, `cnpj` (14 caracteres, sem máscara), `contato`, `estado`, `solicitadoEm`, `decididoEm` e `responsavel` (`nome`, `email`). Os erros têm o formato `{codigo, mensagem, campos?}`, como no Inventário.
+- **CNPJ:** aceito com ou sem máscara, numérico ou alfanumérico (formato da Receita Federal a partir de julho de 2026), com os dígitos verificadores conferidos. A restrição única no banco também barra duas solicitações simultâneas com o mesmo CNPJ.
+- **Papéis:** `/api/iam/admin/**` exige `ADMIN` em `realm_access.roles` (`SecurityConfig`, comum à US-14). Sem token, a resposta é `401`; sem o papel, `403`.
+- **Consistência com o Keycloak:** a decisão altera o papel no Keycloak primeiro e só depois grava o estado, com um `UPDATE` condicionado ao estado lido. Se o Keycloak falhar, nada é gravado (`503`). Se a gravação falhar ou outra decisão chegar antes, o papel é ajustado ao estado gravado (design D4 da US-15). As operações de papel são idempotentes, então repetir uma decisão converge.
+- **Admin API:** token de client credentials do `eventflow-iam` com `scope=kc-admin-api` (exigência do Keycloak 26.8), leitura do papel e inclusão ou exclusão em `/admin/realms/eventflow/users/{id}/role-mappings/realm` ([`infra/keycloak/README.md`](../../infra/keycloak/README.md)).
+- **Quando vale:** o papel entra ou sai no próximo access token do usuário. A SPA renova o token antes de ele expirar, então isso leva até 5 minutos, ou acontece de imediato num novo login. Um organizador suspenso ainda publica com o token que já tem até ele expirar.
+
+Para testar pelo terminal com o Keycloak avulso de `infra/keycloak/README.md`, dê o papel `ADMIN` a uma conta pelo console e peça os tokens pelo `eventflow-iam`, como na seção do perfil:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN_PRODUTORA" -H 'Content-Type: application/json' \
+  -d '{"razaoSocial":"Produtora Sul Ltda","cnpj":"11.222.333/0001-81","contato":"51 99999-0000"}' \
+  http://localhost:8081/api/iam/organizadores
+curl -H "Authorization: Bearer $TOKEN_ADMIN" 'http://localhost:8081/api/iam/admin/organizadores?estado=PENDENTE'
+curl -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/organizadores/<id>/aprovar
+```
+
 ## Verificações
 
 | Comando | O que faz |
@@ -108,5 +138,5 @@ docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --sca
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` e o `SessaoKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT`, o `SessaoKeycloakIT` e o `OrganizadorKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
 | `docker build -t eventflow-iam .` | Imagem do serviço |
