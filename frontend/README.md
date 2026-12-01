@@ -49,9 +49,10 @@ Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](..
 | `/organizador/eventos` | `src/pages/organizador/EventosPage.tsx` | Lista paginada dos eventos do usuário, com o estado de cada um |
 | `/organizador/eventos/novo` | `EventoFormPage.tsx` | Formulário de criação (o evento nasce em rascunho) |
 | `/organizador/eventos/:eventoId` | `EventoFormPage.tsx` | Edição do rascunho, envio da imagem e ações Publicar, Encerrar e Cancelar evento |
+| `/organizador/eventos/:eventoId/lotes` | `LotesPage.tsx` | Lotes do evento: lista com situação (Em venda, Aguardando, Esgotado, Encerrado), criação e remoção com confirmação; sem mapa, aponta para o editor do mapa |
 | `/organizador/eventos/:eventoId/mapa` | `MapaPage.tsx` | Editor do mapa: setores de pista e numerados por grade, total calculado, importação de JSON colado e erros da API (`400` com problemas, `409` de assento em uso) |
 
-As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos campos (`400`), como lista de pendências (`422` na publicação) ou como mensagem; fora de `RASCUNHO` o formulário é somente leitura. O link "Meus eventos" do cabeçalho aparece para quem tem sessão; quem não é Organizador recebe `403` da API e vê "Você não tem permissão de Organizador." (esconder menus por papel é da US-14). Enquanto as US-19 e US-20 não existem, a publicação é sempre recusada por falta de mapa e de lote.
+As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos campos (`400`), como lista de pendências (`422` na publicação) ou como mensagem; fora de `RASCUNHO` o formulário é somente leitura. O link "Meus eventos" do cabeçalho aparece para quem tem sessão; quem não é Organizador recebe `403` da API e vê "Você não tem permissão de Organizador." (esconder menus por papel é da US-14). A publicação é recusada enquanto faltar imagem, data futura, mapa ou lote, e a página lista o que falta.
 
 ## Cliente HTTP
 

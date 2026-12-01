@@ -278,6 +278,10 @@ export function EventoFormPage() {
           <p>
             <Link to={`/organizador/eventos/${evento.id}/mapa`}>Mapa de assentos</Link>
           </p>
+          <h2>Lotes de venda</h2>
+          <p>
+            <Link to={`/organizador/eventos/${evento.id}/lotes`}>Lotes de venda</Link>
+          </p>
           <h2>Ações</h2>
           <p>
             {evento.estado === 'RASCUNHO' && (

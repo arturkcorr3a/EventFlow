@@ -54,7 +54,7 @@ O Organizador cadastra, edita, publica e cancela eventos. Um evento nasce em `RA
 
 Respostas: `401` sem token válido; `403` sem o papel `ORGANIZADOR`; `404` para evento inexistente **ou de outro dono** (igual nos dois casos); `400` com `campos` inválidos; `409` para operação fora do estado; `422` com `pendencias` quando a publicação é recusada; `413` e `415` para imagem grande demais ou de tipo não aceito.
 
-**Publicação.** (a parte do mapa passou a existir na US-19, abaixo) Exige imagem, data no futuro, ao menos um setor (mapa) e ao menos um lote; todas as pendências saem juntas (`SEM_IMAGEM`, `DATA_PASSADA`, `SEM_MAPA`, `SEM_LOTE`). Os setores vêm da US-19; os lotes só passam a existir na US-20, então enquanto ela não chega a porta `ComposicaoEvento` informa que não há lote, e **nenhum evento pode ser publicado até a US-20**. Os testes publicam com uma implementação de teste da porta.
+**Publicação.** (a parte do mapa passou a existir na US-19, abaixo) Exige imagem, data no futuro, ao menos um setor (mapa) e ao menos um lote; todas as pendências saem juntas (`SEM_IMAGEM`, `DATA_PASSADA`, `SEM_MAPA`, `SEM_LOTE`). Os setores vêm da US-19 e os lotes da US-20, lidos pela porta `ComposicaoEvento` (`persistence/ComposicaoJdbc`): com imagem, data futura, mapa e ao menos um lote, o evento é publicado.
 
 **Outbox.** Publicar muda o estado e grava `event.published` na tabela `outbox` na mesma transação; o worker `OutboxRelay` (a cada 1 s) publica as linhas pendentes em `inventario.eventos`, com o envelope de [`docs/estrutura-mensageria-kafka.md`](../../docs/estrutura-mensageria-kafka.md), na ordem de `sequencia` e com `FOR UPDATE SKIP LOCKED`. Com o Kafka fora do ar as linhas ficam pendentes e saem quando ele volta (*at-least-once*; o consumidor deduplica por `eventId`). Cancelar e encerrar não publicam mensagem.
 
@@ -76,7 +76,16 @@ Limites: nome do setor único no evento (até 100 caracteres); pista de 1 a 1000
 
 **Depois da abertura das vendas** (evento `PUBLICADO` ou `aberturaVendasEm` já passada), um novo mapa não pode deixar de conter um assento `RESERVADO` ou `VENDIDO`: a resposta é `409` com `ASSENTO_EM_USO` e os rótulos (`Setor/Fila-número`), e nada muda. Os assentos que permanecem mantêm o `id` e o estado (a identidade é o nome do setor, o rótulo da fila e o número). Eventos `ENCERRADO` ou `CANCELADO` recusam novo mapa (`409`).
 
-A publicação passa a ler os setores de verdade (`persistence/ComposicaoJdbc`); `SEM_MAPA` some quando há setor, e o `setores[]` do `event.published` sai preenchido. `SEM_LOTE` continua valendo até a US-20.
+A publicação lê os setores de verdade (`persistence/ComposicaoJdbc`); `SEM_MAPA` some quando há setor, e o `setores[]` do `event.published` sai preenchido.
+
+## Lotes de venda (US-20)
+
+Cada setor é vendido em lotes (`preço`, `quantidade`, `inicioVenda`, `fimVenda`), do Organizador dono, em `/api/inventario/organizador/eventos/{id}/lotes`: `POST` cria, `GET` lista com a `situacao` (`VIGENTE`, `AGUARDANDO`, `ESGOTADO` ou `ENCERRADO`), `PUT` e `DELETE` em `/{loteId}` alteram e removem.
+
+- A soma das quantidades dos lotes de um setor não passa da capacidade do setor (`409 CAPACIDADE_EXCEDIDA`) e os períodos de um setor não se sobrepõem, podendo ser contíguos (`409 PERIODO_SOBREPOSTO`). Campos inválidos voltam `400` com `problemas`; o preço tem no máximo duas casas.
+- Só se altera ou remove lote sem reservas nem vendas (`quantidadeDisponivel` igual a `quantidade`); senão `409 LOTE_COM_VENDAS`.
+- **Lote vigente e virada.** Não há tarefa agendada: o lote em venda é calculado a cada leitura por `domain/LoteVigente`, a partir do relógio e da disponibilidade. Um lote esgotado libera o seguinte mesmo antes da data de início dele; um lote vencido cede ao seguinte que já começou; se o anterior só venceu e o próximo ainda não começou, nada está em venda. Quando uma reserva devolver ingressos (US-24), o lote volta a valer sozinho.
+- O mapa (US-19) não pode remover nem mudar o tipo de um setor com lotes (`409 SETOR_COM_LOTES`), nem deixá-lo com capacidade abaixo da soma dos lotes (`409 CAPACIDADE_ABAIXO_DOS_LOTES`).
 
 ## Executar localmente
 
