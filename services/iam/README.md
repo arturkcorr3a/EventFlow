@@ -12,7 +12,7 @@ Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com
 | `application` | Casos de uso e portas de saída |
 | `domain` | Regras de negócio em Java puro (alvo da cobertura mínima de 70%) |
 | `persistence` | Acesso ao banco `iam_db` e ao Redis |
-| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak |
+| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak e à Admin API (papéis) |
 | `messaging` | Consumidores e produtores Kafka |
 | `workers` | Tarefas agendadas |
 | `config` | Configuração do Spring |
@@ -122,13 +122,42 @@ O IAM é quem guarda a sessão da SPA. A SPA faz o login no Keycloak com PKCE, m
 
 - **Cookie:** `eventflow_sessao`, `HttpOnly`, `SameSite=Strict`, `Path=/api/iam/sessao`, `Max-Age` igual à validade da sessão e `Secure` conforme `SESSAO_COOKIE_SECURE`. O valor é aleatório (256 bits).
 - **Redis:** chave `iam:refresh:<SHA-256 do valor do cookie>`, com JSON `{refreshToken, sub}` e TTL igual ao `refresh_expires_in` do Keycloak (até 30 minutos sem renovação, no máximo 10 horas após o login). O valor do cookie não é gravado.
-- **Sem bearer:** as rotas de sessão autenticam pelo cookie e não leem o `Authorization`, porque a renovação acontece justamente quando o access token expirou. Quando o gateway passar a validar JWT (US-14), essas rotas precisam ficar fora dessa exigência.
+- **Sem bearer:** as rotas de sessão autenticam pelo cookie e não leem o `Authorization`, porque a renovação acontece justamente quando o access token expirou. O gateway, que valida o JWT na borda desde a US-14, também deixa essas rotas de fora.
 
 Para testar pelo terminal, conclua um login pela SPA (`npm run dev`) e copie o cookie `eventflow_sessao` das ferramentas do navegador:
 
 ```bash
 curl -i -X POST --cookie "eventflow_sessao=<valor>" http://localhost:8080/api/iam/sessao/renovacao
 docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'iam:refresh:*'
+```
+
+## Gestão de organizadores (US-15)
+
+Uma produtora pede o credenciamento como organizadora, e o Admin aprova ou suspende. O estado fica em `organizador` (`V3__organizador.sql`), e o papel `ORGANIZADOR` fica no Keycloak, que o põe no JWT. O Inventário exige esse papel para cadastrar e publicar eventos.
+
+| Rota | Quem | Resposta |
+|---|---|---|
+| `POST /api/iam/organizadores` | Usuário autenticado | JSON `{razaoSocial, cnpj, contato}`. `201` com a solicitação `PENDENTE`; `400` `SOLICITACAO_INVALIDA` (com `campos`) ou `CNPJ_INVALIDO`; `409` `CNPJ_DUPLICADO` ou `SOLICITACAO_EXISTENTE` (uma por usuário) |
+| `GET /api/iam/organizadores/me` | Usuário autenticado | `200` com a própria solicitação; `404` `SOLICITACAO_NAO_ENCONTRADA` |
+| `GET /api/iam/admin/organizadores?estado=&page=&size=` | `ADMIN` | `200` com `{itens, total, page, size, totalPages}`, da mais antiga para a mais nova; `estado` é `PENDENTE`, `APROVADO` ou `SUSPENSO` (opcional); `size` de 1 a 100 (padrão 20); `400` `REQUISICAO_INVALIDA` fora disso |
+| `POST /api/iam/admin/organizadores/{id}/aprovar` | `ADMIN` | `PENDENTE` ou `SUSPENSO` → `APROVADO` e atribui o papel. `200`; `404`; `409` `TRANSICAO_INVALIDA` se já aprovada; `503` `PROVEDOR_INDISPONIVEL` |
+| `POST /api/iam/admin/organizadores/{id}/suspender` | `ADMIN` | `PENDENTE` ou `APROVADO` → `SUSPENSO` e remove o papel. `200`; `404`; `409` se já suspensa; `503` |
+
+- **Solicitação:** cada item traz `id`, `razaoSocial`, `cnpj` (14 caracteres, sem máscara), `contato`, `estado`, `solicitadoEm`, `decididoEm` e `responsavel` (`nome`, `email`). Os erros têm o formato `{codigo, mensagem, campos?}`, como no Inventário.
+- **CNPJ:** aceito com ou sem máscara, numérico ou alfanumérico (formato da Receita Federal a partir de julho de 2026), com os dígitos verificadores conferidos. A restrição única no banco também barra duas solicitações simultâneas com o mesmo CNPJ.
+- **Papéis:** `/api/iam/admin/**` exige `ADMIN` em `realm_access.roles` (`SecurityConfig`, comum à US-14). Sem token, a resposta é `401`; sem o papel, `403`.
+- **Consistência com o Keycloak:** a decisão altera o papel no Keycloak primeiro e só depois grava o estado, com um `UPDATE` condicionado ao estado lido. Se o Keycloak falhar, nada é gravado (`503`). Se a gravação falhar ou outra decisão chegar antes, o papel é ajustado ao estado gravado (design D4 da US-15). As operações de papel são idempotentes, então repetir uma decisão converge.
+- **Admin API:** token de client credentials do `eventflow-iam` com `scope=kc-admin-api` (exigência do Keycloak 26.8), leitura do papel e inclusão ou exclusão em `/admin/realms/eventflow/users/{id}/role-mappings/realm` ([`infra/keycloak/README.md`](../../infra/keycloak/README.md)).
+- **Quando vale:** o papel entra ou sai no próximo access token do usuário. A SPA renova o token antes de ele expirar, então isso leva até 5 minutos, ou acontece de imediato num novo login. Um organizador suspenso ainda publica com o token que já tem até ele expirar.
+
+Para testar pelo terminal com o Keycloak avulso de `infra/keycloak/README.md`, dê o papel `ADMIN` a uma conta pelo console e peça os tokens pelo `eventflow-iam`, como na seção do perfil:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN_PRODUTORA" -H 'Content-Type: application/json' \
+  -d '{"razaoSocial":"Produtora Sul Ltda","cnpj":"11.222.333/0001-81","contato":"51 99999-0000"}' \
+  http://localhost:8081/api/iam/organizadores
+curl -H "Authorization: Bearer $TOKEN_ADMIN" 'http://localhost:8081/api/iam/admin/organizadores?estado=PENDENTE'
+curl -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/organizadores/<id>/aprovar
 ```
 
 ## Verificações
@@ -138,5 +167,5 @@ docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --sca
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` e o `SessaoKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT`, o `SessaoKeycloakIT` e o `OrganizadorKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
 | `docker build -t eventflow-iam .` | Imagem do serviço |
