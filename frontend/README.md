@@ -63,6 +63,10 @@ Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](..
 
 As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos campos (`400`), como lista de pendências (`422` na publicação) ou como mensagem; fora de `RASCUNHO` o formulário é somente leitura. O link "Meus eventos" do cabeçalho aparece para quem tem sessão; quem não é Organizador recebe `403` da API e vê "Você não tem permissão de Organizador." (esconder menus por papel é da US-14). A publicação é recusada enquanto faltar imagem, data futura, mapa ou lote, e a página lista o que falta.
 
+## Auditoria de credenciais (US-17)
+
+`/admin/auditoria` (`src/pages/admin/AuditoriaPage.tsx`) consulta `GET /api/iam/admin/auditoria` com `authRequest` e mostra os registros numa tabela paginada (data e hora, tipo em português, usuário, IP e um resumo dos detalhes), do mais recente para o mais antigo. Os filtros são usuário (e-mail ou identificador), tipo e período; as datas são dias no fuso do navegador, e o dia final entra na busca (a SPA envia `ate` como o início do dia seguinte). A montagem da consulta e os rótulos ficam em `src/api/auditoria.ts`. A página não olha os papéis do usuário: quem não é Admin recebe `403` da API e vê "Acesso restrito a administradores." (guarda de rotas e menu por papel são da US-14).
+
 ## Cliente HTTP
 
 Toda chamada de API usa `api.request` de `src/api/client.ts`, que prefixa o caminho com a URL do gateway, envia e recebe JSON e aceita cabeçalhos por chamada:

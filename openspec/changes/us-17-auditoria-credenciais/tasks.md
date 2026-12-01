@@ -23,8 +23,8 @@ As decisões citadas (D1 a D10) estão em `design.md`. Comandos Maven rodam em `
 
 ## 4. SPA
 
-- [ ] 4.1 Criar `api/auditoria.ts` (tipos e montagem da consulta) e `pages/admin/AuditoriaPage.tsx` (D9), com a rota `/admin/auditoria` logo após `/admin` em `routes.tsx`. Verificar com `AuditoriaPage.test.tsx`: chamada com o token e tabela com tipos em português; filtros enviam `usuario`, `tipo`, `de` e `ate` e voltam à página 0; "Próxima" pede a página seguinte com os mesmos filtros; `403` mostra "Acesso restrito a administradores."; sem sessão oferece "Entrar" e não chama a API
-- [ ] 4.2 Atualizar `frontend/README.md` com a página e rodar `npm run lint && npx tsc -b && npm test && npm run build`
+- [x] 4.1 Criar `api/auditoria.ts` (tipos e montagem da consulta) e `pages/admin/AuditoriaPage.tsx` (D9), com a rota `/admin/auditoria` logo após `/admin` em `routes.tsx`. Verificar com `AuditoriaPage.test.tsx`: chamada com o token e tabela com tipos em português; filtros enviam `usuario`, `tipo`, `de` e `ate` e voltam à página 0; "Próxima" pede a página seguinte com os mesmos filtros; `403` mostra "Acesso restrito a administradores."; sem sessão oferece "Entrar" e não chama a API
+- [x] 4.2 Atualizar `frontend/README.md` com a página e rodar `npm run lint && npx tsc -b && npm test && npm run build`
 
 ## 5. Documentação e verificação final
 
