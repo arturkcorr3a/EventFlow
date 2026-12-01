@@ -551,8 +551,8 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Migrações das entidades de domínio | Não implementado |
 | Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
 | Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
-| Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
+| Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

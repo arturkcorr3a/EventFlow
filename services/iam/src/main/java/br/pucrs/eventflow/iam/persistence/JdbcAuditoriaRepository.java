@@ -125,7 +125,7 @@ class JdbcAuditoriaRepository implements AuditoriaRepository {
             .param("offset", (long) page * size)
             .query(this::toRegistro)
             .list();
-    return Pagina.of(itens, total, page, size);
+    return new Pagina<>(itens, total, page, size);
   }
 
   /** The WHERE clause of the criteria; values always go as parameters, never in the text. */

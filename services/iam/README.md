@@ -12,7 +12,7 @@ Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com
 | `application` | Casos de uso e portas de saída |
 | `domain` | Regras de negócio em Java puro (alvo da cobertura mínima de 70%) |
 | `persistence` | Acesso ao banco `iam_db` e ao Redis |
-| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak e leitura dos eventos pela Admin API |
+| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak |
 | `messaging` | Consumidores e produtores Kafka |
 | `workers` | Tarefas agendadas |
 | `config` | Configuração do Spring |
@@ -35,12 +35,12 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_URL` | Sim | — | Endereço do Keycloak visto pelo IAM (`http://keycloak:8080` no Compose). Os endpoints de token e logout são esse endereço seguido do caminho do `KEYCLOAK_ISSUER_URI` |
 | `KEYCLOAK_SPA_CLIENT_ID` | Sim | — | Cliente com que a SPA faz login (`eventflow-spa`); o IAM troca o código e renova a sessão em nome dele |
 | `SESSAO_COOKIE_SECURE` | Não | `false` | Marca o cookie de sessão como `Secure`. Deve ser `true` atrás de HTTPS; fica `false` só porque o ambiente local usa HTTP |
-| `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Sim | — | Cliente confidencial `eventflow-iam`, cuja service account lê os eventos do Keycloak pela Admin API para a auditoria (US-17) |
-| `AUDITORIA_INTERVALO` | Não | `30s` | Pausa entre duas importações dos eventos do Keycloak para a auditoria |
+| `KEYCLOAK_CLIENT_ID` | Não | `eventflow-iam` | Cliente confidencial cuja service account usa a Admin API do Keycloak para dar e tirar o papel `ORGANIZADOR` (US-15) |
+| `KEYCLOAK_CLIENT_SECRET` | Para aprovar e suspender | vazio | Segredo desse cliente (`KEYCLOAK_IAM_CLIENT_SECRET` no `.env` da raiz). Sem ele, o serviço sobe, mas aprovar ou suspender responde `503`, e o log nomeia a variável |
 
-As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
-As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`. A `V4__auditoria_credencial.sql` (US-17) vem depois da `V3` da US-15; sozinha, roda logo depois da `V2`.
+As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 
 ## Executar localmente
 
@@ -117,6 +117,7 @@ O IAM guarda em `auditoria_credencial` os eventos de credenciais registrados pel
 
 - **Somente inclusão:** gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE` em `auditoria_credencial`, mesmo para o usuário `iam`, dono da tabela.
 - **IP:** o que o Keycloak viu. No login e na falha de login é o do navegador; no logout pela SPA é o do IAM, que chama o endpoint de logout; nas ações administrativas é o de quem chamou a Admin API.
+- **Configuração:** a importação usa `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET` (o mesmo cliente da US-15). Sem o segredo, o serviço sobe, mas a importação não roda e o log avisa a cada ciclo. `AUDITORIA_INTERVALO` (opcional, padrão `30s`) é a pausa entre duas importações. A tabela vem da `V4__auditoria_credencial.sql`, que roda depois da `V3` da US-15.
 - **Latência:** um evento aparece na consulta até um intervalo depois (30 s por padrão). O Keycloak guarda os eventos por 7 dias; se o IAM ficar parado mais que isso, os mais antigos se perdem.
 
 | Rota | Parâmetros | Resposta |

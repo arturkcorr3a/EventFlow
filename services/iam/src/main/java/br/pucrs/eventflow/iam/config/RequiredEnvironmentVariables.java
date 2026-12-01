@@ -25,8 +25,6 @@ public final class RequiredEnvironmentVariables
           "KEYCLOAK_JWK_SET_URI",
           "KEYCLOAK_URL",
           "KEYCLOAK_SPA_CLIENT_ID",
-          "KEYCLOAK_CLIENT_ID",
-          "KEYCLOAK_CLIENT_SECRET",
           "REDIS_HOST",
           "REDIS_PORT",
           "REDIS_PASSWORD");

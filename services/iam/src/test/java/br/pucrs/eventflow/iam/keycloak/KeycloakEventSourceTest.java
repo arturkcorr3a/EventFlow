@@ -239,6 +239,23 @@ class KeycloakEventSourceTest {
   }
 
   @Test
+  void withoutSecretKeycloakIsNotCalled() {
+    KeycloakEventSource withoutSecret =
+        new KeycloakEventSource(
+            JsonMapper.builder().build(),
+            clock,
+            "http://localhost:" + server.getAddress().getPort(),
+            "http://localhost:8180/realms/eventflow",
+            "eventflow-iam",
+            "");
+
+    assertThatThrownBy(() -> withoutSecret.userEvents(null, 0, 100))
+        .isInstanceOf(IdentityProviderUnavailableException.class)
+        .hasMessageContaining("KEYCLOAK_CLIENT_SECRET");
+    assertThat(requests).isEmpty();
+  }
+
+  @Test
   void unreachableKeycloakMakesTheProviderUnavailable() throws IOException {
     int closedPort;
     try (ServerSocket socket = new ServerSocket(0)) {

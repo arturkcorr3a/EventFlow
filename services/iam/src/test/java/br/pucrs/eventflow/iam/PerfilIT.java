@@ -90,8 +90,6 @@ class PerfilIT {
                 // Sessions are not used here; Redis and Keycloak are only reached when one starts.
                 "--KEYCLOAK_URL=http://localhost:8180",
                 "--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa",
-                "--KEYCLOAK_CLIENT_ID=eventflow-iam",
-                "--KEYCLOAK_CLIENT_SECRET=unused",
                 "--REDIS_HOST=localhost",
                 "--REDIS_PORT=6379",
                 "--REDIS_PASSWORD=unused");

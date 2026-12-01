@@ -175,7 +175,7 @@ class AuditoriaServiceTest {
   @Test
   void searchDelegatesWithinTheLimits() {
     AuditoriaFiltro filtro = new AuditoriaFiltro(null, null, null, null);
-    Pagina<RegistroAuditoria> pagina = Pagina.of(List.of(), 0, 0, 20);
+    Pagina<RegistroAuditoria> pagina = new Pagina<>(List.of(), 0, 0, 20);
     when(repository.search(filtro, 0, 20)).thenReturn(pagina);
 
     assertThat(service.search(filtro, 0, 20)).isSameAs(pagina);
@@ -210,8 +210,8 @@ class AuditoriaServiceTest {
 
   @Test
   void pageCountsItsPages() {
-    assertThat(Pagina.of(List.of("a"), 3, 1, 2).totalPages()).isEqualTo(2);
-    assertThat(Pagina.of(List.of(), 0, 0, 20).totalPages()).isZero();
+    assertThat(new Pagina<>(List.of("a"), 3, 1, 2).totalPages()).isEqualTo(2);
+    assertThat(new Pagina<>(List.of(), 0, 0, 20).totalPages()).isZero();
   }
 
   private static UserEvent login(String id, Instant time) {

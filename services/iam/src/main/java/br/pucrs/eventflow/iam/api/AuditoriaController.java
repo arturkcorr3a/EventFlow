@@ -8,6 +8,7 @@ import br.pucrs.eventflow.iam.domain.TipoAuditoria;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -36,7 +37,7 @@ class AuditoriaController {
    * ate} (exclusive) are ISO-8601 instants with an offset.
    */
   @GetMapping
-  Pagina<RegistroAuditoria> search(
+  PaginaResposta search(
       @RequestParam(required = false) String usuario,
       @RequestParam(required = false) String tipo,
       @RequestParam(required = false) String de,
@@ -45,7 +46,17 @@ class AuditoriaController {
       @RequestParam(defaultValue = "20") int size) {
     AuditoriaFiltro filtro =
         new AuditoriaFiltro(usuario, tipo(tipo), instant("de", de), instant("ate", ate));
-    return auditoriaService.search(filtro, page, size);
+    return PaginaResposta.of(auditoriaService.search(filtro, page, size));
+  }
+
+  /** A page of records, in the format the other services of the platform answer. */
+  record PaginaResposta(
+      List<RegistroAuditoria> itens, long total, int page, int size, int totalPages) {
+
+    static PaginaResposta of(Pagina<RegistroAuditoria> pagina) {
+      return new PaginaResposta(
+          pagina.itens(), pagina.total(), pagina.page(), pagina.size(), pagina.totalPages());
+    }
   }
 
   @ExceptionHandler(IllegalArgumentException.class)

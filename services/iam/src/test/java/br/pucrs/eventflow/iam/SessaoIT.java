@@ -98,8 +98,6 @@ class SessaoIT {
                 "--KEYCLOAK_JWK_SET_URI=" + keycloak.url() + REALM_PATH + "/certs",
                 "--KEYCLOAK_URL=" + keycloak.url(),
                 "--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa",
-                "--KEYCLOAK_CLIENT_ID=eventflow-iam",
-                "--KEYCLOAK_CLIENT_SECRET=unused",
                 "--REDIS_HOST=" + REDIS.getHost(),
                 "--REDIS_PORT=" + REDIS.getMappedPort(6379),
                 "--REDIS_PASSWORD=" + REDIS_PASSWORD);

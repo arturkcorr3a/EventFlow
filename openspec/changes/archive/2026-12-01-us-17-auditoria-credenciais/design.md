@@ -134,7 +134,9 @@ O `KeycloakEventSource` fica separado do `KeycloakRoleAdmin` da US-15 (decisão 
 
 ### D8. Variáveis
 
-`KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET` passam a ser obrigatórias em `RequiredEnvironmentVariables`: sem elas a auditoria pararia em silêncio. O Compose já as passa ao IAM. `AUDITORIA_INTERVALO` é opcional, com padrão `30s`. O endereço da Admin API é `KEYCLOAK_URL` + `/admin` + o caminho do `KEYCLOAK_ISSUER_URI` (`/realms/eventflow`), e o endpoint de token é `KEYCLOAK_URL` + caminho do issuer + `/protocol/openid-connect/token`, como na US-13.
+A importação usa `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET`, que o Compose já passava ao IAM, pelo mesmo bloco de configuração `eventflow.keycloak-admin` da US-15 (texto idêntico, para o merge sair limpo). Como na US-15, as duas não são obrigatórias na subida: `KEYCLOAK_CLIENT_ID` tem padrão `eventflow-iam` e, sem `KEYCLOAK_CLIENT_SECRET`, o serviço sobe, o `KeycloakEventSource` não chama o Keycloak e o worker registra um aviso a cada ciclo nomeando a variável. Na primeira versão deste design as duas eram obrigatórias em `RequiredEnvironmentVariables`; a mudança evita duas políticas diferentes para as mesmas variáveis depois do merge e evita mexer em todos os ITs que sobem o IAM. `AUDITORIA_INTERVALO` é opcional, com padrão `30s`, num bloco `eventflow.auditoria` próprio. O endereço da Admin API é `KEYCLOAK_URL` + `/admin` + o caminho do `KEYCLOAK_ISSUER_URI` (`/realms/eventflow`), e o endpoint de token é `KEYCLOAK_URL` + caminho do issuer + `/protocol/openid-connect/token`, como na US-13.
+
+O registro `Pagina` de `application` é o mesmo da US-15 (copiado sem mudança); a rota responde por um registro próprio do controlador, que acrescenta `totalPages`.
 
 ### D9. SPA
 
@@ -144,7 +146,7 @@ O `KeycloakEventSource` fica separado do `KeycloakRoleAdmin` da US-15 (decisão 
 
 - **Unitários:** classificação do domínio (cada linha da tabela de D4 e os eventos ignorados), `AuditoriaService` com Mockito (cursor só avança depois de gravar, falha do provedor não avança, página cheia pede a próxima), `KeycloakEventSource` contra um servidor HTTP local (parâmetros, token com `kc-admin-api`, cache do token, extração de papéis), `AuditoriaController` com `@WebMvcTest` (`400`, `401`, `403`, formato da página).
 - **`AuditoriaPersistenceIT`** (PostgreSQL): `UPDATE`, `DELETE` e `TRUNCATE` recusados; inserção repetida ignorada; IP inválido gravado como nulo; filtros por e-mail, id, tipo e período; cursor que não recua.
-- **`AuditoriaKeycloakIT`** (Keycloak 26.8.2, PostgreSQL, Redis e IAM reais, `AUDITORIA_INTERVALO=1s`): gera de verdade login, senha errada, e-mail desconhecido, logout pelo `DELETE /api/iam/sessao`, troca de senha pela ação obrigatória, redefinição pelo Admin, atribuição e remoção de papel, desabilitar e reabilitar, e força bruta (com `failureFactor` reduzido no contêiner de teste); espera a importação e consulta pela rota com um token `ADMIN` real. Também reinicia o IAM e verifica que nada duplica. Os auxiliares de formulário ficam numa classe nova (`KeycloakAuditTestSupport`), sem editar `KeycloakTestRealm`.
+- **`AuditoriaKeycloakIT`** (Keycloak 26.8.2, PostgreSQL, Redis e IAM reais, `AUDITORIA_INTERVALO=1s`): gera de verdade login, senha errada, e-mail desconhecido, logout pelo `DELETE /api/iam/sessao`, troca de senha pela ação obrigatória, redefinição pelo Admin, atribuição e remoção de papel, desabilitar e reabilitar, e força bruta (com `failureFactor` reduzido no contêiner de teste); espera a importação e consulta pela rota com um token `ADMIN` real. Também reinicia o IAM e verifica que nada duplica. As chamadas à Admin API que preparam os cenários ficam numa classe nova (`KeycloakAdminTestClient`); os formulários reutilizam o `KeycloakTestRealm` sem editá-lo.
 - **Vitest:** cenários da página.
 
 ## Risks / Trade-offs

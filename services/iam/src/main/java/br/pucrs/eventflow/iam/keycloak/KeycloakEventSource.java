@@ -67,10 +67,10 @@ class KeycloakEventSource implements IdentityEventSource {
   KeycloakEventSource(
       JsonMapper json,
       Clock clock,
-      @Value("${eventflow.sessao.keycloak-url}") String keycloakUrl,
-      @Value("${eventflow.sessao.issuer-uri}") String issuerUri,
-      @Value("${eventflow.auditoria.client-id}") String clientId,
-      @Value("${eventflow.auditoria.client-secret}") String clientSecret) {
+      @Value("${eventflow.keycloak-admin.keycloak-url}") String keycloakUrl,
+      @Value("${eventflow.keycloak-admin.issuer-uri}") String issuerUri,
+      @Value("${eventflow.keycloak-admin.client-id}") String clientId,
+      @Value("${eventflow.keycloak-admin.client-secret}") String clientSecret) {
     JdkClientHttpRequestFactory requests =
         new JdkClientHttpRequestFactory(
             HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
@@ -141,6 +141,10 @@ class KeycloakEventSource implements IdentityEventSource {
     Instant now = clock.instant();
     if (token != null && now.isBefore(tokenRenewAt)) {
       return token;
+    }
+    if (clientSecret == null || clientSecret.isBlank()) {
+      throw new IdentityProviderUnavailableException(
+          "KEYCLOAK_CLIENT_SECRET is not set: the events of Keycloak cannot be read", null);
     }
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "client_credentials");

@@ -32,6 +32,10 @@ spring:
       timeout: 2s
 
 eventflow:
+  auditoria:
+    # Pause between two imports of the credential events of Keycloak (US-17), which reads them
+    # through the Admin API with the credentials of eventflow.keycloak-admin.
+    intervalo: ${AUDITORIA_INTERVALO:30s}
   sessao:
     # Internal address of Keycloak; the token and logout endpoints are this address followed by
     # the path of KEYCLOAK_ISSUER_URI (/realms/eventflow), as with the jwk-set-uri.
@@ -41,13 +45,14 @@ eventflow:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     # Must be true behind HTTPS; false only because the local environment uses plain HTTP.
     cookie-secure: ${SESSAO_COOKIE_SECURE:false}
-  auditoria:
-    # Confidential client whose service account reads the events of Keycloak through the Admin API
-    # (US-17). Required: RequiredEnvironmentVariables.
-    client-id: ${KEYCLOAK_CLIENT_ID}
-    client-secret: ${KEYCLOAK_CLIENT_SECRET}
-    # Pause between two imports of the events of Keycloak.
-    intervalo: ${AUDITORIA_INTERVALO:30s}
+  keycloak-admin:
+    # Admin API of Keycloak, used to give and take the ORGANIZADOR role (US-15), as the service
+    # account of the confidential client eventflow-iam. Not required at startup: without the
+    # secret, profile and sessions still work and approving or suspending answers 503.
+    keycloak-url: ${KEYCLOAK_URL}
+    issuer-uri: ${KEYCLOAK_ISSUER_URI}
+    client-id: ${KEYCLOAK_CLIENT_ID:eventflow-iam}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:}
 
 server:
   port: ${PORT:8081}

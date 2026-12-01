@@ -79,7 +79,7 @@ class AuditoriaControllerTest {
             "ana@example.com",
             Map.of("erro", "invalid_user_credentials"));
     when(auditoriaService.search(new AuditoriaFiltro(null, null, null, null), 0, 20))
-        .thenReturn(Pagina.of(List.of(registro), 1, 0, 20));
+        .thenReturn(new Pagina<>(List.of(registro), 1, 0, 20));
 
     mvc.perform(get(PATH).with(withRoles("ADMIN")))
         .andExpect(status().isOk())
@@ -104,7 +104,7 @@ class AuditoriaControllerTest {
             TipoAuditoria.BLOQUEIO,
             Instant.parse("2026-11-30T03:00:00Z"),
             Instant.parse("2026-12-01T03:00:00Z"));
-    when(auditoriaService.search(filtro, 2, 50)).thenReturn(Pagina.of(List.of(), 0, 2, 50));
+    when(auditoriaService.search(filtro, 2, 50)).thenReturn(new Pagina<>(List.of(), 0, 2, 50));
 
     mvc.perform(
             get(PATH)
