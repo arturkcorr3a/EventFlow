@@ -1,6 +1,6 @@
 # IAM
 
-Identidade e acesso. Integra o provedor de identidade externo (Keycloak), aplica o controle de acesso por papel (Cliente, Organizador, Operador, Admin), guarda o refresh token em armazenamento chave-valor, audita o uso de credenciais e cadastra organizadores. Os tokens JWT emitidos aqui são validados por todas as rotas dos demais serviços.
+Identidade e acesso. Integra o provedor de identidade externo (Keycloak), aplica o controle de acesso por papel (Cliente, Organizador, Operador, Admin), guarda o refresh token em armazenamento chave-valor, audita o uso de credenciais, cadastra organizadores e permite ao Admin gerir contas e papéis. Os tokens JWT emitidos aqui são validados por todas as rotas dos demais serviços.
 
 ## Estrutura
 
@@ -12,7 +12,7 @@ Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com
 | `application` | Casos de uso e portas de saída |
 | `domain` | Regras de negócio em Java puro (alvo da cobertura mínima de 70%) |
 | `persistence` | Acesso ao banco `iam_db` e ao Redis |
-| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak e à Admin API (papéis) |
+| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak e à Admin API (papéis, contas e eventos), com o token da service account num componente comum (`KeycloakAdminToken`) |
 | `messaging` | Consumidores e produtores Kafka |
 | `workers` | Tarefas agendadas |
 | `config` | Configuração do Spring |
@@ -35,8 +35,8 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_URL` | Sim | — | Endereço do Keycloak visto pelo IAM (`http://keycloak:8080` no Compose). Os endpoints de token e logout são esse endereço seguido do caminho do `KEYCLOAK_ISSUER_URI` |
 | `KEYCLOAK_SPA_CLIENT_ID` | Sim | — | Cliente com que a SPA faz login (`eventflow-spa`); o IAM troca o código e renova a sessão em nome dele |
 | `SESSAO_COOKIE_SECURE` | Não | `false` | Marca o cookie de sessão como `Secure`. Deve ser `true` atrás de HTTPS; fica `false` só porque o ambiente local usa HTTP |
-| `KEYCLOAK_CLIENT_ID` | Não | `eventflow-iam` | Cliente confidencial cuja service account usa a Admin API do Keycloak para dar e tirar o papel `ORGANIZADOR` (US-15) |
-| `KEYCLOAK_CLIENT_SECRET` | Para aprovar e suspender | vazio | Segredo desse cliente (`KEYCLOAK_IAM_CLIENT_SECRET` no `.env` da raiz). Sem ele, o serviço sobe, mas aprovar ou suspender responde `503`, e o log nomeia a variável |
+| `KEYCLOAK_CLIENT_ID` | Não | `eventflow-iam` | Cliente confidencial cuja service account usa a Admin API do Keycloak para dar e tirar o papel `ORGANIZADOR` (US-15), gerir contas (US-16) e ler os eventos (US-17) |
+| `KEYCLOAK_CLIENT_SECRET` | Para a Admin API | vazio | Segredo desse cliente (`KEYCLOAK_IAM_CLIENT_SECRET` no `.env` da raiz). Sem ele, o serviço sobe, mas aprovar, suspender e as rotas de gestão de usuários respondem `503`, e o log nomeia a variável |
 
 Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
@@ -160,6 +160,33 @@ curl -H "Authorization: Bearer $TOKEN_ADMIN" 'http://localhost:8081/api/iam/admi
 curl -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/organizadores/<id>/aprovar
 ```
 
+## Gestão de usuários (US-16)
+
+O Admin busca as contas do Keycloak, dá e tira os papéis `OPERADOR` e `ADMIN` e bloqueia ou desbloqueia contas. As contas e os papéis vêm do Keycloak, que é a fonte de verdade; o `iam_db` só guarda a cópia do estado em `usuario.estado`. Todas as rotas exigem `ADMIN` (`401` sem token, `403` sem o papel).
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/iam/admin/usuarios?busca=&page=&size=` | `200` com `{itens, total, page, size, totalPages}`; cada item traz `id` (o id da conta no Keycloak, o `sub` dos tokens), `nome`, `email`, `estado` (`ATIVO` ou `BLOQUEADO`) e `papeis` (só os da plataforma, efetivos). `busca` (até 100 caracteres) casa trechos do nome, do sobrenome, do e-mail ou do login, e todas as palavras precisam casar; vazia, lista todas. `size` de 1 a 100 (padrão 20). `400` `REQUISICAO_INVALIDA` fora disso |
+| `PUT /api/iam/admin/usuarios/{id}/papeis/{papel}` | Atribui `OPERADOR` ou `ADMIN`. `204` (idempotente) |
+| `DELETE /api/iam/admin/usuarios/{id}/papeis/{papel}` | Remove `OPERADOR` ou `ADMIN`. `204` (idempotente) |
+| `POST /api/iam/admin/usuarios/{id}/bloquear` | Desabilita a conta, encerra as sessões dela no Keycloak e marca `usuario.estado = BLOQUEADO` (se houver perfil). `204` |
+| `POST /api/iam/admin/usuarios/{id}/desbloquear` | Habilita a conta e marca `ATIVO`. `204` |
+
+- **Erros** (`{codigo, mensagem}`): `400` `REQUISICAO_INVALIDA` (papel desconhecido, id que não é UUID, página ou busca inválidas); `404` `USUARIO_NAO_ENCONTRADO`; `422` `PAPEL_NAO_GERENCIAVEL` para `ORGANIZADOR` (muda só pelo credenciamento da US-15, junto com o estado da solicitação) e `CLIENTE` (papel padrão do realm); `409` `PROPRIA_CONTA` quando o Admin tenta tirar o próprio `ADMIN` ou bloquear a própria conta, o que garante que sempre resta um Admin; `503` `PROVEDOR_INDISPONIVEL`.
+- **Ordem:** o Keycloak muda primeiro e o banco depois. Se o Keycloak falhar, nada é gravado (`503`); se o `logout` falhar depois de a conta ser desabilitada, ela continua desabilitada e repetir o bloqueio resolve. Se a gravação de `usuario.estado` falhar, a habilitação volta ao que era no Keycloak (design D4 e D5 da US-16).
+- **Efeito do bloqueio:** o login é recusado, e a próxima renovação da sessão (`POST /api/iam/sessao/renovacao`) responde `401` e apaga o cookie, porque o Keycloak recusa o refresh token. A chave `iam:refresh:` dessa sessão some nessa renovação ou pelo TTL. **O access token já emitido continua válido até expirar (no máximo 5 minutos)**, porque cada serviço o valida localmente. Depois do desbloqueio, a pessoa precisa entrar de novo: as sessões encerradas não voltam.
+- **Auditoria:** as alterações de papel viram `ALTERACAO_PAPEL` e o bloqueio vira `BLOQUEIO` (motivo `ADMIN`) pela importação da US-17, com a service account como autor. O desbloqueio não gera registro.
+- **Busca:** cada página custa uma contagem, uma lista e uma leitura de papéis por conta no Keycloak.
+
+Para testar pelo terminal com o Keycloak avulso, use o token de uma conta `ADMIN`, como na seção anterior:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN_ADMIN" 'http://localhost:8081/api/iam/admin/usuarios?busca=maria&size=10'
+curl -i -X PUT -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/usuarios/<id>/papeis/OPERADOR
+curl -i -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/usuarios/<id>/bloquear
+curl -i -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/iam/admin/usuarios/<id>/desbloquear
+```
+
 ## Verificações
 
 | Comando | O que faz |
@@ -167,5 +194,5 @@ curl -X POST -H "Authorization: Bearer $TOKEN_ADMIN" http://localhost:8081/api/i
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT`, o `SessaoKeycloakIT` e o `OrganizadorKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT`, o `SessaoKeycloakIT`, o `OrganizadorKeycloakIT`, o `UsuarioKeycloakIT` e o `AuditoriaKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
 | `docker build -t eventflow-iam .` | Imagem do serviço |

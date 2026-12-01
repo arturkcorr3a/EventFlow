@@ -137,6 +137,7 @@ describe('Administration hub (US-14)', () => {
       'href',
       '/admin/organizadores',
     )
+    expect(screen.getByRole('link', { name: 'Usuários' })).toHaveAttribute('href', '/admin/usuarios')
     expect(screen.getByRole('link', { name: 'Auditoria de credenciais' })).toHaveAttribute(
       'href',
       '/admin/auditoria',
