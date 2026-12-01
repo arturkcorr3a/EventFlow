@@ -8,7 +8,7 @@ Os grupos seguem os itens do cartão da US-42 (US-42.1 a US-42.4). Comandos `./m
 
 ## 2. Persistência histórica (US-42.3)
 
-- [ ] 2.1 Criar migração `V3__metricas_telemetria.sql` (`metrica_janela` e `metrica_setor_janela`), atualizar `BaseServiceIT`, criar porta `MetricasRepository` em `application` e `JdbcMetricasRepository` em `persistence` com upsert atômico e consultas históricas/acumuladas
+- [x] 2.1 Criar migração `V3__metricas_telemetria.sql` (`metrica_janela` e `metrica_setor_janela`), atualizar `BaseServiceIT`, criar porta `MetricasRepository` em `application` e `JdbcMetricasRepository` em `persistence` com upsert atômico e consultas históricas/acumuladas
 
 ## 3. Agregação contínua e WebSocket (US-42.2, US-42.3)
 
