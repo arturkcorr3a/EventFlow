@@ -15,7 +15,7 @@ Os grupos seguem os itens do cartão da US-41 (US-41.1, US-41.2 e US-41.3). Coma
 
 ## 3. Consumidores dos tópicos de navegação e domínio (US-41.3)
 
-- [ ] 3.1 Implementar `IngestaoEventosService` (`application`) com deduplicação transacional em `evento_processado`, persistência de `evento_navegacao` e `evento_ref`/`setor_ref` e testes unitários
+- [x] 3.1 Implementar `IngestaoEventosService` (`application`) com deduplicação transacional em `evento_processado`, persistência de `evento_navegacao` e `evento_ref`/`setor_ref` e testes unitários
 - [ ] 3.2 Implementar `EnvelopeParser`, `TelemetriaKafkaConsumer` e `KafkaConsumerConfig` (`messaging`: 5 tópicos, grupo `telemetria`, commit manual, `DefaultErrorHandler` com backoff exponencial 1s/2s/4s e `DeadLetterPublishingRecoverer` para `<tópico>.DLT`, ignorando `order.status-changed`) com testes unitários
 - [ ] 3.3 Criar `IngestaoTelemetriaIT` com Testcontainers (PostgreSQL e Kafka reais) cobrindo coleta anônima/autenticada/broker fora, consumo dos 5 tópicos, idempotência, tipo ignorado, mensagem inválida na DLT e retry + DLT em falha transitória; verificar `./mvnw spotless:check checkstyle:check verify`
 
