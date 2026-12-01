@@ -27,17 +27,18 @@ import org.springframework.web.client.RestClientResponseException;
  * Realm roles of the accounts, changed through the Keycloak Admin API as the service account of the
  * confidential client {@code eventflow-iam} (design D5 of US-15).
  *
- * <p>Each call gets a token by client credentials, reads the representation of the role and adds it
- * to or removes it from the account's realm role mappings. Keycloak answers 204 to both even when
- * nothing changes, so the operations are idempotent. As in {@link KeycloakIdentityProvider},
- * Keycloak is reached through {@code keycloakUrl}, the internal address, and the realm comes from
- * the path of the issuer.
+ * <p>Each call gets a token by client credentials, with the {@code kc-admin-api} scope, reads the
+ * representation of the role and adds it to or removes it from the account's realm role mappings.
+ * Keycloak answers 204 to both even when nothing changes, so the operations are idempotent. As in
+ * {@link KeycloakIdentityProvider}, Keycloak is reached through {@code keycloakUrl}, the internal
+ * address, and the realm comes from the path of the issuer.
  */
 @Component
 class KeycloakRoleAdmin implements RoleAdmin {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+  private static final String ADMIN_API_SCOPE = "kc-admin-api";
 
   private final RestClient http;
   private final String realmPath;
@@ -105,6 +106,9 @@ class KeycloakRoleAdmin implements RoleAdmin {
     form.add("grant_type", "client_credentials");
     form.add("client_id", clientId);
     form.add("client_secret", clientSecret);
+    // Since Keycloak 26.8 the Admin API only accepts tokens with its audience, which the
+    // kc-admin-api client scope adds (optional scope of eventflow-iam in the realm).
+    form.add("scope", ADMIN_API_SCOPE);
     TokenResponse response =
         call(
             "service account token",

@@ -81,7 +81,8 @@ class KeycloakRoleAdminTest {
     assertThat(token.body())
         .contains("grant_type=client_credentials")
         .contains("client_id=eventflow-iam")
-        .contains("client_secret=test-secret");
+        .contains("client_secret=test-secret")
+        .contains("scope=kc-admin-api");
 
     Request role = requests.get(1);
     assertThat(role.method()).isEqualTo("GET");

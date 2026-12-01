@@ -34,7 +34,7 @@ Nenhuma. As regras de acesso por papel do IAM vêm do `SecurityConfig` compartil
 ## Impact
 
 - **IAM (`services/iam`):** migração `V3__organizador.sql`; código novo em `domain` (`Organizador`, `EstadoOrganizador`, `Cnpj`), `application` (`OrganizadorService`, portas `OrganizadorRepository` e `RoleAdmin`), `persistence`, `keycloak` (`KeycloakRoleAdmin`) e `api`. `SecurityConfig` copiado do arquivo compartilhado entre US-14, US-15 e US-17. Passa a ler `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET`, já definidas no Compose como reservadas.
-- **Realm (`infra/keycloak/eventflow-realm.json`):** a service account de `eventflow-iam` ganha `view-realm` (ler o papel `ORGANIZADOR`) e `view-events` (US-17), na linha combinada entre as histórias.
+- **Realm (`infra/keycloak/eventflow-realm.json`):** a service account de `eventflow-iam` ganha `view-realm` (ler o papel `ORGANIZADOR`) e `view-events` (US-17), na linha combinada entre as histórias. O cliente também passa a declarar `defaultClientScopes` (os mesmos de antes) e `optionalClientScopes: ["kc-admin-api"]`, porque o Keycloak 26.8 exige no token a audiência da Admin API (design D5).
 - **SPA (`frontend`):** duas páginas, duas rotas e um link na página de perfil.
 - **Documentos:** `services/iam/README.md`, `docs/modelo-dados-conceitual.md` (situação da US-15), `docs/arquitetura-c4.md` (rotas do controlador de organizadores), `infra/keycloak/README.md` e `frontend/README.md`, só nas linhas da US-15.
 - **Outras histórias:** conflitos de merge previsíveis com a US-14 (`SecurityConfig`, já idêntico) e a US-17 (`eventflow-realm.json` na mesma linha, `docker-compose.yml`, `routes.tsx`, `BaseServiceIT` com a lista de migrações e o cliente da Admin API, a consolidar depois).

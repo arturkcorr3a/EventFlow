@@ -37,7 +37,9 @@ O IAM atribui e remove o papel `ORGANIZADOR` quando o Admin aprova ou suspende u
 | `view-users`, `query-users` | Consultar contas |
 | `view-events` | Ler os eventos do realm para a auditoria (US-17) |
 
-O `--import-realm` não altera um realm que já existe. Num Keycloak local criado antes desta mudança, dê `view-realm` à service account pelo console (Clients → `eventflow-iam` → Service account roles → Assign role → filtro por clientes → `realm-management` `view-realm`), ou recrie o ambiente com `docker compose down -v`, que apaga os dados locais. Sem `view-realm`, aprovar ou suspender responde `503`.
+Desde o Keycloak 26.8, a Admin API só aceita tokens com a audiência dela, que vem do client scope `kc-admin-api`. O cliente `eventflow-iam` tem esse escopo como opcional (`optionalClientScopes`), e o IAM pede o token com `scope=kc-admin-api`. Os escopos padrão do cliente (`defaultClientScopes`) ficam declarados explicitamente, porque declarar só os opcionais no import deixaria o cliente sem `profile`, `email`, `roles` e `basic`.
+
+O `--import-realm` não altera um realm que já existe. Num Keycloak local criado antes desta mudança, ajuste pelo console (em Clients → `eventflow-iam`: Service account roles → Assign role → `realm-management` `view-realm`; e Client scopes → Add client scope → `kc-admin-api` como Optional), ou recrie o ambiente com `docker compose down -v`, que apaga os dados locais. Sem esses ajustes, aprovar ou suspender responde `503`.
 
 ## Subir só o Keycloak
 
