@@ -32,9 +32,10 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
 | `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Kafka onde o worker do Outbox publica (`kafka:9092` no Compose, `localhost:9094` no host) |
 | `IMAGENS_DIR` | Sim | — | Diretório das imagens dos eventos (volume `evento-imagens` no Compose, em `/data/imagens`) |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Reservada | — | Cache do catálogo e *locks* (US-21, US-23); passada pelo Compose, ainda não lida pelo código |
+| `REDIS_HOST`, `REDIS_PORT` | Sim | — | Redis do cache do catálogo (US-21) |
+| `REDIS_PASSWORD` | Não | vazio | Senha do Redis (o Compose a passa) |
 
-As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 
@@ -49,7 +50,7 @@ O Organizador cadastra, edita, publica e cancela eventos. Um evento nasce em `RA
 | `GET` / `PUT /api/inventario/organizador/eventos/{id}` | `ORGANIZADOR` dono | Consulta; altera um rascunho |
 | `POST .../{id}/publicar`, `/encerrar`, `/cancelar` | `ORGANIZADOR` dono | Transições de estado |
 | `PUT .../{id}/imagem` (`multipart`, parte `arquivo`) | `ORGANIZADOR` dono | Envia a imagem (PNG, JPEG ou WebP, até 2 MiB) |
-| `GET /api/inventario/catalogo/eventos` | Público | Lista só os eventos `PUBLICADO`, por data (busca e filtros virão na US-21) |
+| `GET /api/inventario/catalogo/eventos` | Público | Lista os eventos `PUBLICADO` por data, com `q`, `cidade`, `categoria`, `de`, `ate`, `page` e `size` (ver "Catálogo" abaixo) |
 | `GET /api/inventario/imagens/{nome}` | Público | Entrega a imagem |
 
 Respostas: `401` sem token válido; `403` sem o papel `ORGANIZADOR`; `404` para evento inexistente **ou de outro dono** (igual nos dois casos); `400` com `campos` inválidos; `409` para operação fora do estado; `422` com `pendencias` quando a publicação é recusada; `413` e `415` para imagem grande demais ou de tipo não aceito.
@@ -86,6 +87,12 @@ Cada setor é vendido em lotes (`preço`, `quantidade`, `inicioVenda`, `fimVenda
 - Só se altera ou remove lote sem reservas nem vendas (`quantidadeDisponivel` igual a `quantidade`); senão `409 LOTE_COM_VENDAS`.
 - **Lote vigente e virada.** Não há tarefa agendada: o lote em venda é calculado a cada leitura por `domain/LoteVigente`, a partir do relógio e da disponibilidade. Um lote esgotado libera o seguinte mesmo antes da data de início dele; um lote vencido cede ao seguinte que já começou; se o anterior só venceu e o próximo ainda não começou, nada está em venda. Quando uma reserva devolver ingressos (US-24), o lote volta a valer sozinho.
 - O mapa (US-19) não pode remover nem mudar o tipo de um setor com lotes (`409 SETOR_COM_LOTES`), nem deixá-lo com capacidade abaixo da soma dos lotes (`409 CAPACIDADE_ABAIXO_DOS_LOTES`).
+
+## Catálogo de alta leitura (US-21)
+
+`GET /api/inventario/catalogo/eventos` (público) aceita os filtros combináveis `q` (o nome contém o texto, sem diferenciar maiúsculas; `%` e `_` valem como texto), `cidade` e `categoria` (iguais, sem diferenciar maiúsculas) e `de` e `ate` (instantes ISO: `dataHora >= de` e `< ate`), mais `page` (de 0) e `size` (1 a 100). `GET /api/inventario/catalogo/eventos/{id}` mostra o evento e, por setor, `assentosLivres` (só setor numerado), `loteVigente` (nome, preço, quantidade disponível) e `disponivel`; só eventos `PUBLICADO` (os demais dão `404`).
+
+**Cache.** As duas leituras vêm do Redis (`inventario:catalogo:v<versão>:...`, TTL de 60 s na lista e 30 s no detalhe). A *versão* é um contador (`inventario:catalogo:versao`): incrementá-lo invalida tudo de uma vez, e é o que `CatalogoInvalidador` faz **depois do commit** ao publicar, encerrar ou cancelar evento, redefinir o mapa e criar, alterar ou remover lote (uma transação desfeita não invalida). Se o Redis cair, o catálogo responde direto do banco, e o Redis não entra no `/actuator/health`. A disponibilidade tem defasagem de até 30 s enquanto as reservas (US-23 a US-25) não chamarem o mesmo `CatalogoInvalidador`; a reserva sempre é confirmada no banco, então isso nunca causa sobre-venda. O "modelo de leitura" é o conjunto `CatalogoService` + `CatalogoRepository` + cache, sem tabela separada.
 
 ## Executar localmente
 

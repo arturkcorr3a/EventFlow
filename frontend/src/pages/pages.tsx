@@ -1,18 +1,5 @@
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { PlaceholderPage } from './PlaceholderPage'
-
-export function CatalogoPage() {
-  return <PlaceholderPage title="Catálogo de eventos" />
-}
-
-export function EventoPage() {
-  const { eventoId } = useParams()
-  return (
-    <PlaceholderPage title="Evento">
-      <p>Evento {eventoId}</p>
-    </PlaceholderPage>
-  )
-}
 
 export function IngressosPage() {
   return <PlaceholderPage title="Meus ingressos" />
