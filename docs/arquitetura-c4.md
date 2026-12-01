@@ -342,7 +342,7 @@ flowchart TB
 
 | Componente | Responsabilidade interna | Histórias |
 |---|---|---|
-| **Controlador de Catálogo e Eventos** | Recebe do Organizador o cadastro de eventos, mapas de assentos e lotes; atende às consultas públicas de alta leitura do catálogo e do mapa de disponibilidade por setor | US-18 a US-22 |
+| **Controlador de Catálogo e Eventos** | Recebe do Organizador o cadastro de eventos, mapas de assentos e lotes; atende às consultas públicas de alta leitura do catálogo e do mapa de disponibilidade por setor. Na US-18 expõe `/api/inventario/organizador/eventos` (exige `ORGANIZADOR`), o catálogo público de eventos publicados e a entrega das imagens, gravadas em um volume local (`evento-imagens`, `IMAGENS_DIR`) | US-18 a US-22 |
 | **Controlador de Borda de Reservas** | Recebe pedidos de reserva de lugares do Cliente, cancelamento voluntário da reserva e consultas de validação vindas do Checkout | US-23, US-25 |
 | **Caso de Uso de Catálogo e Eventos** | Garante que apenas o Organizador dono edite o evento, valida que a soma dos lotes não excede `SETOR.capacidade`, gerencia a sequência de lotes vigentes e invalida/atualiza o cache no Redis | US-18 a US-22 |
 | **Caso de Uso de Alocação e Devolução Atômica** | Executa a reserva em transação única: adquire lock curto no Redis (opcional para reduzir contenção), realiza escrita condicional no PostgreSQL (`ASSENTO.estado = LIVRE` → `RESERVADO` ou decremento atômico de `LOTE.quantidade_disponivel >= 0`), cria `RESERVA` com `expira_em = criada_em + 10 min`, invalida cache do setor e insere evento `reservation.created` na `OUTBOX` | US-23, US-24, US-25 |

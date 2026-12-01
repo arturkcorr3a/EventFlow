@@ -42,6 +42,16 @@ const perfil = await api.request<Perfil>('/api/iam/me', {
 
 Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](../infra/keycloak/README.md)) e rode `npm run dev`. Abra http://localhost:5173/login, escolha "Criar conta" e preencha o formulário: a SPA volta autenticada, com o seu nome no cabeçalho. O endereço `http://localhost:5173/*` já está entre os redirecionamentos aceitos pelo realm. A página `/perfil` também precisa do IAM e do gateway em execução.
 
+## Telas do Organizador
+
+| Rota | Página | O que faz |
+|---|---|---|
+| `/organizador/eventos` | `src/pages/organizador/EventosPage.tsx` | Lista paginada dos eventos do usuário, com o estado de cada um |
+| `/organizador/eventos/novo` | `EventoFormPage.tsx` | Formulário de criação (o evento nasce em rascunho) |
+| `/organizador/eventos/:eventoId` | `EventoFormPage.tsx` | Edição do rascunho, envio da imagem e ações Publicar, Encerrar e Cancelar evento |
+
+As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos campos (`400`), como lista de pendências (`422` na publicação) ou como mensagem; fora de `RASCUNHO` o formulário é somente leitura. O link "Meus eventos" do cabeçalho aparece para quem tem sessão; quem não é Organizador recebe `403` da API e vê "Você não tem permissão de Organizador." (esconder menus por papel é da US-14). Enquanto as US-19 e US-20 não existem, a publicação é sempre recusada por falta de mapa e de lote.
+
 ## Cliente HTTP
 
 Toda chamada de API usa `api.request` de `src/api/client.ts`, que prefixa o caminho com a URL do gateway, envia e recebe JSON e aceita cabeçalhos por chamada:
@@ -55,6 +65,8 @@ const pedido = await api.request<Pedido>('/api/checkout/pedidos', {
   headers: { 'Idempotency-Key': chave },
 })
 ```
+
+Um `FormData` em `body` segue como `multipart` (o navegador define o `boundary`), como no envio de imagens.
 
 Resposta fora de 2xx vira `ApiError` (com `status` e `body`); falha de rede vira `NetworkError`, sem status.
 

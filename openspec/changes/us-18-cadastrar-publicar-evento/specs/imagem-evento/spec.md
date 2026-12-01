@@ -37,7 +37,7 @@ O Inventário DEVE (MUST) gravar a imagem em `IMAGENS_DIR` com um nome gerado pe
 - **ENTÃO** o arquivo é gravado em `IMAGENS_DIR` com nome gerado e nada é gravado fora desse diretório
 
 ### Requirement: Entrega pública da imagem
-O Inventário DEVE (MUST) servir a imagem em `GET /api/inventario/imagens/{nome}` sem exigir token, com o `Content-Type` do tipo detectado e `Cache-Control` de longa duração (o nome muda a cada envio). Um nome que não corresponde a um arquivo gravado, ou que contém separador de diretório, DEVE (MUST) responder `404`.
+O Inventário DEVE (MUST) servir a imagem em `GET /api/inventario/imagens/{nome}` sem exigir token, com o `Content-Type` do tipo detectado e `Cache-Control` de longa duração (o nome muda a cada envio). Um nome que não corresponde a um arquivo gravado DEVE (MUST) responder `404`, e um nome que contém separador de diretório, mesmo codificado, nunca DEVE (MUST) ser servido (a proteção da borda HTTP pode recusá-lo com `400` antes de chegar ao serviço).
 
 #### Scenario: Imagem servida sem token
 - **QUANDO** alguém sem token pede o `imagemUrl` de um evento
@@ -45,7 +45,7 @@ O Inventário DEVE (MUST) servir a imagem em `GET /api/inventario/imagens/{nome}
 
 #### Scenario: Tentativa de sair do diretório
 - **QUANDO** o pedido é `GET /api/inventario/imagens/..%2F..%2Fetc%2Fpasswd`
-- **ENTÃO** o Inventário responde `404`
+- **ENTÃO** a imagem não é servida (resposta `400` ou `404`, nunca `200`)
 
 ### Requirement: Imagens persistem entre subidas
 O ambiente local DEVE (MUST) guardar `IMAGENS_DIR` em um volume nomeado do Docker Compose, de modo que as imagens sobrevivam a `docker compose down` e só sejam apagadas por `docker compose down -v`.
