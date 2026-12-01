@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -44,7 +46,11 @@ class BaseServiceIT {
   private static final DockerImageName POSTGRES = DockerImageName.parse("postgres:18-alpine");
   private static final String SERVICE_NAME = "iam";
 
+  private static final String REDIS_PASSWORD = "redis-test";
+
   @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(POSTGRES);
+
+  @Container static final GenericContainer<?> REDIS = redis();
 
   private final HttpClient http = HttpClient.newHttpClient();
   private final JsonMapper json = JsonMapper.builder().build();
@@ -73,6 +79,22 @@ class BaseServiceIT {
       assertThat(get(service, "/actuator/health").statusCode()).isEqualTo(200);
 
       temporaryPg.stop();
+      HttpResponse<String> response = get(service, "/actuator/health");
+
+      assertThat(response.statusCode()).isEqualTo(503);
+      assertThat(json.readTree(response.body()).path("status").asString()).isEqualTo("DOWN");
+    }
+  }
+
+  @Test
+  void healthIsDownWhenRedisIsUnreachable() throws Exception {
+    try (GenericContainer<?> temporaryRedis = redis()) {
+      temporaryRedis.start();
+      ConfigurableApplicationContext service =
+          start(PG, newDatabase(), "--REDIS_PORT=" + temporaryRedis.getMappedPort(6379));
+      assertThat(get(service, "/actuator/health").statusCode()).isEqualTo(200);
+
+      temporaryRedis.stop();
       HttpResponse<String> response = get(service, "/actuator/health");
 
       assertThat(response.statusCode()).isEqualTo(503);
@@ -150,11 +172,26 @@ class BaseServiceIT {
     args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
     args.add(
         "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs");
+    // Only called when a session starts, which none of these scenarios does.
+    args.add("--KEYCLOAK_URL=http://localhost:8180");
+    args.add("--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa");
+    args.add("--REDIS_HOST=" + REDIS.getHost());
+    args.add("--REDIS_PASSWORD=" + REDIS_PASSWORD);
+    // A repeated argument would reach Spring as "a,b", so the default port yields to extraArgs.
+    if (Arrays.stream(extraArgs).noneMatch(arg -> arg.startsWith("--REDIS_PORT="))) {
+      args.add("--REDIS_PORT=" + REDIS.getMappedPort(6379));
+    }
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(IamApplication.class).run(args.toArray(String[]::new));
     contexts.add(context);
     return context;
+  }
+
+  private static GenericContainer<?> redis() {
+    return new GenericContainer<>(DockerImageName.parse("redis:8.10-alpine"))
+        .withCommand("redis-server", "--requirepass", REDIS_PASSWORD)
+        .withExposedPorts(6379);
   }
 
   private HttpResponse<String> get(ConfigurableApplicationContext service, String path)

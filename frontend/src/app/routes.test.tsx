@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { createTestAuth, signIn } from '../test/auth'
+import { createTestAuth } from '../test/auth'
 import { renderApp } from '../test/render'
 
 function open(path: string) {
@@ -82,13 +82,11 @@ describe('SPA routes', () => {
       'href',
       '/login',
     )
+    expect(within(nav).queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
   })
 
-  it('with a session, the header shows the user name linking to the profile', async () => {
-    const auth = createTestAuth()
-    await signIn(auth.userManager, 'Ana Souza')
-
-    renderApp('/', auth)
+  it('with a session, the header shows the user name linking to the profile and "Sair"', async () => {
+    renderApp('/', createTestAuth({ session: true, name: 'Ana Souza' }))
 
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
     expect(await within(nav).findByRole('link', { name: 'Ana Souza' })).toHaveAttribute(
@@ -96,5 +94,6 @@ describe('SPA routes', () => {
       '/perfil',
     )
     expect(within(nav).queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: 'Sair' })).toBeInTheDocument()
   })
 })

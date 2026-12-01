@@ -18,21 +18,26 @@ Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorn
 
 ## Autenticação
 
-O cadastro e o login acontecem nas páginas do Keycloak, e a SPA nunca recebe a senha. Em `/login`, "Entrar" e "Criar conta" redirecionam ao realm `eventflow` pelo fluxo de código de autorização com PKCE (S256), como o cliente público `eventflow-spa`. "Criar conta" acrescenta `prompt=create`, que abre direto o formulário de cadastro. O Keycloak devolve o navegador para `/auth/callback`, onde a SPA troca o código pelos tokens e volta à página em que o login começou.
+O cadastro e o login acontecem nas páginas do Keycloak, e a SPA nunca recebe a senha. Em `/login`, "Entrar" e "Criar conta" redirecionam ao realm `eventflow` pelo fluxo de código de autorização com PKCE (S256), como o cliente público `eventflow-spa`. "Criar conta" acrescenta `prompt=create`, que abre direto o formulário de cadastro. O Keycloak devolve o navegador para `/auth/callback`. Ali a SPA confere o `state` e envia o código e o `code_verifier` ao IAM (`POST /api/iam/sessao`), que faz a troca e inicia a sessão. Depois a SPA volta à página em que o login começou.
 
 | Arquivo | Papel |
 |---|---|
-| `src/auth/config.ts` | `createUserManager()`: cliente OIDC (`oidc-client-ts`) com o realm e o cliente da configuração de build |
+| `src/auth/config.ts` | `createOidcClient()`: cliente OIDC (`oidc-client-ts`) que monta o pedido de autorização e lê o retorno |
 | `src/auth/AuthProvider.tsx` | Mantém a sessão; envolve o router em `main.tsx` |
-| `src/auth/context.ts` | `useAuth()`: `user` (nome e access token, ou `null`), `login(returnTo)`, `register(returnTo)` e `completeLogin()` |
+| `src/auth/context.ts` | `useAuth()`: `user` (nome e access token, `null` sem sessão, `undefined` enquanto restaura), `login(returnTo)`, `register(returnTo)`, `completeLogin()`, `authRequest()` e `logout()` |
 
-A sessão fica no `sessionStorage` da aba: sobrevive a recarregar a página e acaba ao fechar a aba ou quando o access token expira. Ainda não há renovação automática nem "Sair" (US-13). Para chamar uma API em nome do usuário, envie o token:
+### Sessão (US-13)
+
+- O refresh token fica no IAM. O navegador guarda só o cookie de sessão `HttpOnly`, que nenhum script lê, e a SPA guarda o access token só em memória. Nenhum token vai para o `localStorage` nem para o `sessionStorage`, que guarda apenas o pedido de login em andamento (`state` e `code_verifier`).
+- Ao carregar a página, a SPA pede uma renovação (`POST /api/iam/sessao/renovacao`, com o cookie). Assim a sessão sobrevive a um recarregamento e vale em outras abas. Se a renovação responder `401`, não há sessão.
+- A SPA renova o access token (5 minutos) 30 segundos antes de ele expirar. Uma chamada que recebe `401` também dispara uma renovação e é repetida uma vez. Chamadas simultâneas compartilham uma única renovação. Se a renovação falhar, a sessão acaba na SPA.
+- "Sair", no cabeçalho, chama `DELETE /api/iam/sessao` e encerra a sessão na SPA mesmo que o IAM não responda.
+
+Para chamar uma API em nome do usuário, use `authRequest`, que põe o `Authorization` e cuida da renovação:
 
 ```ts
-const { user } = useAuth()
-const perfil = await api.request<Perfil>('/api/iam/me', {
-  headers: { Authorization: `Bearer ${user.accessToken}` },
-})
+const { authRequest } = useAuth()
+const perfil = await authRequest<Perfil>('/api/iam/me')
 ```
 
 | Variável de build | Padrão | Uso |
@@ -40,7 +45,7 @@ const perfil = await api.request<Perfil>('/api/iam/me', {
 | `VITE_OIDC_AUTHORITY` | `http://localhost:8180/realms/eventflow` | Realm do Keycloak (emissor OIDC) |
 | `VITE_OIDC_CLIENT_ID` | `eventflow-spa` | Cliente público da SPA no realm |
 
-Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](../infra/keycloak/README.md)) e rode `npm run dev`. Abra http://localhost:5173/login, escolha "Criar conta" e preencha o formulário: a SPA volta autenticada, com o seu nome no cabeçalho. O endereço `http://localhost:5173/*` já está entre os redirecionamentos aceitos pelo realm. A página `/perfil` também precisa do IAM e do gateway em execução.
+Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](../infra/keycloak/README.md)) e rode `npm run dev`. Abra http://localhost:5173/login, escolha "Criar conta" e preencha o formulário: a SPA volta autenticada, com o seu nome no cabeçalho. O endereço `http://localhost:5173/*` já está entre os redirecionamentos aceitos pelo realm. Como a troca do código passa pelo IAM, o login também precisa do IAM, do Redis e do gateway em execução (`docker compose up -d --wait gateway`). Para ver a renovação, deixe a página aberta por mais de 5 minutos e confira, nas ferramentas do navegador, as chamadas a `/api/iam/sessao/renovacao`.
 
 ## Catálogo público
 

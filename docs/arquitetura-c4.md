@@ -233,7 +233,7 @@ flowchart TB
 
     subgraph IAM_Svc["Serviço de IAM (Spring Boot)"]
         SEC_IAM["<b>Filtro de Segurança JWT & RBAC</b><br/><i>[Spring Security Resource Server]</i><br/>Valida assinatura JWT (JWKS) e extrai<br/>claims (sub, roles) e IP de origem."]
-        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Perfil do usuário autenticado (/me),<br/>renovação de sessão (refresh) e logout."]
+        AUTH_CTRL["<b>Controlador de Autenticação</b><br/><i>[REST Controller]</i><br/>Perfil do usuário autenticado (/me),<br/>início, renovação e encerramento da sessão."]
         ORG_CTRL["<b>Controlador de Organizadores e Usuários</b><br/><i>[REST Controller]</i><br/>Cadastro/aprovação de organizadores,<br/>gestão de papéis e consulta de auditoria."]
 
         AUTH_UC["<b>Serviço de Autenticação e Sessão</b><br/><i>[Caso de Uso]</i><br/>Sincroniza USUARIO a partir do JWT, rotação<br/>de refresh token e revogação no logout."]
@@ -243,7 +243,7 @@ flowchart TB
         KC_CLI["<b>Adaptador Keycloak</b><br/><i>[HTTP Client]</i><br/>Consome a API OIDC de token e a Admin REST API<br/>para atribuição de papéis e bloqueio."]
         USR_REPO["<b>Repositório de Usuários e Organizadores</b><br/><i>[JDBC]</i><br/>Persiste USUARIO e ORGANIZADOR."]
         AUD_REPO["<b>Repositório Append-Only de Auditoria</b><br/><i>[JDBC / JPA Repository]</i><br/>Executa exclusivamente INSERT e SELECT<br/>filtrados em AUDITORIA_CREDENCIAL."]
-        REF_REPO["<b>Repositório de Refresh Tokens</b><br/><i>[Spring Data Redis]</i><br/>Armazena e invalida hashes de refresh<br/>tokens com TTL da sessão."]
+        REF_REPO["<b>Repositório de Refresh Tokens</b><br/><i>[Spring Data Redis]</i><br/>Guarda o refresh token sob o hash do<br/>cookie de sessão, com TTL da sessão."]
     end
 
     APIGW -->|"HTTPS / REST"| SEC_IAM
@@ -274,9 +274,9 @@ flowchart TB
 | Componente | Responsabilidade interna | Histórias |
 |---|---|---|
 | **Filtro de Segurança JWT & RBAC** | Valida tokens JWT emitidos pelo Keycloak e aplica controle de acesso granular por papel (`CLIENTE`, `ORGANIZADOR`, `OPERADOR`, `ADMIN`) nas rotas administrativas e de perfil | US-13, US-14 |
-| **Controlador de Autenticação** | Expõe o perfil do usuário autenticado (`GET /api/iam/me`) e, na US-13, a renovação do access token via refresh token e o encerramento de sessão. Cadastro e login não passam pelo IAM: acontecem nas páginas do Keycloak, abertas pela SPA com OIDC e PKCE | US-12, US-13 |
+| **Controlador de Autenticação** | Expõe o perfil do usuário autenticado (`GET /api/iam/me`) e as rotas de sessão da US-13, autenticadas por um cookie `HttpOnly` e não pelo bearer: `POST /api/iam/sessao` (recebe o código de autorização e o `code_verifier` do login), `POST /api/iam/sessao/renovacao` e `DELETE /api/iam/sessao`. Cadastro e login acontecem nas páginas do Keycloak, abertas pela SPA com OIDC e PKCE; o IAM só troca o código | US-12, US-13 |
 | **Controlador de Organizadores e Usuários** | Expõe rotas para solicitação de cadastro de produtora, aprovação/suspensão por Admin, gestão de papéis de usuários e consulta filtrada da trilha de auditoria | US-15, US-16, US-17 |
-| **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, coordena a emissão do par JWT + refresh token, grava o hash do refresh token no Redis com TTL e garante sua remoção imediata no logout ou bloqueio | US-12, US-13 |
+| **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, troca o código de autorização pelos tokens no Keycloak, grava o refresh token no Redis sob o hash de um token de sessão opaco (entregue à SPA em cookie), troca esse token a cada renovação e remove a sessão no logout, encerrando-a também no Keycloak. A remoção no bloqueio de conta fica para a US-16 | US-12, US-13 |
 | **Serviço de Governança e Organizadores** | Garante a unicidade de CNPJ, aplica a transição de estado do `ORGANIZADOR` (`PENDENTE` → `APROVADO` / `SUSPENSO`) e sincroniza o papel correspondente no Keycloak | US-15, US-16 |
 | **Serviço de Auditoria de Credenciais** | Grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only* | US-17 |
 | **Adaptador Keycloak** | Isola as chamadas HTTP para o servidor Keycloak (troca e renovação de tokens da sessão e administração de usuários/roles) | US-13 a US-16 |

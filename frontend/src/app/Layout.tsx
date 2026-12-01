@@ -12,7 +12,7 @@ const LINKS = [
 
 /** Shared layout: header with the brand and navigation, and the current page as content. */
 export function Layout() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const { pathname } = useLocation()
 
   return (
@@ -29,7 +29,12 @@ export function Layout() {
           ))}
           {user && <NavLink to="/organizador/eventos">Meus eventos</NavLink>}
           {user ? (
-            <NavLink to="/perfil">{user.name}</NavLink>
+            <>
+              <NavLink to="/perfil">{user.name}</NavLink>
+              <button type="button" className="link-button" onClick={() => void logout()}>
+                Sair
+              </button>
+            </>
           ) : (
             <NavLink to="/login" state={{ returnTo: pathname } satisfies LoginPageState}>
               Entrar

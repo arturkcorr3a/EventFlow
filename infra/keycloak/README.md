@@ -16,6 +16,16 @@ O cadastro e o login acontecem nas páginas do próprio Keycloak, abertas pela S
 
 E-mail inexistente, senha errada e conta travada exibem a mesma mensagem ("Nome de usuário ou senha inválida."), então a página não revela se o e-mail tem conta. O teste [`KeycloakRealmIT`](../../services/iam/src/test/java/br/pucrs/eventflow/iam/KeycloakRealmIT.java), do IAM, sobe o Keycloak com este arquivo e verifica esses comportamentos.
 
+## Validade dos tokens e da sessão (US-13)
+
+| Configuração do realm | Valor | Efeito |
+|---|---|---|
+| `accessTokenLifespan` | 300 s | O access token vale 5 minutos |
+| `ssoSessionIdleTimeout` | 1800 s | A sessão expira após 30 minutos sem renovação |
+| `ssoSessionMaxLifespan` | 36000 s | A sessão expira 10 horas após o login, mesmo com renovações |
+
+São os padrões do Keycloak, declarados para não depender da versão. A SPA não recebe o refresh token: o IAM troca o código de autorização, guarda o refresh token no Redis com TTL igual ao `refresh_expires_in` devolvido pelo Keycloak e renova o access token para a SPA ([`services/iam/README.md`](../../services/iam/README.md)).
+
 ## Subir só o Keycloak
 
 Com o ambiente Docker Compose, `docker compose up -d --wait keycloak` sobe o Keycloak e o banco dele ([`infra/README.md`](../README.md#keycloak)). Para não depender de nada além do Docker, rode da raiz do repositório:

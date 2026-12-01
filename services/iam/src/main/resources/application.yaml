@@ -23,6 +23,24 @@ spring:
           # would fail first, with a message that does not follow the service convention.
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+  data:
+    redis:
+      # Refresh tokens of the sessions (US-13). Required: RequiredEnvironmentVariables.
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      timeout: 2s
+
+eventflow:
+  sessao:
+    # Internal address of Keycloak; the token and logout endpoints are this address followed by
+    # the path of KEYCLOAK_ISSUER_URI (/realms/eventflow), as with the jwk-set-uri.
+    keycloak-url: ${KEYCLOAK_URL}
+    # The authorization code is issued to the SPA's client, so the IAM redeems it as that client.
+    client-id: ${KEYCLOAK_SPA_CLIENT_ID}
+    issuer-uri: ${KEYCLOAK_ISSUER_URI}
+    # Must be true behind HTTPS; false only because the local environment uses plain HTTP.
+    cookie-secure: ${SESSAO_COOKIE_SECURE:false}
 
 server:
   port: ${PORT:8081}
