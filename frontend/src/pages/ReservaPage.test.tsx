@@ -7,6 +7,7 @@ import type { Reserva } from './ReservaPage'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
 const PATH = '/api/inventario/reservas/r-1'
+const CANCEL = `${PATH}/cancelamento`
 
 function reserva(overrides: Partial<Reserva> = {}): Reserva {
   return {
@@ -120,29 +121,26 @@ describe('Reserva page', () => {
 
   describe('giving the reservation up (US-25)', () => {
     it('cancels with the access token and shows the places back on sale', async () => {
-      const request = await openAsCliente(reserva())
+      const auth = openAsCliente(reserva())
       const button = await screen.findByRole('button', { name: 'Desistir da reserva' })
-      request.mockResolvedValueOnce(
-        reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T12:00:00Z' }),
-      )
+      auth.iam.routes[`POST ${CANCEL}`] = () =>
+        json(200, reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T12:00:00Z' }))
 
       fireEvent.click(button)
 
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Reserva cancelada. Os lugares voltaram à venda.',
       )
-      expect(request).toHaveBeenLastCalledWith('/api/inventario/reservas/r-1/cancelamento', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer access-token-of-ana' },
-      })
+      const [call] = callsTo(auth.iam, 'POST', CANCEL)
+      expect(authorizationOf(call)).toBe(`Bearer ${auth.iam.issued.at(-1)}`)
       expect(screen.queryByRole('timer')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Desistir da reserva' })).not.toBeInTheDocument()
     })
 
     it('shows an error and keeps the reservation when the cancellation fails', async () => {
-      const request = await openAsCliente(reserva())
+      const auth = openAsCliente(reserva())
       const button = await screen.findByRole('button', { name: 'Desistir da reserva' })
-      request.mockRejectedValueOnce(new ApiError(409, undefined))
+      auth.iam.routes[`POST ${CANCEL}`] = () => json(409, { codigo: 'RESERVA_ENCERRADA' })
 
       fireEvent.click(button)
 
@@ -153,14 +151,14 @@ describe('Reserva page', () => {
     })
 
     it('offers no button for a closed reservation or when the time runs out', async () => {
-      await openAsCliente(reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T11:59:00Z' }))
+      openAsCliente(reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T11:59:00Z' }))
 
       expect(await screen.findByRole('status')).toHaveTextContent('Reserva cancelada.')
       expect(screen.queryByRole('button', { name: 'Desistir da reserva' })).not.toBeInTheDocument()
     })
 
     it('removes the button when the deadline is reached on screen', async () => {
-      await openAsCliente(reserva())
+      openAsCliente(reserva())
       await screen.findByRole('button', { name: 'Desistir da reserva' })
 
       act(() => vi.advanceTimersByTime((9 * 60 + 5) * 1000))

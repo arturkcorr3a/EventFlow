@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { useAuth } from '../auth/context'
+import type { AuthContextValue } from '../auth/context'
 
 /** One place of a reservation. assentoId is null in a standing sector. */
 export interface ReservaItem {
@@ -71,8 +72,8 @@ export function ReservaPage() {
           Não foi possível carregar a reserva.
         </p>
       )}
-      {current !== null && 'reserva' in current && accessToken !== undefined && (
-        <ReservaDetails initial={current.reserva} accessToken={accessToken} />
+      {current !== null && 'reserva' in current && (
+        <ReservaDetails initial={current.reserva} authRequest={authRequest} />
       )}
     </section>
   )
@@ -80,10 +81,10 @@ export function ReservaPage() {
 
 interface DetailsProps {
   initial: Reserva
-  accessToken: string
+  authRequest: AuthContextValue['authRequest']
 }
 
-function ReservaDetails({ initial, accessToken }: DetailsProps) {
+function ReservaDetails({ initial, authRequest }: DetailsProps) {
   const [reserva, setReserva] = useState(initial)
   const [cancelling, setCancelling] = useState(false)
   const [cancelFailed, setCancelFailed] = useState(false)
@@ -96,11 +97,9 @@ function ReservaDetails({ initial, accessToken }: DetailsProps) {
   function cancel() {
     setCancelling(true)
     setCancelFailed(false)
-    api
-      .request<Reserva>(`/api/inventario/reservas/${reserva.id}/cancelamento`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+    authRequest<Reserva>(`/api/inventario/reservas/${reserva.id}/cancelamento`, {
+      method: 'POST',
+    })
       .then(setReserva, () => setCancelFailed(true))
       .finally(() => setCancelling(false))
   }
