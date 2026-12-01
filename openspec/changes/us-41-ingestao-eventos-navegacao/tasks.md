@@ -9,7 +9,7 @@ Os grupos seguem os itens do cartão da US-41 (US-41.1, US-41.2 e US-41.3). Coma
 
 ## 2. Persistência e API de coleta leve (US-41.1)
 
-- [ ] 2.1 Criar migração `V2__ingestao_telemetria.sql` (`evento_ref`, `setor_ref`, `evento_navegacao`, `evento_processado`), portas de repositório em `application` e `JdbcTelemetriaRepository` em `persistence`
+- [x] 2.1 Criar migração `V2__ingestao_telemetria.sql` (`evento_ref`, `setor_ref`, `evento_navegacao`, `evento_processado`), portas de repositório em `application` e `JdbcTelemetriaRepository` em `persistence`
 - [ ] 2.2 Implementar `ColetaNavegacaoService` (`application`), porta `PublicadorNavegacao` e `KafkaPublicadorNavegacao` (`messaging`, `acks=1`, envelope comum, chave `sessaoId`, tolerante a falhas) com testes unitários
 - [ ] 2.3 Liberar `POST /api/telemetria/navegacao` em `SecurityConfig`, implementar `NavegacaoController` (`202` / `400`, extração opcional de `sub` do JWT), testes unitários do controller e cenários de autorização em `AuthorizationIT`
 

@@ -94,7 +94,7 @@ class BaseServiceIT {
     String database = newDatabase();
     start(PG, database);
 
-    assertThat(migrationHistory(database)).containsExactly("1:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true");
   }
 
   @Test
@@ -106,7 +106,7 @@ class BaseServiceIT {
     ConfigurableApplicationContext service = start(PG, database);
 
     assertThat(get(service, "/actuator/health").statusCode()).isEqualTo(200);
-    assertThat(migrationHistory(database)).containsExactly("1:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true");
     assertThat(baseMigrationInstant(database)).isEqualTo(appliedAt);
   }
 
@@ -119,7 +119,7 @@ class BaseServiceIT {
         .isInstanceOf(Exception.class);
 
     assertThat(logLines(output)).anyMatch(line -> "ERROR".equals(level(line)));
-    assertThat(output.getOut()).contains("V2__broken.sql");
+    assertThat(output.getOut()).contains("V99__broken.sql");
   }
 
   @Test
