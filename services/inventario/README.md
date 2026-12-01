@@ -54,11 +54,29 @@ O Organizador cadastra, edita, publica e cancela eventos. Um evento nasce em `RA
 
 Respostas: `401` sem token válido; `403` sem o papel `ORGANIZADOR`; `404` para evento inexistente **ou de outro dono** (igual nos dois casos); `400` com `campos` inválidos; `409` para operação fora do estado; `422` com `pendencias` quando a publicação é recusada; `413` e `415` para imagem grande demais ou de tipo não aceito.
 
-**Publicação.** Exige imagem, data no futuro, ao menos um setor (mapa) e ao menos um lote; todas as pendências saem juntas (`SEM_IMAGEM`, `DATA_PASSADA`, `SEM_MAPA`, `SEM_LOTE`). Setores e lotes só passam a existir nas US-19 e US-20, então a implementação atual da porta `ComposicaoEvento` (`persistence/ComposicaoVazia`) informa que não há nenhum, e **nenhum evento pode ser publicado até as duas histórias a substituírem**. Os testes publicam com uma implementação de teste da porta.
+**Publicação.** (a parte do mapa passou a existir na US-19, abaixo) Exige imagem, data no futuro, ao menos um setor (mapa) e ao menos um lote; todas as pendências saem juntas (`SEM_IMAGEM`, `DATA_PASSADA`, `SEM_MAPA`, `SEM_LOTE`). Os setores vêm da US-19; os lotes só passam a existir na US-20, então enquanto ela não chega a porta `ComposicaoEvento` informa que não há lote, e **nenhum evento pode ser publicado até a US-20**. Os testes publicam com uma implementação de teste da porta.
 
 **Outbox.** Publicar muda o estado e grava `event.published` na tabela `outbox` na mesma transação; o worker `OutboxRelay` (a cada 1 s) publica as linhas pendentes em `inventario.eventos`, com o envelope de [`docs/estrutura-mensageria-kafka.md`](../../docs/estrutura-mensageria-kafka.md), na ordem de `sequencia` e com `FOR UPDATE SKIP LOCKED`. Com o Kafka fora do ar as linhas ficam pendentes e saem quando ele volta (*at-least-once*; o consumidor deduplica por `eventId`). Cancelar e encerrar não publicam mensagem.
 
 **Papéis.** O JWT é validado pelas chaves do realm e cada papel de `realm_access.roles` vira `ROLE_<papel>`. Para testar pelo terminal, dê o papel `ORGANIZADOR` ao usuário no console do Keycloak (http://localhost:8180) e peça um token como em [`services/iam/README.md`](../iam/README.md).
+
+## Mapa de assentos (US-19)
+
+`PUT /api/inventario/organizador/eventos/{id}/mapa` define o mapa inteiro do evento (substitui o anterior, em uma transação); `GET` na mesma rota o devolve. Exige `ORGANIZADOR` dono do evento. O corpo é o mesmo para "gerar por grade" e "importar de um arquivo JSON":
+
+```json
+{ "setores": [
+  { "nome": "Pista", "tipo": "PISTA", "capacidade": 500 },
+  { "nome": "Plateia", "tipo": "NUMERADO", "grade": { "filas": 10, "assentosPorFila": 20 } },
+  { "nome": "Camarote", "tipo": "NUMERADO", "filas": [ { "rotulo": "VIP1", "assentos": 6 } ] }
+] }
+```
+
+Limites: nome do setor único no evento (até 100 caracteres); pista de 1 a 100000; no máximo 200 filas por setor, 500 assentos por fila e 50000 assentos numerados por evento. As filas da grade se chamam `A`, `B`, ..., `Z`, `AA`...; os assentos são numerados de 1 a n e nascem `LIVRE`. Mapa inválido volta `400` com `problemas`.
+
+**Depois da abertura das vendas** (evento `PUBLICADO` ou `aberturaVendasEm` já passada), um novo mapa não pode deixar de conter um assento `RESERVADO` ou `VENDIDO`: a resposta é `409` com `ASSENTO_EM_USO` e os rótulos (`Setor/Fila-número`), e nada muda. Os assentos que permanecem mantêm o `id` e o estado (a identidade é o nome do setor, o rótulo da fila e o número). Eventos `ENCERRADO` ou `CANCELADO` recusam novo mapa (`409`).
+
+A publicação passa a ler os setores de verdade (`persistence/ComposicaoJdbc`); `SEM_MAPA` some quando há setor, e o `setores[]` do `event.published` sai preenchido. `SEM_LOTE` continua valendo até a US-20.
 
 ## Executar localmente
 

@@ -2,7 +2,9 @@ package br.pucrs.eventflow.inventario.api;
 
 import br.pucrs.eventflow.inventario.application.EventoNaoEncontradoException;
 import br.pucrs.eventflow.inventario.application.ImagemRejeitadaException;
+import br.pucrs.eventflow.inventario.domain.AssentoEmUsoException;
 import br.pucrs.eventflow.inventario.domain.EventoInvalidoException;
+import br.pucrs.eventflow.inventario.domain.MapaInvalidoException;
 import br.pucrs.eventflow.inventario.domain.PublicacaoNegadaException;
 import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
 import org.springframework.http.HttpStatus;
@@ -23,7 +25,7 @@ class ApiExceptionHandler {
     return ResponseEntity.badRequest()
         .body(
             new ErroResponse(
-                "EVENTO_INVALIDO", "Há campos inválidos no evento.", e.campos(), null));
+                "EVENTO_INVALIDO", "Há campos inválidos no evento.", e.campos(), null, null, null));
   }
 
   @ExceptionHandler(EventoNaoEncontradoException.class)
@@ -48,7 +50,30 @@ class ApiExceptionHandler {
                 "PUBLICACAO_NEGADA",
                 "O evento ainda não pode ser publicado.",
                 null,
-                e.pendencias()));
+                e.pendencias(),
+                null,
+                null));
+  }
+
+  @ExceptionHandler(MapaInvalidoException.class)
+  ResponseEntity<ErroResponse> mapaInvalido(MapaInvalidoException e) {
+    return ResponseEntity.badRequest()
+        .body(
+            new ErroResponse(
+                "MAPA_INVALIDO", "O mapa tem problemas.", null, null, e.problemas(), null));
+  }
+
+  @ExceptionHandler(AssentoEmUsoException.class)
+  ResponseEntity<ErroResponse> assentoEmUso(AssentoEmUsoException e) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            new ErroResponse(
+                "ASSENTO_EM_USO",
+                "Há assentos reservados ou vendidos que não podem ser removidos.",
+                null,
+                null,
+                null,
+                e.assentos().stream().limit(50).toList()));
   }
 
   @ExceptionHandler(ImagemRejeitadaException.class)
