@@ -122,3 +122,81 @@ O Inventário DEVE (MUST) gravar `reservation.created` na `outbox`, com `agregad
 - **QUANDO** uma reserva é criada e o Kafka está disponível
 - **ENTÃO** o tópico `inventario.reservas` recebe uma mensagem com chave igual ao id da reserva e `eventType` `reservation.created`
 - **E** o `payload` traz `estado` `ATIVA` e `expiraEm` igual a `criadaEm` mais 10 minutos
+
+### Requirement: Expiração da reserva no prazo
+O Inventário DEVE (MUST) expirar toda reserva `ATIVA` cujo `expira_em` já passou, no máximo um intervalo do worker de expiração (1 s por padrão) depois do prazo. A expiração muda a reserva para `EXPIRADA`, preenche `encerrada_em`, devolve os assentos a `LIVRE` e os lugares aos lotes, e grava `reservation.expired` na outbox, tudo numa única transação.
+
+#### Scenario: Reserva vencida expira
+- **QUANDO** uma reserva de dois assentos e um lugar de pista completa 10 minutos sem confirmação
+- **ENTÃO** ela passa a `EXPIRADA` com `encerrada_em` preenchido
+- **E** os dois assentos voltam a `LIVRE`
+- **E** os lotes voltam à quantidade disponível que tinham antes da reserva
+
+#### Scenario: Reserva dentro do prazo continua ativa
+- **QUANDO** se passaram 9 minutos e 59 segundos desde a criação da reserva
+- **ENTÃO** ela continua `ATIVA` e os assentos continuam `RESERVADO`
+
+#### Scenario: Assentos expirados voltam à venda
+- **QUANDO** uma reserva expira
+- **ENTÃO** outro cliente consegue reservar os mesmos assentos
+
+#### Scenario: Reserva disputando assentos que estão expirando
+- **QUANDO** um cliente pede assentos ainda `RESERVADO` enquanto o worker expira, na mesma transação, várias reservas dos mesmos setores
+- **ENTÃO** a reserva responde `409` sem travar esses assentos, e nem ela nem a expiração terminam em deadlock
+
+### Requirement: Evento de expiração
+O Inventário DEVE (MUST) publicar `reservation.expired` em `inventario.reservas` para cada reserva expirada, com o mesmo `payload` de `reservation.created`, `estado` `EXPIRADA` e `encerradaEm` preenchido.
+
+#### Scenario: reservation.expired publicado
+- **QUANDO** uma reserva expira e o Kafka está disponível
+- **ENTÃO** o tópico `inventario.reservas` recebe uma mensagem com chave igual ao id da reserva, `eventType` `reservation.expired` e `payload.estado` `EXPIRADA`
+
+### Requirement: Estados finais da reserva
+O Inventário DEVE (MUST) tratar `EXPIRADA` e `CANCELADA` como estados finais: nenhuma transição sai deles. Uma confirmação de pagamento só é aceita para uma reserva `ATIVA` antes de `expira_em`; depois do prazo ela é recusada, mesmo que o worker ainda não tenha expirado a reserva.
+
+#### Scenario: Pagamento depois da expiração
+- **QUANDO** a confirmação de pagamento chega para uma reserva `EXPIRADA`
+- **ENTÃO** a confirmação é recusada e a reserva continua `EXPIRADA`
+
+#### Scenario: Pagamento depois do prazo, antes do worker
+- **QUANDO** a confirmação de pagamento chega para uma reserva ainda `ATIVA` cujo `expira_em` já passou
+- **ENTÃO** a confirmação é recusada
+
+### Requirement: Expiração resistente a reinício
+O Inventário DEVE (MUST) expirar as reservas a partir do `expira_em` gravado no PostgreSQL, sem temporizador em memória, de modo que uma reserva vencida enquanto o serviço estava parado seja expirada logo depois da subida.
+
+#### Scenario: Serviço reinicia durante o prazo
+- **QUANDO** o serviço é encerrado com uma reserva `ATIVA` e só volta depois de `expira_em`
+- **ENTÃO** a nova instância expira a reserva e devolve os assentos
+
+### Requirement: Cancelamento pelo dono
+O Inventário DEVE (MUST) expor `POST /api/inventario/reservas/{id}/cancelamento`, com o qual o dono de uma reserva `ATIVA` e ainda no prazo desiste dela. O cancelamento muda a reserva para `CANCELADA`, preenche `encerrada_em`, devolve os assentos a `LIVRE` e os lugares aos lotes, e grava `reservation.cancelled` na outbox, tudo numa única transação, e responde `200` com a reserva cancelada.
+
+#### Scenario: Cliente desiste da reserva
+- **QUANDO** o dono cancela uma reserva `ATIVA` de dois assentos e um lugar de pista
+- **ENTÃO** o Inventário responde `200` com `estado` `CANCELADA` e `encerradaEm` preenchido
+- **E** os dois assentos voltam a `LIVRE` e o lote volta à quantidade disponível anterior
+- **E** outro cliente consegue reservar os mesmos assentos
+
+#### Scenario: reservation.cancelled publicado
+- **QUANDO** uma reserva é cancelada e o Kafka está disponível
+- **ENTÃO** o tópico `inventario.reservas` recebe uma mensagem com chave igual ao id da reserva, `eventType` `reservation.cancelled` e `payload.estado` `CANCELADA`
+
+### Requirement: Só o dono cancela, e só reservas em aberto
+O Inventário DEVE (MUST) responder `403` ao cancelamento pedido por outro usuário, `404` para reserva inexistente e `409` para reserva que não está `ATIVA` (paga, expirada ou já cancelada) ou cujo `expira_em` já passou. Nesses casos nada muda.
+
+#### Scenario: Outro usuário tenta cancelar
+- **QUANDO** um usuário diferente do dono pede o cancelamento
+- **ENTÃO** o Inventário responde `403` e a reserva continua `ATIVA`
+
+#### Scenario: Reserva paga
+- **QUANDO** o dono pede o cancelamento de uma reserva `CONFIRMADA`
+- **ENTÃO** o Inventário responde `409` e os assentos continuam como estavam
+
+#### Scenario: Reserva já expirada
+- **QUANDO** o dono pede o cancelamento de uma reserva `EXPIRADA`
+- **ENTÃO** o Inventário responde `409`
+
+#### Scenario: Cancelamento repetido
+- **QUANDO** o dono pede o cancelamento de uma reserva já `CANCELADA`
+- **ENTÃO** o Inventário responde `409` e nenhum evento novo é gravado

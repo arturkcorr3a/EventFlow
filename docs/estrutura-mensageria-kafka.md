@@ -290,8 +290,8 @@ Os testes de integração de produtores e consumidores usam o Kafka real via Tes
 | Contrato dos tópicos e eventos | Definido neste documento |
 | Criação automática dos tópicos no Docker Compose | Implementada na US-09: contêiner `kafka-init` com [`infra/kafka/create-topics.sh`](../infra/kafka/create-topics.sh), verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh) |
 | Produtor do `event.published` (Inventário) | Implementado na US-18: linha na `outbox` na transação da publicação e worker `OutboxRelay`, com `acks=all`, produtor idempotente e `FOR UPDATE SKIP LOCKED`. `setores[]` sai vazio até as US-19 e US-20 |
-| Produtor do `reservation.created` (Inventário) | Implementado na US-23, pela mesma outbox e pelo mesmo worker, no tópico `inventario.reservas` |
-| Demais produtores (Outbox) e consumidores | Não implementados (US-24, US-25, US-31, US-32, US-34, US-36, US-37, US-41, US-42) |
+| Produtores do `reservation.created`, do `reservation.expired` e do `reservation.cancelled` (Inventário) | Implementados nas US-23, US-24 e US-25, pela mesma outbox e pelo mesmo worker, no tópico `inventario.reservas` |
+| Demais produtores (Outbox) e consumidores | Não implementados (US-31, US-32, US-34, US-36, US-37, US-41, US-42) |
 
 Este documento deve ser atualizado nos Pacotes 3 e 4 se a implementação mudar algum contrato.
 

@@ -39,17 +39,24 @@ class JdbcAssentoRepository implements AssentoRepository {
 
   @Override
   public List<Assento> findAssentos(Collection<UUID> assentoIds) {
-    return selectAssentos(assentoIds, "");
+    return selectAssentos(assentoIds, "", "");
   }
 
   @Override
   public List<Assento> tryLockAssentos(Collection<UUID> assentoIds) {
     // SKIP LOCKED: a seat held by a concurrent reservation is left out at once, so the losers of a
     // dispute answer 409 without holding a connection while they wait (US-23, design D1).
-    return selectAssentos(assentoIds, "FOR UPDATE OF a SKIP LOCKED");
+    // Only free seats are locked: a reservation never holds a RESERVADO seat while it waits for the
+    // batches, which the expiration (US-24) locks after those seats, so the two never deadlock.
+    return selectAssentos(assentoIds, "AND a.estado = 'LIVRE'", "FOR UPDATE OF a SKIP LOCKED");
   }
 
-  private List<Assento> selectAssentos(Collection<UUID> assentoIds, String lock) {
+  @Override
+  public List<Assento> lockAssentos(Collection<UUID> assentoIds) {
+    return selectAssentos(assentoIds, "", "FOR UPDATE OF a");
+  }
+
+  private List<Assento> selectAssentos(Collection<UUID> assentoIds, String filter, String lock) {
     if (assentoIds.isEmpty()) {
       return List.of();
     }
@@ -61,8 +68,9 @@ class JdbcAssentoRepository implements AssentoRepository {
             JOIN fila f ON f.id = a.fila_id
             JOIN setor s ON s.id = f.setor_id
             WHERE a.id IN (:ids)
-            ORDER BY a.id
             """
+                + filter
+                + "\nORDER BY a.id\n"
                 + lock)
         .param("ids", assentoIds)
         .query(

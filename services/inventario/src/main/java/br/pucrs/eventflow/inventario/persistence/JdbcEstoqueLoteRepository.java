@@ -67,4 +67,22 @@ class JdbcEstoqueLoteRepository implements EstoqueLoteRepository {
       throw new IllegalStateException("batch " + loteId + " has fewer than " + quantidade);
     }
   }
+
+  @Override
+  public void giveBack(UUID loteId, int quantidade) {
+    // The table check (quantidade_disponivel <= quantidade) refuses giving back more than was
+    // taken.
+    int changed =
+        jdbc.sql(
+                """
+                UPDATE lote SET quantidade_disponivel = quantidade_disponivel + :quantidade
+                WHERE id = :id
+                """)
+            .param("quantidade", quantidade)
+            .param("id", loteId)
+            .update();
+    if (changed != 1) {
+      throw new IllegalStateException("batch " + loteId + " not found");
+    }
+  }
 }

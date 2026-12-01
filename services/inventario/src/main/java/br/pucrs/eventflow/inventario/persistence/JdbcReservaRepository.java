@@ -61,14 +61,61 @@ class JdbcReservaRepository implements ReservaRepository {
 
   @Override
   public Optional<Reserva> findById(UUID reservaId) {
+    return selectById(reservaId, "");
+  }
+
+  @Override
+  public Optional<Reserva> lockById(UUID reservaId) {
+    // Waits for the expiration worker if it holds the row, then reads the state it left
+    // (US-25, design D2).
+    return selectById(reservaId, "FOR UPDATE");
+  }
+
+  private Optional<Reserva> selectById(UUID reservaId, String lock) {
     return jdbc.sql(
             """
             SELECT id, evento_id, cliente_id, estado, criada_em, expira_em, encerrada_em
             FROM reserva WHERE id = :id
-            """)
+            """
+                + lock)
         .param("id", reservaId)
         .query((row, rowNumber) -> toReserva(row, items(reservaId)))
         .optional();
+  }
+
+  @Override
+  public List<UUID> lockExpired(Instant now, int limit) {
+    // SKIP LOCKED: several instances scan in parallel without expiring the same reservation twice
+    // (US-24, design D1). The partial index of V7 serves the WHERE and the ORDER BY.
+    return jdbc.sql(
+            """
+            SELECT id FROM reserva
+            WHERE estado = 'ATIVA' AND expira_em <= :now
+            ORDER BY expira_em
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+            """)
+        .param("now", toTimestamp(now))
+        .param("limit", limit)
+        .query(UUID.class)
+        .list();
+  }
+
+  @Override
+  public void close(Reserva reserva) {
+    int changed =
+        jdbc.sql(
+                """
+                UPDATE reserva SET estado = :estado, encerrada_em = :encerradaEm
+                WHERE id = :id AND estado = 'ATIVA'
+                """)
+            .param("estado", reserva.estado().name())
+            .param("encerradaEm", toTimestamp(reserva.encerradaEm()), Types.TIMESTAMP_WITH_TIMEZONE)
+            .param("id", reserva.id())
+            .update();
+    if (changed != 1) {
+      throw new IllegalStateException("reservation " + reserva.id() + " is no longer active");
+    }
   }
 
   private List<ReservaItem> items(UUID reservaId) {

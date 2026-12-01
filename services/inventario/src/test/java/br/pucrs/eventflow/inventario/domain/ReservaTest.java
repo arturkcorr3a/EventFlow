@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class ReservaTest {
 
   static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
+  static final Instant LATER = NOW.plusSeconds(3600);
   static final UUID EVENTO = UUID.randomUUID();
   static final UUID CLIENTE = UUID.randomUUID();
 
@@ -39,6 +40,96 @@ class ReservaTest {
 
     assertThat(reserva.isOwnedBy(CLIENTE)).isTrue();
     assertThat(reserva.isOwnedBy(UUID.randomUUID())).isFalse();
+  }
+
+  @Test
+  void overdueReservationExpiresAtTheGivenInstant() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+    Instant deadline = reserva.expiraEm();
+
+    Reserva expirada = reserva.expire(deadline);
+
+    assertThat(expirada.estado()).isEqualTo(EstadoReserva.EXPIRADA);
+    assertThat(expirada.encerradaEm()).isEqualTo(deadline);
+    assertThat(expirada.id()).isEqualTo(reserva.id());
+    assertThat(expirada.itens()).isEqualTo(reserva.itens());
+  }
+
+  @Test
+  void reservationWithinItsDeadlineCannotExpire() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    assertThatThrownBy(() -> reserva.expire(reserva.expiraEm().minusNanos(1000)))
+        .isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
+  void expiredReservationIsFinal() {
+    Reserva expirada = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW).expire(LATER);
+
+    assertThatThrownBy(() -> expirada.expire(LATER)).isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> expirada.confirm(NOW)).isInstanceOf(ReservaEncerradaException.class);
+    assertThat(expirada.isOpen(NOW)).isFalse();
+  }
+
+  @Test
+  void openReservationIsConfirmed() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    Reserva confirmada = reserva.confirm(NOW.plusSeconds(60));
+
+    assertThat(confirmada.estado()).isEqualTo(EstadoReserva.CONFIRMADA);
+    assertThat(confirmada.encerradaEm()).isNull();
+  }
+
+  @Test
+  void paymentAfterTheDeadlineIsRefusedEvenBeforeTheWorkerRuns() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    assertThat(reserva.isOpen(reserva.expiraEm())).isFalse();
+    assertThatThrownBy(() -> reserva.confirm(reserva.expiraEm()))
+        .isInstanceOf(ReservaEncerradaException.class)
+        .hasMessageContaining("ATIVA");
+  }
+
+  @Test
+  void confirmedReservationCannotExpire() {
+    Reserva confirmada = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW).confirm(NOW);
+
+    assertThatThrownBy(() -> confirmada.expire(LATER))
+        .isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
+  void openReservationIsCancelled() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    Reserva cancelada = reserva.cancel(NOW.plusSeconds(60));
+
+    assertThat(cancelada.estado()).isEqualTo(EstadoReserva.CANCELADA);
+    assertThat(cancelada.encerradaEm()).isEqualTo(NOW.plusSeconds(60));
+  }
+
+  @Test
+  void paidClosedOrOverdueReservationCannotBeCancelled() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    assertThatThrownBy(() -> reserva.confirm(NOW).cancel(NOW))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.expire(LATER).cancel(LATER))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.cancel(NOW).cancel(NOW))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.cancel(reserva.expiraEm()))
+        .isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
+  void cancelledReservationIsFinal() {
+    Reserva cancelada = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW).cancel(NOW);
+
+    assertThatThrownBy(() -> cancelada.confirm(NOW)).isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> cancelada.expire(LATER)).isInstanceOf(ReservaEncerradaException.class);
   }
 
   @Test

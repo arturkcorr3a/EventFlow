@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.inventario.api;
 
+import br.pucrs.eventflow.inventario.application.CancelamentoReservaService;
 import br.pucrs.eventflow.inventario.application.ReservaService;
 import br.pucrs.eventflow.inventario.domain.Reserva;
 import br.pucrs.eventflow.inventario.domain.SolicitacaoReserva;
@@ -18,15 +19,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Temporary reservations of places (US-23, design D5). */
+/** Temporary reservations of places (US-23, design D5; cancellation from US-25). */
 @RestController
 @RequestMapping("/api/inventario/reservas")
 class ReservaController {
 
   private final ReservaService reservaService;
+  private final CancelamentoReservaService cancelamentoService;
 
-  ReservaController(ReservaService reservaService) {
+  ReservaController(ReservaService reservaService, CancelamentoReservaService cancelamentoService) {
     this.reservaService = reservaService;
+    this.cancelamentoService = cancelamentoService;
   }
 
   @PostMapping
@@ -40,6 +43,12 @@ class ReservaController {
   @GetMapping("/{reservaId}")
   ReservaResponse find(@AuthenticationPrincipal Jwt token, @PathVariable UUID reservaId) {
     return ReservaResponse.of(reservaService.find(reservaId, Tokens.userId(token)));
+  }
+
+  /** The owner gives up an open reservation (US-25, design D1). */
+  @PostMapping("/{reservaId}/cancelamento")
+  ReservaResponse cancel(@AuthenticationPrincipal Jwt token, @PathVariable UUID reservaId) {
+    return ReservaResponse.of(cancelamentoService.cancel(reservaId, Tokens.userId(token)));
   }
 
   /** Body of {@code POST /api/inventario/reservas}. */
