@@ -18,8 +18,10 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Validates the Keycloak JWT and turns each realm role into a {@code ROLE_} authority. Public: the
- * catalog, the images and the health check. The organizer routes require {@code ORGANIZADOR}. Rules
- * for the other services come with US-14.
+ * catalog, the images and the health check. The role prefixes of US-14 apply: {@code admin/**}
+ * requires {@code ADMIN}, {@code organizador/**} requires {@code ORGANIZADOR} and {@code
+ * operador/**} requires {@code OPERADOR}, with no role standing in for another; any other route
+ * takes a valid token of any role.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -35,8 +37,12 @@ class SecurityConfig {
                         "/api/inventario/catalogo/**",
                         "/api/inventario/imagens/**")
                     .permitAll()
+                    .requestMatchers("/api/inventario/admin/**")
+                    .hasRole("ADMIN")
                     .requestMatchers("/api/inventario/organizador/**")
                     .hasRole("ORGANIZADOR")
+                    .requestMatchers("/api/inventario/operador/**")
+                    .hasRole("OPERADOR")
                     .anyRequest()
                     .authenticated())
         .oauth2ResourceServer(

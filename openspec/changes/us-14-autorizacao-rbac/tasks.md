@@ -9,9 +9,9 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 2. Inventário (US-14.3 e US-14.5)
 
-- [ ] 2.1 Acrescentar ao `SecurityConfig` do Inventário as regras `/api/inventario/admin/**` → `ADMIN` e `/api/inventario/operador/**` → `OPERADOR` (D1) e atualizar o Javadoc. Verificar com `AuthorizationIT` (tarefa 2.2)
-- [ ] 2.2 Criar `AuthorizationIT` no Inventário com a matriz: sem token e tokens rejeitados `401`; papel insuficiente `403` em `admin/`, `organizador/` e `operador/` (inclusive `ADMIN` em `operador/` e token sem papéis); papel certo passa; rota sem prefixo aceita `CLIENTE`; saúde e catálogo sem token `200`
-- [ ] 2.3 Criar `PropriedadeEventoIT` (D5): um intruso `ORGANIZADOR` chama `PUT` do evento, `/publicar`, `/encerrar`, `/cancelar`, `/imagem` (multipart válido), `PUT /mapa` e `POST`/`PUT`/`DELETE` de lote de um evento alheio e recebe `404` em todas, com evento, mapa e lotes intactos. Verificar com `./mvnw -B spotless:check checkstyle:check verify` no Inventário
+- [x] 2.1 Acrescentar ao `SecurityConfig` do Inventário as regras `/api/inventario/admin/**` → `ADMIN` e `/api/inventario/operador/**` → `OPERADOR` (D1) e atualizar o Javadoc. Verificar com `AuthorizationIT` (tarefa 2.2)
+- [x] 2.2 Criar `AuthorizationIT` no Inventário com a matriz: sem token e tokens rejeitados `401`; papel insuficiente `403` em `admin/`, `organizador/` e `operador/` (inclusive `ADMIN` em `operador/` e token sem papéis); papel certo passa; rota sem prefixo aceita `CLIENTE`; saúde e catálogo sem token `200`
+- [x] 2.3 Criar `PropriedadeEventoIT` (D5): um intruso `ORGANIZADOR` chama `PUT` do evento, `/publicar`, `/encerrar`, `/cancelar`, `/imagem` (multipart válido), `PUT /mapa` e `POST`/`PUT`/`DELETE` de lote de um evento alheio e recebe `404` em todas, com evento, mapa e lotes intactos. Verificar com `./mvnw -B spotless:check checkstyle:check verify` no Inventário
 
 ## 3. Checkout, Emissão e Telemetria (US-14.1, US-14.3 e US-14.5)
 
