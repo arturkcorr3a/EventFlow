@@ -31,6 +31,7 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
 | `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Endereço do broker Kafka para publicação da navegação (`acks=1`) e consumo dos 5 tópicos (US-41) |
+| `PROMETHEUS_URL` | Não | `http://localhost:9090` | Endereço da API HTTP do Prometheus consultada pelo painel operacional (US-44) |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
@@ -64,6 +65,11 @@ Papel insuficiente recebe `403`, e nenhum papel substitui outro. Além de `/actu
 
 - **API REST de consulta (`OrganizadorMetricasController`):** exige papel `ORGANIZADOR`. `GET /api/telemetria/organizador/eventos` lista apenas os eventos de `evento_ref` cujo `organizador_usuario_id` é igual ao `sub` do JWT. `GET /api/telemetria/organizador/eventos/{eventoId}/metricas` (com `de` e `ate` opcionais em ISO 8601; padrão das últimas 24 h) devolve `acumulado` (`visitas`, `ingressosVendidos`, `receita`, `reservasCriadas`, `reservasExpiradas`, `reservasCanceladas`, `pedidosPagos`, `taxaConversao`, `ocupacaoSetores`) e a série `janelas` ordenada por `janelaInicio`. Retorna `400` para período inválido e `404` quando o evento não existe ou pertence a outro Organizador.
 - **Isolamento e autenticação no WebSocket:** `SecurityConfig` aceita o JWT via query `?access_token=<jwt>` apenas em rotas terminadas em `/ws` (além de `Authorization: Bearer`), e `WebSocketMetricaBroadcaster` valida que o `eventoId` pertence ao `sub` autenticado — encerrando a conexão com `POLICY_VIOLATION` (`1008`) caso contrário.
+
+## Painel operacional da plataforma (US-44)
+
+- **Métricas Prometheus (`/actuator/prometheus`):** exposto nos cinco serviços e no gateway com tag `application` e histogramas HTTP para latência p95; `inventario`, `checkout` e `emissao` também expõem `eventflow_outbox_pending`.
+- **API operacional (`OperacionalController`):** `GET /api/telemetria/operador/painel` (exige `OPERADOR`) e `GET /api/telemetria/admin/painel` (exige `ADMIN`), aceitando `janelaMinutos` (`15`, `30` ou `60`, padrão `15`). Consulta o Prometheus (`PROMETHEUS_URL`) para consolidar vazão, latência p95, taxa de erros, lag dos consumidores Kafka, Outbox pendente, mensagens na DLQ, saúde por serviço e lag por tópico/grupo com degradação graciosa (`fonteDisponivel: false`) se o Prometheus estiver fora do ar.
 
 ## Executar localmente
 
