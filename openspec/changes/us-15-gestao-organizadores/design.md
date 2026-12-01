@@ -71,11 +71,11 @@ Para aprovar ou suspender:
 
 1. Lê a solicitação e calcula a transição no `domain` (`409` se não for permitida, `404` se não existir).
 2. Altera o papel no Keycloak (atribui ou remove `ORGANIZADOR` do `keycloak_id` do responsável). Se falhar, responde `503 PROVEDOR_INDISPONIVEL` e nada foi gravado.
-3. Grava com `UPDATE organizador SET estado = :novo, decidido_em = :agora WHERE id = :id AND estado = :anterior`. Se nenhuma linha mudar (outra decisão foi gravada entre os passos 1 e 3) ou a gravação lançar erro, aplica a operação inversa no Keycloak (compensação) e responde `409 TRANSICAO_INVALIDA` (concorrência) ou propaga o erro (`500`).
+3. Grava com `UPDATE organizador SET estado = :novo, decidido_em = :agora WHERE id = :id AND estado = :anterior`. Se nenhuma linha mudar (outra decisão foi gravada entre os passos 1 e 3) ou a gravação lançar erro, faz a compensação: relê o estado gravado e ajusta o papel a ele (atribui se `APROVADO`, remove nos demais). Se nem a releitura funcionar, devolve o papel ao que era antes da decisão. Depois responde `409 TRANSICAO_INVALIDA` (concorrência) ou propaga o erro (`500`).
 
 As operações de papel do Keycloak são idempotentes: atribuir um papel que o usuário já tem, ou remover um que ele não tem, responde `204`. Por isso, repetir uma decisão que falhou converge. Se a compensação também falhar, o IAM registra um `ERROR` com o id da solicitação e o papel esperado. O Admin corrige repetindo a ação que reflete o estado gravado. A divergência fica a favor do estado gravado, que é o que a tela mostra.
 
-Com decisões concorrentes (aprovar e suspender a mesma pendente), só um `UPDATE` condicional vence. O perdedor desfaz a sua operação no Keycloak. A compensação do perdedor só acontece depois que o `UPDATE` dele falhou, ou seja, depois que o vencedor já alterou o papel e gravou. Ela é, portanto, a última operação sobre o papel, e o inverso da operação do perdedor é a operação do vencedor. Em qualquer intercalação, o papel final corresponde ao estado gravado.
+Com decisões concorrentes (aprovar e suspender a mesma pendente), só um `UPDATE` condicional vence. A compensação do perdedor só acontece depois que o `UPDATE` dele falhou, ou seja, depois que o vencedor já alterou o papel e gravou. Ela é, portanto, a última operação sobre o papel, e ajusta o papel ao estado do vencedor. Em qualquer intercalação, o papel final corresponde ao estado gravado. Ajustar ao estado gravado, em vez de aplicar a operação inversa, também cobre o caso de suspender uma pendente: o inverso de "remover" seria "atribuir", o que daria o papel a quem nunca foi aprovado.
 
 *Alternativas descartadas:*
 
