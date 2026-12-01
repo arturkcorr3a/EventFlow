@@ -68,6 +68,10 @@ O SDK `src/api/telemetria.ts` mantém um `sessaoId` em `sessionStorage`, enfilei
 
 `/admin/auditoria` (`src/pages/admin/AuditoriaPage.tsx`) consulta `GET /api/iam/admin/auditoria` com `authRequest` e mostra os registros numa tabela paginada (data e hora, tipo em português, usuário, IP e um resumo dos detalhes), do mais recente para o mais antigo. Os filtros são usuário (e-mail ou identificador), tipo e período; as datas são dias no fuso do navegador, e o dia final entra na busca (a SPA envia `ate` como o início do dia seguinte). A montagem da consulta e os rótulos ficam em `src/api/auditoria.ts`. A página não olha os papéis do usuário: quem não é Admin recebe `403` da API e vê "Acesso restrito a administradores." (guarda de rotas e menu por papel são da US-14).
 
+## Painel operacional (US-44)
+
+`/operador` (papel `OPERADOR`, chamando `GET /api/telemetria/operador/painel`) e `/admin/operacional` (papel `ADMIN`, linkado em `/admin`, chamando `GET /api/telemetria/admin/painel`) renderizam `src/pages/operador/OperadorDashboardPage.tsx` (cliente em `src/api/painelOperacional.ts`) com atualização automática a cada 5 s, seletor de janela (15/30/60 min), indicadores de vazão, latência p95, taxa de erros, lag Kafka, Outbox e DLQ, gráficos de barras e tabelas de saúde dos serviços e lag por consumidor.
+
 ## Telas do Organizador
 
 | Rota | Página | O que faz |

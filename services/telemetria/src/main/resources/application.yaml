@@ -37,6 +37,8 @@ spring:
 
 eventflow:
   telemetria:
+    prometheus:
+      url: ${PROMETHEUS_URL:http://localhost:9090}
     kafka:
       retry:
         initial-interval-ms: 1000
@@ -50,10 +52,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:

@@ -10,8 +10,8 @@ import {
   AdminPage,
   IngressosPage,
   NotFoundPage,
-  OperadorDashboardPage,
 } from '../pages/pages'
+import { OperadorDashboardPage } from '../pages/operador/OperadorDashboardPage'
 import { EventoFormPage } from '../pages/organizador/EventoFormPage'
 import { EventosPage } from '../pages/organizador/EventosPage'
 import { LotesPage } from '../pages/organizador/LotesPage'
@@ -41,11 +41,12 @@ export const routes: RouteObject[] = [
       { path: '/organizador/eventos/:eventoId', element: <EventoFormPage /> },
       { path: '/organizador/eventos/:eventoId/mapa', element: <MapaPage /> },
       { path: '/organizador/eventos/:eventoId/lotes', element: <LotesPage /> },
-      { path: '/operador', element: <OperadorDashboardPage /> },
+      { path: '/operador', element: <OperadorDashboardPage perfil="operador" /> },
       { path: '/admin/organizadores', element: <OrganizadoresPage /> },
       { path: '/admin/usuarios', element: <UsuariosPage /> },
       { path: '/admin', element: <AdminPage /> },
       { path: '/admin/auditoria', element: <AuditoriaPage /> },
+      { path: '/admin/operacional', element: <OperadorDashboardPage perfil="admin" /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

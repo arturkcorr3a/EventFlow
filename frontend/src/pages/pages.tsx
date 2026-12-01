@@ -5,11 +5,7 @@ export function IngressosPage() {
   return <PlaceholderPage title="Meus ingressos" />
 }
 
-export function OperadorDashboardPage() {
-  return <PlaceholderPage title="Painel do operador" />
-}
-
-/** Hub of the administration areas; each one comes with its story (US-15, US-17). */
+/** Hub of the administration areas; each one comes with its story (US-15, US-17, US-44). */
 export function AdminPage() {
   return (
     <section>
@@ -23,6 +19,9 @@ export function AdminPage() {
         </li>
         <li>
           <Link to="/admin/auditoria">Auditoria de credenciais</Link>
+        </li>
+        <li>
+          <Link to="/admin/operacional">Painel operacional</Link>
         </li>
       </ul>
     </section>

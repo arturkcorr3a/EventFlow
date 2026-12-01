@@ -296,8 +296,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/telemetria_db
       DB_USER: telemetria
       DB_PASSWORD: ${TELEMETRIA_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: navigation publisher and consumers (US-41, US-42).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PROMETHEUS_URL: http://prometheus:9090
     ports:
       - "8085:8085"
     depends_on:
@@ -348,9 +348,72 @@ services:
       gateway:
         condition: service_healthy
 
+  # --- Observability (US-44) -------------------------------------------------
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    command:
+      - --kafka.server=kafka:9092
+    ports:
+      - "9308:9308"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9308/metrics | grep -q kafka_brokers"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/ready | grep -q Ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+    depends_on:
+      kafka-exporter:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/painel-operacional.json
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health | grep -q ok"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:
   kafka-data:
   ingressos-pdf:
   evento-imagens:
+  prometheus-data:
+  grafana-data:
