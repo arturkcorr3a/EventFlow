@@ -101,7 +101,7 @@ O Cliente reserva assentos de setores numerados e lugares de setores de pista de
 
 | Rota | Quem | O que faz |
 |---|---|---|
-| `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`): `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
+| `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`), no máximo 10 lugares no total: `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
 | `GET /api/inventario/reservas/{id}` | Dono da reserva | Consulta a reserva |
 
 Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCONTRADO` ou `RESERVA_NAO_ENCONTRADA`, `403` `RESERVA_DE_OUTRO_USUARIO`, `422` `RESERVA_RECUSADA` (evento fora de venda ou lugar de outro evento) e `409` `LUGARES_INDISPONIVEIS` com `assentosEmConflito` e `setoresSemDisponibilidade`.

@@ -2,13 +2,13 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../api/client'
 import type { Lote } from '../../api/lotes'
-import { createTestAuth, signIn } from '../../test/auth'
+import { ANA_ACCESS_TOKEN, createTestAuth } from '../../test/auth'
 import { renderApp } from '../../test/render'
 
 const SETOR = { id: 's1', nome: 'Pista', tipo: 'PISTA', capacidade: 500, filas: [] }
 const MAPA = { setores: [SETOR] }
 const BASE = '/api/inventario/organizador/eventos/ev-1'
-const AUTH = { headers: { Authorization: 'Bearer access-token-of-ana' } }
+const AUTH = { headers: { Authorization: `Bearer ${ANA_ACCESS_TOKEN}` } }
 
 function lote(nome: string, situacao: Lote['situacao'], disponivel = 100): Lote {
   return {
@@ -40,9 +40,8 @@ function serve(lotes: Lote[]) {
 }
 
 async function signedIn() {
-  const auth = createTestAuth()
-  await signIn(auth.userManager)
-  return auth
+  // The browser has a session cookie: the SPA restores the session on load.
+  return createTestAuth({ session: true })
 }
 
 afterEach(() => {

@@ -1,36 +1,49 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { User } from 'oidc-client-ts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTestAuth } from '../test/auth'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { VALID_CODE, callsTo, createTestAuth } from '../test/auth'
+import type { TestAuth } from '../test/auth'
 import { renderApp } from '../test/render'
+
+/** Starts a real login from the given page and returns the state the provider will send back. */
+async function startLogin(auth: TestAuth, page: string): Promise<string> {
+  renderApp(page, auth)
+  fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
+  await waitFor(() => expect(auth.redirects).toHaveLength(1))
+  cleanup()
+  return new URL(auth.redirects[0]).searchParams.get('state')!
+}
 
 /** The browser arrives at the callback with these query parameters. */
 function arriveAtCallback(query: string) {
   window.history.replaceState({}, '', `/auth/callback?${query}`)
 }
 
-/** What the token exchange would return for a login started at returnTo. */
-function userFromCallback(returnTo: unknown): User {
-  return new User({
-    access_token: 'access-token-of-ana',
-    token_type: 'Bearer',
-    profile: { sub: 'ana', iss: 'issuer', aud: 'eventflow-spa', exp: 0, iat: 0, name: 'Ana Souza' },
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-    userState: { returnTo },
-  })
-}
-
 afterEach(() => {
   window.history.replaceState({}, '', '/')
-  vi.unstubAllGlobals()
 })
 
 describe('Login callback', () => {
+  it('hands the code and verifier to the IAM, never to the token endpoint', async () => {
+    const auth = createTestAuth()
+    const state = await startLogin(auth, '/login')
+    arriveAtCallback(`code=${VALID_CODE}&state=${state}`)
+
+    renderApp('/auth/callback', auth)
+
+    await waitFor(() => expect(callsTo(auth.iam, 'POST', '/api/iam/sessao')).toHaveLength(1))
+    const call = callsTo(auth.iam, 'POST', '/api/iam/sessao')[0]
+    const body = JSON.parse(String(call.init.body))
+    expect(body.code).toBe(VALID_CODE)
+    expect(body.codeVerifier).toMatch(/^[A-Za-z0-9_-]{43,128}$/)
+    expect(body.redirectUri).toBe('http://localhost:5173/auth/callback')
+    expect(call.init.credentials).toBe('include')
+    expect(auth.iam.calls.every((c) => c.path.startsWith('/api/iam/sessao'))).toBe(true)
+  })
+
   it('after a successful login, goes back to the page where it started', async () => {
     const auth = createTestAuth()
-    vi.spyOn(auth.userManager, 'signinRedirectCallback').mockResolvedValue(
-      userFromCallback('/perfil'),
-    )
+    const state = await startLogin(auth, '/perfil')
+    arriveAtCallback(`code=${VALID_CODE}&state=${state}`)
 
     const { router } = renderApp('/auth/callback', auth)
 
@@ -43,22 +56,18 @@ describe('Login callback', () => {
 
   it('a login started on the login page itself ends at the catalog', async () => {
     const auth = createTestAuth()
-    vi.spyOn(auth.userManager, 'signinRedirectCallback').mockResolvedValue(
-      userFromCallback('/login'),
-    )
+    const state = await startLogin(auth, '/login')
+    arriveAtCallback(`code=${VALID_CODE}&state=${state}`)
 
     const { router } = renderApp('/auth/callback', auth)
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(await screen.findByRole('link', { name: 'Ana Souza' })).toBeInTheDocument()
   })
 
   it('an error from the provider shows the failure message and keeps the user out', async () => {
-    // Start a real login, so that the state of the callback is known to the SPA.
     const auth = createTestAuth()
-    renderApp('/login', auth)
-    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-    await waitFor(() => expect(auth.redirects).toHaveLength(1))
-    const state = new URL(auth.redirects[0]).searchParams.get('state')
+    const state = await startLogin(auth, '/login')
     arriveAtCallback(`error=access_denied&state=${state}`)
 
     const { router } = renderApp('/auth/callback', auth)
@@ -67,19 +76,28 @@ describe('Login callback', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível entrar. Tente novamente.',
     )
-    expect(await auth.userManager.getUser()).toBeNull()
+    expect(callsTo(auth.iam, 'POST', '/api/iam/sessao')).toHaveLength(0)
+    expect(auth.iam.sessionActive).toBe(false)
   })
 
-  it('an unknown state is not exchanged for tokens', async () => {
-    const fetchSpy = vi.fn()
-    vi.stubGlobal('fetch', fetchSpy)
-    arriveAtCallback('code=abc&state=not-started-in-this-tab')
+  it('an unknown state is not handed to the IAM', async () => {
+    arriveAtCallback(`code=${VALID_CODE}&state=not-started-in-this-tab`)
 
-    const { router, userManager } = renderApp('/auth/callback')
+    const { router, iam } = renderApp('/auth/callback')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar.')
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(await userManager.getUser()).toBeNull()
+    expect(callsTo(iam, 'POST', '/api/iam/sessao')).toHaveLength(0)
+  })
+
+  it('a code refused by the IAM shows the failure message', async () => {
+    const auth = createTestAuth()
+    const state = await startLogin(auth, '/login')
+    arriveAtCallback(`code=used-code&state=${state}`)
+
+    const { router } = renderApp('/auth/callback', auth)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar.')
   })
 })

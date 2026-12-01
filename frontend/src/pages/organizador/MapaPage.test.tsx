@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../api/client'
 import type { SetorDoMapa } from '../../api/mapa'
-import { createTestAuth, signIn } from '../../test/auth'
+import { ANA_ACCESS_TOKEN, createTestAuth } from '../../test/auth'
 import { renderApp } from '../../test/render'
 
 const PISTA: SetorDoMapa = { id: 's1', nome: 'Pista', tipo: 'PISTA', capacidade: 500, filas: [] }
@@ -19,9 +19,8 @@ const PLATEIA: SetorDoMapa = {
 const URL = '/api/inventario/organizador/eventos/ev-1/mapa'
 
 async function signedIn() {
-  const auth = createTestAuth()
-  await signIn(auth.userManager)
-  return auth
+  // The browser has a session cookie: the SPA restores the session on load.
+  return createTestAuth({ session: true })
 }
 
 afterEach(() => {
@@ -49,7 +48,7 @@ describe('Seat map page', () => {
     expect(screen.getByLabelText('Assentos por fila do setor 2')).toHaveValue(4)
     expect(screen.getByText('Assentos: 8')).toBeInTheDocument()
     expect(request).toHaveBeenCalledWith(URL, {
-      headers: { Authorization: 'Bearer access-token-of-ana' },
+      headers: { Authorization: `Bearer ${ANA_ACCESS_TOKEN}` },
     })
   })
 
@@ -75,7 +74,7 @@ describe('Seat map page', () => {
       body: {
         setores: [{ nome: 'Plateia', tipo: 'NUMERADO', grade: { filas: 5, assentosPorFila: 10 } }],
       },
-      headers: { Authorization: 'Bearer access-token-of-ana' },
+      headers: { Authorization: `Bearer ${ANA_ACCESS_TOKEN}` },
     })
   })
 
