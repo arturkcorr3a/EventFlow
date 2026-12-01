@@ -103,8 +103,9 @@ O Cliente reserva assentos de setores numerados e lugares de setores de pista de
 |---|---|---|
 | `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`): `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
 | `GET /api/inventario/reservas/{id}` | Dono da reserva | Consulta a reserva |
+| `POST /api/inventario/reservas/{id}/cancelamento` | Dono da reserva | Desiste de uma reserva `ATIVA` no prazo: `200` com a reserva `CANCELADA`, assentos e lotes devolvidos, `reservation.cancelled` na outbox e o catálogo invalidado, tudo numa transação (US-25) |
 
-Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCONTRADO` ou `RESERVA_NAO_ENCONTRADA`, `403` `RESERVA_DE_OUTRO_USUARIO`, `422` `RESERVA_RECUSADA` (evento fora de venda ou lugar de outro evento) e `409` `LUGARES_INDISPONIVEIS` com `assentosEmConflito` e `setoresSemDisponibilidade`.
+Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCONTRADO` ou `RESERVA_NAO_ENCONTRADA`, `403` `RESERVA_DE_OUTRO_USUARIO`, `422` `RESERVA_RECUSADA` (evento fora de venda ou lugar de outro evento), `409` `LUGARES_INDISPONIVEIS` com `assentosEmConflito` e `setoresSemDisponibilidade` e `409` `RESERVA_ENCERRADA` ao cancelar uma reserva paga, expirada, já cancelada ou vencida.
 
 **Zero sobre-venda.** Os assentos são travados com `FOR UPDATE SKIP LOCKED` (quem disputa um assento já travado recebe `409` na hora, sem esperar) e só passam de `LIVRE` a `RESERVADO` por escrita condicional; os lotes são travados em ordem de `id` e decrementados sem ficar negativos. Cada lugar recebe o preço do lote vigente (`LoteVigente`, US-20); se ele esgota no meio da reserva, os lugares restantes vão para o lote liberado. A reserva grava `reservation.created` na `outbox` na mesma transação, o `OutboxRelay` a publica em `inventario.reservas`, e o cache do catálogo é invalidado depois do commit.
 
