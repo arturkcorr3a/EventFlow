@@ -13,7 +13,7 @@ Critérios de aceitação da história:
 
 ## What Changes
 
-- **Tabelas `reserva` e `reserva_item`** (migração `V6`) conforme o [modelo de dados](../../../docs/modelo-dados-conceitual.md) §5, referenciando `evento`, `setor`, `lote` e `assento` das US-18 a US-20.
+- **Tabelas `reserva` e `reserva_item`** (migração `V6`) conforme o [modelo de dados](../../../../docs/modelo-dados-conceitual.md) §5, referenciando `evento`, `setor`, `lote` e `assento` das US-18 a US-20.
 - **Rota `POST /api/inventario/reservas`** (exige JWT): recebe o evento, os assentos de setores numerados e as quantidades de setores de pista; cria a reserva `ATIVA` com `expira_em = criada_em + 10 min` numa única transação, ou devolve `409` com os assentos e setores em conflito sem gravar nada.
 - **Rota `GET /api/inventario/reservas/{id}`**: o dono consulta a própria reserva (usada pela SPA a partir da US-24).
 - **Travamento dos lugares:** assentos com `FOR UPDATE SKIP LOCKED` e escrita condicional de `LIVRE` a `RESERVADO`; lotes travados e decrementados sem ficar negativos (`assento.estado` e `lote.quantidade_disponivel`, que as US-19 e US-20 já deixaram para as reservas).

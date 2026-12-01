@@ -90,7 +90,7 @@ O cliente da reserva é o `sub` do JWT. Como no IAM, um `sub` que não é UUID r
 
 ### D6. `reservation.created` pela outbox da US-18
 
-O caso de uso chama `OutboxRepository.registrar(new NovaMensagem("RESERVA", reservaId, "reservation.created", payload), agora)` na mesma transação da reserva. O `payload` segue a [estrutura de mensageria](../../../docs/estrutura-mensageria-kafka.md) §5.2 (`reservaId`, `eventoId`, `clienteId`, `estado`, `criadaEm`, `expiraEm`, `encerradaEm` e `itens[]`), montado por `ReservaEventPayload`, que as US-24 e US-25 reaproveitam para `reservation.expired` e `reservation.cancelled`.
+O caso de uso chama `OutboxRepository.registrar(new NovaMensagem("RESERVA", reservaId, "reservation.created", payload), agora)` na mesma transação da reserva. O `payload` segue a [estrutura de mensageria](../../../../docs/estrutura-mensageria-kafka.md) §5.2 (`reservaId`, `eventoId`, `clienteId`, `estado`, `criadaEm`, `expiraEm`, `encerradaEm` e `itens[]`), montado por `ReservaEventPayload`, que as US-24 e US-25 reaproveitam para `reservation.expired` e `reservation.cancelled`.
 
 O relay e o publicador da US-18 não mudam, exceto o mapa de tópicos do `KafkaPublicadorMensagens`, que ganha `RESERVA` → `inventario.reservas` (decisão 1 da estrutura de mensageria: um tópico por agregado).
 
