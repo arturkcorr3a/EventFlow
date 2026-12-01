@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Layout comum
-A SPA DEVE (MUST) renderizar todas as páginas dentro de um layout comum com cabeçalho contendo o nome EventFlow e links de navegação. Os links "Catálogo" e "Meus ingressos" aparecem sempre; "Organizador" e "Meus eventos" só para quem tem o papel `ORGANIZADOR`, "Operador" só para `OPERADOR` e "Administração" só para `ADMIN`. O último link do cabeçalho é "Entrar" (para `/login`) quando não há usuário autenticado e o nome do usuário (para `/perfil`) quando há, seguido do botão "Sair". A troca de página por esses links NÃO DEVE recarregar o documento.
+A SPA DEVE (MUST) renderizar todas as páginas dentro de um layout comum com cabeçalho contendo o nome EventFlow e só os links de navegação que os papéis do usuário permitem usar. O último link é "Entrar" (para `/login`) sem usuário autenticado e o nome do usuário (para `/perfil`) com ele, seguido do botão "Sair". A troca de página por esses links NÃO DEVE recarregar o documento.
 
 #### Scenario: Layout presente em todas as páginas
 - **QUANDO** o usuário abre qualquer rota da SPA
