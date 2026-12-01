@@ -129,6 +129,8 @@ class EventoApiIT {
                     + jwksServer.getAddress().getPort()
                     + "/certs",
                 "--KAFKA_BOOTSTRAP_SERVERS=" + KAFKA.getBootstrapServers(),
+                "--REDIS_HOST=localhost",
+                "--REDIS_PORT=1",
                 "--IMAGENS_DIR=" + imagesDir,
                 "--outbox.relay.interval-ms=200");
     jdbc = service.getBean(JdbcClient.class);

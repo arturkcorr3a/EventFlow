@@ -22,14 +22,20 @@ public class MapaService {
   private final EventoRepository eventos;
   private final MapaRepository mapas;
   private final LoteRepository lotes;
+  private final CatalogoInvalidador catalogo;
   private final Clock clock;
 
   /** Creates the use cases over their ports. */
   public MapaService(
-      EventoRepository eventos, MapaRepository mapas, LoteRepository lotes, Clock clock) {
+      EventoRepository eventos,
+      MapaRepository mapas,
+      LoteRepository lotes,
+      Clock clock,
+      CatalogoInvalidador catalogo) {
     this.eventos = eventos;
     this.mapas = mapas;
     this.lotes = lotes;
+    this.catalogo = catalogo;
     this.clock = clock;
   }
 
@@ -56,6 +62,7 @@ public class MapaService {
     }
     respeitarLotes(eventoId, atual, novo);
     mapas.aplicar(eventoId, atual, novo);
+    catalogo.invalidar();
     return mapas.resumo(eventoId);
   }
 

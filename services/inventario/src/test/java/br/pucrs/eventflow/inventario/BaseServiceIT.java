@@ -153,6 +153,8 @@ class BaseServiceIT {
     args.add(
         "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs");
     args.add("--KAFKA_BOOTSTRAP_SERVERS=localhost:9094");
+    args.add("--REDIS_HOST=localhost");
+    args.add("--REDIS_PORT=1");
     args.add("--IMAGENS_DIR=" + System.getProperty("java.io.tmpdir") + "/inventario-base-it");
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
