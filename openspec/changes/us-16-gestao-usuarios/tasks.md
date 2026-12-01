@@ -4,7 +4,7 @@ Os grupos 1 a 3 correspondem ao item US-16.1 do checklist do cartão no Trello (
 
 ## 1. Token comum da Admin API (refatoração)
 
-- [ ] 1.1 Extrair `keycloak/KeycloakAdminToken` (D7) e fazer `KeycloakEventSource` e `KeycloakRoleAdmin` usá-lo, mantendo os construtores com texto usados pelos testes. Verificar com `KeycloakAdminTokenTest` (client credentials com `kc-admin-api`, cache até 30 s antes de expirar, `forget`, segredo ausente, recusa, resposta sem token) e com `KeycloakRoleAdminTest`, `KeycloakEventSourceTest` e `ArchitectureTest` passando sem mudança (`./mvnw test`)
+- [x] 1.1 Extrair `keycloak/KeycloakAdminToken` (D7) e fazer `KeycloakEventSource` e `KeycloakRoleAdmin` usá-lo, mantendo os construtores com texto usados pelos testes. Verificar com `KeycloakAdminTokenTest` (client credentials com `kc-admin-api`, cache até 30 s antes de expirar, `forget`, segredo ausente, recusa, resposta sem token) e com `KeycloakRoleAdminTest`, `KeycloakEventSourceTest` e `ArchitectureTest` passando sem mudança (`./mvnw test`)
 
 ## 2. Regras de domínio e casos de uso (US-16.1)
 
