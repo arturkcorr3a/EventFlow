@@ -30,7 +30,7 @@ A SPA DEVE (MUST) exibir uma página "Página não encontrada", dentro do layout
 - **E** a página tem um link para `/`
 
 ### Requirement: Layout comum
-A SPA DEVE (MUST) renderizar todas as páginas dentro de um layout comum com cabeçalho contendo o nome EventFlow e links de navegação para as rotas iniciais. O último link do cabeçalho é "Entrar" (para `/login`) quando não há usuário autenticado e o nome do usuário (para `/perfil`) quando há. A troca de página por esses links NÃO DEVE recarregar o documento.
+A SPA DEVE (MUST) renderizar todas as páginas dentro de um layout comum com cabeçalho contendo o nome EventFlow e links de navegação para as rotas iniciais. O último link do cabeçalho é "Entrar" (para `/login`) quando não há usuário autenticado e o nome do usuário (para `/perfil`) quando há, seguido do botão "Sair". A troca de página por esses links NÃO DEVE recarregar o documento.
 
 #### Scenario: Layout presente em todas as páginas
 - **QUANDO** o usuário abre qualquer rota da SPA
@@ -44,10 +44,12 @@ A SPA DEVE (MUST) renderizar todas as páginas dentro de um layout comum com cab
 #### Scenario: Cabeçalho sem usuário autenticado
 - **QUANDO** não há usuário autenticado na aba
 - **ENTÃO** o cabeçalho exibe o link "Entrar" apontando para `/login`
+- **E** não exibe o botão "Sair"
 
 #### Scenario: Cabeçalho com usuário autenticado
 - **QUANDO** a usuária "Ana Souza" está autenticada na aba
 - **ENTÃO** o cabeçalho exibe o link "Ana Souza" apontando para `/perfil` no lugar do link "Entrar"
+- **E** exibe o botão "Sair"
 
 ### Requirement: Cliente HTTP para o gateway
 A SPA DEVE (MUST) fazer suas chamadas de API por um cliente HTTP único que prefixa os caminhos com a URL base do gateway definida na configuração de build, envia e recebe JSON e aceita cabeçalhos adicionais por chamada, como `Authorization` e `Idempotency-Key`.
