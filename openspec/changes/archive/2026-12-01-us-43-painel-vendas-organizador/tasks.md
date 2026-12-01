@@ -20,4 +20,4 @@ Os grupos seguem os itens do cartão da US-43 (US-43.1 a US-43.3).
 ## 4. Documentação e arquivamento
 
 - [x] 4.1 Atualizar `services/telemetria/README.md`, `frontend/README.md` e `docs/arquitetura-c4.md`
-- [ ] 4.2 Consolidar `openspec/specs/painel-organizador/spec.md` e arquivar `openspec/changes/us-43-painel-vendas-organizador/`
+- [x] 4.2 Consolidar `openspec/specs/painel-organizador/spec.md` e arquivar `openspec/changes/us-43-painel-vendas-organizador/`
