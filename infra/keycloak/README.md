@@ -26,6 +26,19 @@ E-mail inexistente, senha errada e conta travada exibem a mesma mensagem ("Nome 
 
 São os padrões do Keycloak, declarados para não depender da versão. A SPA não recebe o refresh token: o IAM troca o código de autorização, guarda o refresh token no Redis com TTL igual ao `refresh_expires_in` devolvido pelo Keycloak e renova o access token para a SPA ([`services/iam/README.md`](../../services/iam/README.md)).
 
+## Papel de organizador pela Admin API (US-15)
+
+O IAM atribui e remove o papel `ORGANIZADOR` quando o Admin aprova ou suspende uma produtora. Para isso, usa a service account do cliente confidencial `eventflow-iam` (client credentials, com o segredo `KEYCLOAK_IAM_CLIENT_SECRET`), que tem estes papéis do cliente `realm-management`:
+
+| Papel | Para quê |
+|---|---|
+| `manage-users` | Incluir e excluir papéis do realm nas contas (`/admin/realms/eventflow/users/{id}/role-mappings/realm`) |
+| `view-realm` | Ler a representação do papel (`/admin/realms/eventflow/roles/ORGANIZADOR`), que a inclusão e a exclusão exigem no corpo |
+| `view-users`, `query-users` | Consultar contas |
+| `view-events` | Ler os eventos do realm para a auditoria (US-17) |
+
+O `--import-realm` não altera um realm que já existe. Num Keycloak local criado antes desta mudança, dê `view-realm` à service account pelo console (Clients → `eventflow-iam` → Service account roles → Assign role → filtro por clientes → `realm-management` `view-realm`), ou recrie o ambiente com `docker compose down -v`, que apaga os dados locais. Sem `view-realm`, aprovar ou suspender responde `503`.
+
 ## Subir só o Keycloak
 
 Com o ambiente Docker Compose, `docker compose up -d --wait keycloak` sobe o Keycloak e o banco dele ([`infra/README.md`](../README.md#keycloak)). Para não depender de nada além do Docker, rode da raiz do repositório:
