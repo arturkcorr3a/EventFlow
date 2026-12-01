@@ -10,7 +10,7 @@ Os grupos seguem os itens do cartão da US-43 (US-43.1 a US-43.3).
 ## 2. Propriedade e token no WebSocket + Testcontainers (US-43.1, US-43.3)
 
 - [x] 2.1 Permitir `access_token` na query string apenas para rotas `*/ws` em `SecurityConfig`, verificar propriedade do evento em `WebSocketMetricaBroadcaster` (`POLICY_VIOLATION` para outro Organizador) e atualizar `AgregacaoMetricasIT`
-- [ ] 2.2 Criar `PainelOrganizadorIT` com PostgreSQL e Kafka reais cobrindo listagem restrita, consulta de métricas com filtros, `404` para outro Organizador, `403` para `CLIENTE` e WebSocket com `access_token` e rejeição de outro Organizador; rodar `./mvnw spotless:check checkstyle:check verify`
+- [x] 2.2 Criar `PainelOrganizadorIT` com PostgreSQL e Kafka reais cobrindo listagem restrita, consulta de métricas com filtros, `404` para outro Organizador, `403` para `CLIENTE` e WebSocket com `access_token` e rejeição de outro Organizador; rodar `./mvnw spotless:check checkstyle:check verify`
 
 ## 3. Painel do Organizador na SPA (US-43.2, US-43.3)
 
