@@ -14,7 +14,7 @@ Os grupos seguem os itens do cartão da US-44 (US-44.1 a US-44.3).
 
 ## 3. API do painel operacional na Telemetria (US-44.3)
 
-- [ ] 3.1 Criar modelo de domínio (`PainelOperacional`, `SaudeServico`, `LagConsumidor`, `PontoSerieOperacional`, `EstadoServico`, `TendenciaLag`) e caso de uso `PainelOperacionalService` + testes unitários
+- [x] 3.1 Criar modelo de domínio (`PainelOperacional`, `SaudeServico`, `LagConsumidor`, `PontoSerieOperacional`, `EstadoServico`, `TendenciaLag`) e caso de uso `PainelOperacionalService` + testes unitários
 - [ ] 3.2 Implementar `PrometheusMetricasClient` (consulta PromQL via `RestClient` com degradação graciosa) e `OperacionalController` (`GET /api/telemetria/operador/painel` e `GET /api/telemetria/admin/painel`)
 - [ ] 3.3 Criar testes unitários e `PainelOperacionalIT` (Testcontainers) cobrindo `/actuator/prometheus`, RBAC e degradação graciosa; validar com `./mvnw spotless:check checkstyle:check verify`
 
