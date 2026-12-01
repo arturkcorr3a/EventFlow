@@ -397,10 +397,11 @@ erDiagram
     }
     EVENTO_NAVEGACAO {
         uuid id PK
-        uuid evento_id FK
+        uuid evento_id "ref Inventário (sem FK física para evento_ref)"
         text sessao_id
         uuid cliente_id "ref IAM, vazio se anônimo"
         enum tipo "VISUALIZACAO_EVENTO, SELECAO_ASSENTO, INICIO_CHECKOUT"
+        uuid setor_id "opcional; preenchido em SELECAO_ASSENTO"
         timestamptz ocorrido_em
     }
     METRICA_JANELA {
@@ -556,6 +557,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
+| Ingestão na Telemetria (`EVENTO_REF`, `SETOR_REF`, `EVENTO_NAVEGACAO`, `EVENTO_PROCESSADO`) | Implementada na Telemetria (US-41): `V2__ingestao_telemetria.sql`, incluindo `setor_id` anulável em `evento_navegacao` e sem FK física para `evento_ref` devido à independência de ordem entre os tópicos Kafka |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 
