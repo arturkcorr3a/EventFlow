@@ -85,7 +85,9 @@ class AuthorizationIT {
                 "--KEYCLOAK_ISSUER_URI=" + ISSUER,
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:"
                     + jwksServer.getAddress().getPort()
-                    + "/certs");
+                    + "/certs",
+                "--KAFKA_BOOTSTRAP_SERVERS=localhost:1",
+                "--spring.kafka.listener.auto-startup=false");
   }
 
   @AfterAll
