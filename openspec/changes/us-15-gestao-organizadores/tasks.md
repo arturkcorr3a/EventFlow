@@ -5,7 +5,7 @@ Os grupos 1 a 4 correspondem aos itens do checklist `Tasks` do cartão no Trello
 ## 1. Entidade Organizador, CNPJ e banco (US-15.1)
 
 - [x] 1.1 Implementar em `domain` o `Cnpj` (normalização, formato alfanumérico, dígitos verificadores, todos iguais), o `EstadoOrganizador`, o `Organizador` com `solicitar`, `aprovar` e `suspender` (D1, D2) e as exceções `CnpjInvalidoException`, `SolicitacaoInvalidaException` (com os campos) e `TransicaoInvalidaException`. Verificar com `CnpjTest` e `OrganizadorTest` (cenários de "Validação do CNPJ", campos obrigatórios e a tabela de transições) e `./mvnw test` com `ArchitectureTest` verde
-- [ ] 1.2 Criar a `V3__organizador.sql` (D3), a porta `OrganizadorRepository` e o `JdbcOrganizadorRepository` (inserção que traduz as restrições únicas, busca por id e por usuário, gravação condicional por estado, listagem com filtro, ordem, paginação e junção com `usuario`). Atualizar a lista de migrações esperada no `BaseServiceIT`. Verificar com `OrganizadorPersistenceIT` (Testcontainers) e `./mvnw verify -Dit.test='OrganizadorPersistenceIT,BaseServiceIT'`
+- [x] 1.2 Criar a `V3__organizador.sql` (D3), a porta `OrganizadorRepository` e o `JdbcOrganizadorRepository` (inserção que traduz as restrições únicas, busca por id e por usuário, gravação condicional por estado, listagem com filtro, ordem, paginação e junção com `usuario`). Atualizar a lista de migrações esperada no `BaseServiceIT`. Verificar com `OrganizadorPersistenceIT` (Testcontainers) e `./mvnw verify -Dit.test='OrganizadorPersistenceIT,BaseServiceIT'`
 
 ## 2. Casos de uso e API (US-15.2)
 
