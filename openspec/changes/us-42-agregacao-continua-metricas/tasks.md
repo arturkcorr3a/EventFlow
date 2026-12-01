@@ -13,7 +13,7 @@ Os grupos seguem os itens do cartão da US-42 (US-42.1 a US-42.4). Comandos `./m
 ## 3. Agregação contínua e WebSocket (US-42.2, US-42.3)
 
 - [x] 3.1 Implementar `AgregadorMetricasService` (`application`, implementando `ManipuladorEventoDominio`) com mapeamento de todos os eventos para janelas de 1 minuto por *event time*, cálculo acumulado e disparo pós-commit (`afterCommit`) para `PublicadorAtualizacaoMetrica` + testes unitários
-- [ ] 3.2 Adicionar `spring-boot-starter-websocket`, implementar `WebSocketMetricaBroadcaster` e `WebSocketConfig` em `api` (`/api/telemetria/organizador/eventos/{eventoId}/ws`) com testes unitários
+- [x] 3.2 Adicionar `spring-boot-starter-websocket`, implementar `WebSocketMetricaBroadcaster` e `WebSocketConfig` em `api` (`/api/telemetria/organizador/eventos/{eventoId}/ws`) com testes unitários
 
 ## 4. Testes de integração (US-42.4)
 
