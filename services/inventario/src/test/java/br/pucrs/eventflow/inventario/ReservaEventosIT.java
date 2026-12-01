@@ -4,15 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.UUID;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -47,7 +42,8 @@ class ReservaEventosIT extends IntegrationTestSupport {
     assertThat(row.get("agregado_tipo")).isEqualTo("RESERVA");
     assertThat(row.get("tipo_evento")).isEqualTo("reservation.created");
 
-    ConsumerRecord<String, String> message = readMessage(reservaId.toString());
+    ConsumerRecord<String, String> message =
+        readMessage(reservaId.toString(), "reservation.created");
     JsonNode envelope = JSON.readTree(message.value());
     assertThat(envelope.path("eventId").asString()).isEqualTo(row.get("id").toString());
     assertThat(envelope.path("eventType").asString()).isEqualTo("reservation.created");
@@ -77,29 +73,5 @@ class ReservaEventosIT extends IntegrationTestSupport {
                 .param("id", reservaId)
                 .query(Boolean.class)
                 .single());
-  }
-
-  /** Reads the topic from the beginning until the message with this key arrives. */
-  private static ConsumerRecord<String, String> readMessage(String key) {
-    Properties config = new Properties();
-    config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-    config.put(ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID());
-    config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
-    config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
-    config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
-    try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
-      consumer.subscribe(List.of(TOPIC));
-      Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
-      List<String> seen = new ArrayList<>();
-      while (Instant.now().isBefore(deadline)) {
-        for (ConsumerRecord<String, String> message : consumer.poll(Duration.ofMillis(500))) {
-          if (key.equals(message.key())) {
-            return message;
-          }
-          seen.add(message.key());
-        }
-      }
-      throw new AssertionError("no message with key " + key + " in " + TOPIC + "; saw " + seen);
-    }
   }
 }

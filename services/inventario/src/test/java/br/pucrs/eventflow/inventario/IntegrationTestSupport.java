@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -17,6 +18,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,11 +27,16 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -57,6 +64,7 @@ abstract class IntegrationTestSupport {
   static final MutableClock CLOCK = new MutableClock(Instant.now().truncatedTo(ChronoUnit.MICROS));
 
   static final RSAKey REALM_KEY;
+  static final HttpServer JWKS;
   static final ConfigurableApplicationContext SERVICE;
   static final JdbcClient JDBC;
 
@@ -69,35 +77,40 @@ abstract class IntegrationTestSupport {
       KAFKA.start();
       createTopic();
       REALM_KEY = new RSAKeyGenerator(2048).keyID("realm-key").generate();
-      HttpServer jwks = jwksServer(REALM_KEY);
-      SERVICE =
-          new SpringApplicationBuilder(InventarioApplication.class)
-              .initializers(context -> context.getBeanFactory().registerSingleton("clock", CLOCK))
-              .run(
-                  "--DB_URL=" + PG.getJdbcUrl(),
-                  "--DB_USER=" + PG.getUsername(),
-                  "--DB_PASSWORD=" + PG.getPassword(),
-                  "--PORT=0",
-                  "--KEYCLOAK_ISSUER_URI=" + ISSUER,
-                  "--KEYCLOAK_JWK_SET_URI=http://localhost:"
-                      + jwks.getAddress().getPort()
-                      + "/certs",
-                  "--KAFKA_BOOTSTRAP_SERVERS=" + KAFKA.getBootstrapServers(),
-                  "--IMAGENS_DIR=" + Files.createTempDirectory("imagens"),
-                  // No Redis: the catalog cache (US-21) falls back to the database, as in
-                  // ApiTestKit.
-                  "--REDIS_HOST=localhost",
-                  "--REDIS_PORT=1",
-                  "--outbox.relay.interval-ms=100",
-                  // The service waits at most 5 s for a connection, so that the health check does
-                  // not hang with the database down. Hundreds of requests released at once can
-                  // queue longer than that for the 10 connections of the pool; these tests check
-                  // correctness under concurrency, not capacity (that is the load test of US-49).
-                  "--spring.datasource.hikari.connection-timeout=30000");
+      JWKS = jwksServer(REALM_KEY);
+      SERVICE = startService(CLOCK);
       JDBC = SERVICE.getBean(JdbcClient.class);
     } catch (Exception e) {
       throw new ExceptionInInitializerError(e);
     }
+  }
+
+  /**
+   * Starts an instance of the service over the shared database and broker, with its own clock. Each
+   * call is a new process as far as the service knows: nothing in memory is shared with SERVICE.
+   */
+  static ConfigurableApplicationContext startService(Clock clock) throws IOException {
+    return new SpringApplicationBuilder(InventarioApplication.class)
+        .initializers(context -> context.getBeanFactory().registerSingleton("clock", clock))
+        .run(
+            "--DB_URL=" + PG.getJdbcUrl(),
+            "--DB_USER=" + PG.getUsername(),
+            "--DB_PASSWORD=" + PG.getPassword(),
+            "--PORT=0",
+            "--KEYCLOAK_ISSUER_URI=" + ISSUER,
+            "--KEYCLOAK_JWK_SET_URI=http://localhost:" + JWKS.getAddress().getPort() + "/certs",
+            "--KAFKA_BOOTSTRAP_SERVERS=" + KAFKA.getBootstrapServers(),
+            "--IMAGENS_DIR=" + Files.createTempDirectory("imagens"),
+            // No Redis: the catalog cache (US-21) falls back to the database, as in ApiTestKit.
+            "--REDIS_HOST=localhost",
+            "--REDIS_PORT=1",
+            "--outbox.relay.interval-ms=100",
+            "--RESERVA_EXPIRATION_INTERVAL=100ms",
+            // The service waits at most 5 s for a connection, so that the health check does not
+            // hang with the database down. Hundreds of requests released at once can queue longer
+            // than that for the 10 connections of the pool; these tests check correctness under
+            // concurrency, not capacity (that is the load test of US-49).
+            "--spring.datasource.hikari.connection-timeout=30000");
   }
 
   // ---------------------------------------------------------------- HTTP
@@ -299,6 +312,48 @@ abstract class IntegrationTestSupport {
         throw new AssertionError("timed out waiting for " + what);
       }
       Thread.sleep(100);
+    }
+  }
+
+  static String estadoReserva(UUID reservaId) {
+    return JDBC.sql("SELECT estado FROM reserva WHERE id = :id")
+        .param("id", reservaId)
+        .query(String.class)
+        .single();
+  }
+
+  static long outboxRows(UUID reservaId, String tipoEvento) {
+    return JDBC.sql(
+            "SELECT count(*) FROM outbox WHERE agregado_id = :id AND tipo_evento = :tipoEvento")
+        .param("id", reservaId)
+        .param("tipoEvento", tipoEvento)
+        .query(Long.class)
+        .single();
+  }
+
+  /** Reads the topic from the beginning until the message with this key and event type arrives. */
+  static ConsumerRecord<String, String> readMessage(String key, String eventType) {
+    Properties config = new Properties();
+    config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+    config.put(ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID());
+    config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+    config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+    config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+    try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
+      consumer.subscribe(List.of(TOPIC));
+      Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+      List<String> seen = new ArrayList<>();
+      while (Instant.now().isBefore(deadline)) {
+        for (ConsumerRecord<String, String> message : consumer.poll(Duration.ofMillis(500))) {
+          if (key.equals(message.key())
+              && eventType.equals(JSON.readTree(message.value()).path("eventType").asString())) {
+            return message;
+          }
+          seen.add(message.key());
+        }
+      }
+      throw new AssertionError(
+          "no " + eventType + " with key " + key + " in " + TOPIC + "; saw " + seen);
     }
   }
 
