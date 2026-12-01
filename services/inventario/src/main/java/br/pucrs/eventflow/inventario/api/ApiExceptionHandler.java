@@ -1,0 +1,81 @@
+package br.pucrs.eventflow.inventario.api;
+
+import br.pucrs.eventflow.inventario.application.EventoNaoEncontradoException;
+import br.pucrs.eventflow.inventario.application.ImagemRejeitadaException;
+import br.pucrs.eventflow.inventario.domain.EventoInvalidoException;
+import br.pucrs.eventflow.inventario.domain.PublicacaoNegadaException;
+import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+/** Maps domain and application exceptions to the error bodies of the API. Never leaks internals. */
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+  @ExceptionHandler(EventoInvalidoException.class)
+  ResponseEntity<ErroResponse> invalido(EventoInvalidoException e) {
+    return ResponseEntity.badRequest()
+        .body(
+            new ErroResponse(
+                "EVENTO_INVALIDO", "Há campos inválidos no evento.", e.campos(), null));
+  }
+
+  @ExceptionHandler(EventoNaoEncontradoException.class)
+  ResponseEntity<ErroResponse> naoEncontrado() {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ErroResponse.simples("EVENTO_NAO_ENCONTRADO", "Evento não encontrado."));
+  }
+
+  @ExceptionHandler(TransicaoInvalidaException.class)
+  ResponseEntity<ErroResponse> transicao() {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            ErroResponse.simples(
+                "TRANSICAO_INVALIDA", "Essa operação não é permitida no estado atual do evento."));
+  }
+
+  @ExceptionHandler(PublicacaoNegadaException.class)
+  ResponseEntity<ErroResponse> publicacaoNegada(PublicacaoNegadaException e) {
+    return ResponseEntity.unprocessableEntity()
+        .body(
+            new ErroResponse(
+                "PUBLICACAO_NEGADA",
+                "O evento ainda não pode ser publicado.",
+                null,
+                e.pendencias()));
+  }
+
+  @ExceptionHandler(ImagemRejeitadaException.class)
+  ResponseEntity<ErroResponse> imagem(ImagemRejeitadaException e) {
+    if (e.motivo() == ImagemRejeitadaException.Motivo.TAMANHO_EXCEDIDO) {
+      return grande();
+    }
+    return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+        .body(
+            ErroResponse.simples(
+                "IMAGEM_TIPO_NAO_SUPORTADO", "Envie uma imagem PNG, JPEG ou WebP."));
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  ResponseEntity<ErroResponse> grande() {
+    return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+        .body(ErroResponse.simples("IMAGEM_GRANDE_DEMAIS", "A imagem deve ter no máximo 2 MiB."));
+  }
+
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MissingServletRequestPartException.class,
+    MissingServletRequestParameterException.class,
+    IllegalArgumentException.class
+  })
+  ResponseEntity<ErroResponse> requisicao() {
+    return ResponseEntity.badRequest()
+        .body(ErroResponse.simples("REQUISICAO_INVALIDA", "A requisição está malformada."));
+  }
+}
