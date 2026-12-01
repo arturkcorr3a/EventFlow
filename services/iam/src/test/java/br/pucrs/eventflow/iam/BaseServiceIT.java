@@ -175,6 +175,8 @@ class BaseServiceIT {
     // Only called when a session starts, which none of these scenarios does.
     args.add("--KEYCLOAK_URL=http://localhost:8180");
     args.add("--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa");
+    args.add("--KEYCLOAK_CLIENT_ID=eventflow-iam");
+    args.add("--KEYCLOAK_CLIENT_SECRET=unused");
     args.add("--REDIS_HOST=" + REDIS.getHost());
     args.add("--REDIS_PASSWORD=" + REDIS_PASSWORD);
     // A repeated argument would reach Spring as "a,b", so the default port yields to extraArgs.

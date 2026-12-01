@@ -41,6 +41,13 @@ eventflow:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     # Must be true behind HTTPS; false only because the local environment uses plain HTTP.
     cookie-secure: ${SESSAO_COOKIE_SECURE:false}
+  auditoria:
+    # Confidential client whose service account reads the events of Keycloak through the Admin API
+    # (US-17). Required: RequiredEnvironmentVariables.
+    client-id: ${KEYCLOAK_CLIENT_ID}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET}
+    # Pause between two imports of the events of Keycloak.
+    intervalo: ${AUDITORIA_INTERVALO:30s}
 
 server:
   port: ${PORT:8081}
