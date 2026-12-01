@@ -71,6 +71,15 @@ class AdminUsuarioServiceTest {
     verify(directory, never()).search(any(), any(Integer.class), any(Integer.class));
   }
 
+  @Test
+  void pageFarPastTheEndDoesNotOverflow() {
+    when(directory.count(null)).thenReturn(1L);
+
+    service.buscar(null, Integer.MAX_VALUE, 100);
+
+    verify(directory).search(null, Integer.MAX_VALUE, 100);
+  }
+
   // --- Roles ---------------------------------------------------------------------------------
 
   @Test

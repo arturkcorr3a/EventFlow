@@ -38,7 +38,9 @@ public class AdminUsuarioService {
   /** A page of the accounts matching {@code busca} (every account when blank). */
   public Pagina<ContaUsuario> buscar(String busca, int page, int size) {
     long total = directory.count(busca);
-    List<ContaUsuario> itens = total == 0 ? List.of() : directory.search(busca, page * size, size);
+    // A page far past the end must not overflow into a negative offset.
+    int first = (int) Math.min((long) page * size, Integer.MAX_VALUE);
+    List<ContaUsuario> itens = total == 0 ? List.of() : directory.search(busca, first, size);
     return new Pagina<>(itens, total, page, size);
   }
 

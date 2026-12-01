@@ -150,6 +150,9 @@ class UsuarioKeycloakIT {
     assertThat(item.path("estado").asString()).isEqualTo("ATIVO");
     assertThat(strings(item.path("papeis"))).containsExactly("CLIENTE");
 
+    // Technical accounts of clients, such as the service account of the IAM, are left out.
+    assertThat(search(token, "service-account", 0, 20).path("total").asLong()).isZero();
+
     assertThat(call("GET", BASE + "?size=101", token).statusCode()).isEqualTo(400);
   }
 

@@ -27,7 +27,7 @@ Os grupos 1 a 3 correspondem ao item US-16.1 do checklist do cartão no Trello (
 ## 5. Documentação e integração
 
 - [x] 5.1 Atualizar só as linhas da US-16 em `docs/arquitetura-c4.md` (controlador, serviço de sessão e situação) e `docs/modelo-dados-conceitual.md` (`USUARIO.estado`), apontando o conflito de D4. Verificar relendo as seções
-- [ ] 5.2 Rodar `./mvnw -B spotless:check checkstyle:check verify` completo (cobertura do `domain` ≥ 70%) e `openspec validate us-16-gestao-usuarios --strict`
+- [x] 5.2 Rodar `./mvnw -B spotless:check checkstyle:check verify` completo (cobertura do `domain` ≥ 70%) e `openspec validate us-16-gestao-usuarios --strict`
 
 ## Workflow follow-up
 
