@@ -15,6 +15,9 @@ export function AdminPage() {
           <Link to="/admin/organizadores">Organizadores</Link>
         </li>
         <li>
+          <Link to="/admin/usuarios">Usuários</Link>
+        </li>
+        <li>
           <Link to="/admin/auditoria">Auditoria de credenciais</Link>
         </li>
         <li>

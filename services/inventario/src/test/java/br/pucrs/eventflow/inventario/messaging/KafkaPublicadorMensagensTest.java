@@ -65,6 +65,17 @@ class KafkaPublicadorMensagensTest {
   }
 
   @Test
+  void reservationsGoToTheirOwnTopic() {
+    MensagemOutbox m = message("RESERVA");
+    when(kafka.send(eq("inventario.reservas"), eq(m.agregadoId().toString()), any(String.class)))
+        .thenReturn(CompletableFuture.completedFuture(null));
+
+    publicador.publicar(m);
+
+    verify(kafka).send(eq("inventario.reservas"), eq(m.agregadoId().toString()), any(String.class));
+  }
+
+  @Test
   void brokerFailureSurfacesAsAnException() {
     MensagemOutbox m = message("EVENTO");
     when(kafka.send(any(String.class), any(String.class), any(String.class)))

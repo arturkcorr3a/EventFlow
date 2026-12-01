@@ -144,6 +144,7 @@ erDiagram
 |---|---|---|
 | O CNPJ não se repete | Restrição única em `ORGANIZADOR.cnpj` | US-15 |
 | Aprovar atribui o papel Organizador; suspender o remove | `ORGANIZADOR.estado` muda junto com o papel no Keycloak. Como o papel vai no JWT, o Inventário bloqueia novas publicações sem consultar o IAM | US-15 |
+| Conta bloqueada não entra nem renova a sessão | A habilitação da conta fica no Keycloak, que recusa o login e o refresh token; `USUARIO.estado` (`ATIVO`/`BLOQUEADO`) é a cópia gravada depois que o Keycloak muda, só para quem já tem perfil. Os papéis continuam só no Keycloak | US-16 |
 | A auditoria é somente inclusão | `AUDITORIA_CREDENCIAL` só aceita `INSERT`: gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`. Tirar a permissão do usuário de banco não bastaria, porque o serviço e o Flyway usam o mesmo usuário, dono da tabela | US-17 |
 | Um evento do Keycloak gera no máximo um registro | Restrição única em `keycloak_evento_id`; a importação relê eventos sem duplicar | US-17 |
 | A busca de auditoria filtra por usuário, tipo e período | `usuario_id`, `keycloak_id`, `tipo` e `ocorrido_em` são atributos próprios do registro; o e-mail informado fica em `detalhes` | US-17 |
@@ -549,12 +550,13 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Item | Situação |
 |---|---|
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
-| Migrações das entidades de domínio | Não implementado |
-| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
+| Migrações das entidades de domínio | Inventário: `EVENTO` (US-18), `SETOR`, `FILA` e `ASSENTO` (US-19), `LOTE` (US-20) e `RESERVA` e `RESERVA_ITEM` (US-23). Demais serviços: não implementado |
+| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18). As demais: não implementado |
 | Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
+| `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
 | Ingestão na Telemetria (`EVENTO_REF`, `SETOR_REF`, `EVENTO_NAVEGACAO`, `EVENTO_PROCESSADO`) | Implementada na Telemetria (US-41): `V2__ingestao_telemetria.sql`, incluindo `setor_id` anulável em `evento_navegacao` e sem FK física para `evento_ref` devido à independência de ordem entre os tópicos Kafka |
 | Agregação na Telemetria (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) | Implementada na Telemetria (US-42): `V3__metricas_telemetria.sql`, com upsert atômico por janela de 1 minuto na mesma transação de `evento_processado` e `evento_id` em `metrica_setor_janela` (sem FK física para suportar eventos fora de ordem entre tópicos) |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |

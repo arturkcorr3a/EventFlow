@@ -42,11 +42,16 @@ final class KeycloakTestAccounts {
   /** A new enabled account with {@link KeycloakTestRealm#PASSWORD}, with the default roles. */
   Account create(String firstName) throws Exception {
     String email = firstName.toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
+    return create(firstName, "Teste", email);
+  }
+
+  /** A new enabled account with the given names and e-mail (also its username). */
+  Account create(String firstName, String lastName, String email) throws Exception {
     Map<String, Object> user = new LinkedHashMap<>();
     user.put("username", email);
     user.put("email", email);
     user.put("firstName", firstName);
-    user.put("lastName", "Teste");
+    user.put("lastName", lastName);
     user.put("enabled", true);
     user.put("emailVerified", true);
     user.put(
@@ -88,6 +93,13 @@ final class KeycloakTestAccounts {
 
   /** A fresh access token of the account, issued now: it carries the roles it has now. */
   String accessToken(Account account) throws Exception {
+    HttpResponse<String> response = passwordGrant(account);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    return json.readTree(response.body()).path("access_token").asString();
+  }
+
+  /** The answer of the token endpoint to the password grant of the account, success or not. */
+  HttpResponse<String> passwordGrant(Account account) throws Exception {
     Map<String, String> form = new LinkedHashMap<>();
     form.put("grant_type", "password");
     form.put("client_id", "eventflow-iam");
@@ -95,9 +107,7 @@ final class KeycloakTestAccounts {
     form.put("scope", "openid");
     form.put("username", account.email());
     form.put("password", KeycloakTestRealm.PASSWORD);
-    HttpResponse<String> response = post("/realms/eventflow/protocol/openid-connect/token", form);
-    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-    return json.readTree(response.body()).path("access_token").asString();
+    return post("/realms/eventflow/protocol/openid-connect/token", form);
   }
 
   /** The realm roles in the {@code realm_access.roles} claim of an access token. */
