@@ -26,4 +26,4 @@ Os grupos seguem os itens do cartão da US-44 (US-44.1 a US-44.3).
 ## 5. Documentação e arquivamento
 
 - [x] 5.1 Atualizar `services/telemetria/README.md`, `frontend/README.md`, `infra/README.md`, `README.md` e `docs/arquitetura-c4.md`
-- [ ] 5.2 Consolidar `openspec/specs/painel-operacional/spec.md` e arquivar `openspec/changes/us-44-painel-operacional/`
+- [x] 5.2 Consolidar `openspec/specs/painel-operacional/spec.md` e arquivar `openspec/changes/us-44-painel-operacional/`
