@@ -363,8 +363,8 @@ erDiagram
 |---|---|---|
 | Reprocessar `order.paid` não duplica ingresso | Restrição única em (`pedido_id`, `item_pedido_id`), além de `EVENTO_PROCESSADO`. O item representa um lugar, então a regra vale também para pista, onde não há assento | US-34 |
 | Nenhum assento tem dois ingressos | Restrição única parcial em (`evento_id`, `assento_id`) quando há assento. É a última barreira contra sobre-venda, e o conflito deve gerar alerta em vez de ingresso | US-49 |
-| O QR Code não pode ser forjado | `qr_token` é assinado. A chave de assinatura fica na configuração do serviço, nunca no banco | US-35 |
-| O PDF não é regerado | `pdf_ref` aponta para o arquivo gerado na emissão | US-35 |
+| O QR Code não pode ser forjado | `qr_token` é um JWS assinado com HMAC-SHA256 (`HS256`) sobre o id do ingresso, o código, o evento e `emitido_em`. A chave (`INGRESSO_TOKEN_SECRET`, no mínimo 32 bytes) fica na configuração do serviço, nunca no banco nem no PDF | US-35 |
+| O PDF não é regerado | `pdf_ref` é o nome do arquivo (`<ingresso_id>.pdf`) no volume `ingressos-pdf`, gravado uma única vez; uma nova emissão do mesmo ingresso devolve o mesmo arquivo | US-35 |
 | Um pedido não gera e-mails duplicados | Restrição única em (`pedido_id`, `canal`) | US-36 |
 | Falha do servidor de e-mail não afeta a compra | `NOTIFICACAO` guarda estado, `tentativas` e `ultimo_erro`, permitindo retentar sem envolver o Checkout | US-36 |
 | Um ingresso entra uma só vez | Restrição única parcial: no máximo uma `VALIDACAO_ENTRADA` `ACEITA` por ingresso. Leituras recusadas continuam registradas | Seção 12, ponto 3 |
@@ -542,7 +542,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | 2 | **Cancelamento da reserva sem estado no pedido.** A US-32 pede que o pedido reflita o cancelamento, mas a máquina de estados da US-27 e do enunciado não tem `Cancelado`. | `PEDIDO` mantém os cinco estados do enunciado. | Definir se `reservation.cancelled` leva o pedido a `EXPIRADO` ou se um estado novo será criado. |
 | 3 | **Validação de entrada sem história.** O checklist da US-05 pede a entidade, mas nenhuma história do backlog descreve esse fluxo. | `VALIDACAO_ENTRADA` foi modelada de forma mínima, na Emissão, que é dona do ingresso. | Criar a história ou retirar a entidade do modelo. |
 | 4 | **Ordem entre reserva e pedido.** O backlog não diz qual nasce primeiro. | A reserva nasce primeiro e o pedido guarda `reserva_id`, como no enunciado ("consome reservas do Inventário"). | Confirmar nas US-04 e US-06. |
-| 5 | **Armazenamento do PDF.** A US-35 pede que o PDF seja guardado, sem dizer onde. | `INGRESSO.pdf_ref` guarda apenas a localização. | Escolher o armazenamento na US-04. |
+| 5 | **Armazenamento do PDF.** A US-35 pede que o PDF seja guardado, sem dizer onde. | `INGRESSO.pdf_ref` guarda apenas a localização. | Decidido na US-35: volume Docker `ingressos-pdf` (`PDF_STORAGE_DIR`), como na arquitetura C4, sem armazenamento de objetos; `pdf_ref` é relativo ao diretório. |
 
 ## 13. Estado atual
 
@@ -556,6 +556,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
+| Documento do `INGRESSO` | Implementado na Emissão (US-35), sem tabela: código, `qr_token` assinado e PDF em `PDF_STORAGE_DIR`, gerados pelo caso de uso que a US-34 vai chamar ao criar o `INGRESSO`. O carimbo de tempo é o `emitido_em` impresso no PDF, nos metadados e no `iat` do token, sem autoridade de tempo externa |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

@@ -269,11 +269,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/emissao_db
       DB_USER: emissao
       DB_PASSWORD: ${EMISSAO_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: consumers and Outbox (US-34), PDF (US-35) and e-mail (US-36).
+      # Ticket PDF (US-35): HMAC key of the QR Code token (at least 32 bytes) and the volume.
+      INGRESSO_TOKEN_SECRET: ${INGRESSO_TOKEN_SECRET:?set it in .env (cp .env.example .env)}
+      PDF_STORAGE_DIR: /data/ingressos
+      # Reserved: consumers and Outbox (US-34) and e-mail (US-36).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
-      PDF_STORAGE_DIR: /data/ingressos
     volumes:
       - ingressos-pdf:/data/ingressos
     ports:

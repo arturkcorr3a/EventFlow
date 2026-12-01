@@ -22,6 +22,7 @@ class ArchitectureTest {
   private static final String MESSAGING = BASE + ".messaging..";
   private static final String WORKERS = BASE + ".workers..";
   private static final String CONFIG = BASE + ".config..";
+  private static final String DOCUMENT = BASE + ".document..";
 
   @ArchTest
   static final ArchRule domainIsPlainJava =
@@ -38,7 +39,8 @@ class ArchitectureTest {
               PERSISTENCE,
               MESSAGING,
               WORKERS,
-              CONFIG)
+              CONFIG,
+              DOCUMENT)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -48,7 +50,16 @@ class ArchitectureTest {
           .resideInAPackage(APPLICATION)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS, CONFIG)
+          .resideInAnyPackage(
+              API,
+              PERSISTENCE,
+              MESSAGING,
+              WORKERS,
+              CONFIG,
+              DOCUMENT,
+              "org.apache.pdfbox..",
+              "com.google.zxing..",
+              "com.nimbusds..")
           .allowEmptyShould(true);
 
   @ArchTest
@@ -89,5 +100,16 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(API, PERSISTENCE, MESSAGING)
+          .allowEmptyShould(true);
+
+  /** The ticket document adapters of US-35 (design D7) stand apart from the other adapters. */
+  @ArchTest
+  static final ArchRule documentDoesNotDependOnOtherAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage(DOCUMENT)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS)
           .allowEmptyShould(true);
 }
