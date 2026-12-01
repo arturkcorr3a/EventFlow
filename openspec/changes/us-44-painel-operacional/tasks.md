@@ -4,8 +4,8 @@ Os grupos seguem os itens do cartão da US-44 (US-44.1 a US-44.3).
 
 ## 1. Exposição de métricas Prometheus nos serviços (US-44.1)
 
-- [ ] 1.1 Adicionar `micrometer-registry-prometheus` e configurar `management.endpoints.web.exposure.include: health,prometheus` + histogramas HTTP em `iam`, `inventario`, `checkout`, `emissao`, `telemetria` e `gateway`
-- [ ] 1.2 Adicionar gauge resiliente `eventflow_outbox_pending` em `inventario`, `checkout` e `emissao`
+- [x] 1.1 Adicionar `micrometer-registry-prometheus` e configurar `management.endpoints.web.exposure.include: health,prometheus` + histogramas HTTP em `iam`, `inventario`, `checkout`, `emissao`, `telemetria` e `gateway`
+- [x] 1.2 Adicionar gauge resiliente `eventflow_outbox_pending` em `inventario`, `checkout` e `emissao`
 
 ## 2. Coleta de lag do Kafka e stack no Docker Compose (US-44.2, US-44.3)
 
