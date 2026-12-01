@@ -60,6 +60,10 @@ Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](..
 
 `/` lista os eventos publicados com busca por nome e filtros de cidade, categoria e período (`src/pages/catalogo/CatalogoPage.tsx`), e `/eventos/:eventoId` mostra o evento com o lote vigente, o preço e a disponibilidade de cada setor (`EventoPage.tsx`). As duas são públicas: não exigem sessão nem enviam `Authorization`. As chamadas ficam em `src/api/catalogo.ts`.
 
+## Auditoria de credenciais (US-17)
+
+`/admin/auditoria` (`src/pages/admin/AuditoriaPage.tsx`) consulta `GET /api/iam/admin/auditoria` com `authRequest` e mostra os registros numa tabela paginada (data e hora, tipo em português, usuário, IP e um resumo dos detalhes), do mais recente para o mais antigo. Os filtros são usuário (e-mail ou identificador), tipo e período; as datas são dias no fuso do navegador, e o dia final entra na busca (a SPA envia `ate` como o início do dia seguinte). A montagem da consulta e os rótulos ficam em `src/api/auditoria.ts`. A página não olha os papéis do usuário: quem não é Admin recebe `403` da API e vê "Acesso restrito a administradores." (guarda de rotas e menu por papel são da US-14).
+
 ## Telas do Organizador
 
 | Rota | Página | O que faz |

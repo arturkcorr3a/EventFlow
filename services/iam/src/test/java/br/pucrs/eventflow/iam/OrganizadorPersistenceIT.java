@@ -83,7 +83,7 @@ class OrganizadorPersistenceIT {
             jdbc.sql("SELECT version FROM flyway_schema_history ORDER BY installed_rank")
                 .query(String.class)
                 .list())
-        .containsExactly("1", "2", "3");
+        .startsWith("1", "2", "3");
   }
 
   @Test

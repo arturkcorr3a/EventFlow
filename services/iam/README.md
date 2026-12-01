@@ -81,6 +81,35 @@ TOKEN=$(curl -s -X POST http://localhost:8180/realms/eventflow/protocol/openid-c
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/iam/me
 ```
 
+## Auditoria de credenciais (US-17)
+
+O IAM guarda em `auditoria_credencial` os eventos de credenciais registrados pelo próprio Keycloak, inclusive os das páginas de login e de conta e os feitos pela Admin API ou pelo console de administração. Um worker lê, a cada `AUDITORIA_INTERVALO`, `/admin/realms/eventflow/events` e `/admin-events` com a service account do `eventflow-iam` (client credentials com o escopo `kc-admin-api`), a partir de um cursor por fonte gravado em `auditoria_cursor`. O id do evento do Keycloak é único na tabela, então reler um evento não duplica o registro. A configuração dos eventos no realm está em [`infra/keycloak/README.md`](../../infra/keycloak/README.md#eventos-de-credenciais-us-17).
+
+| Evento do Keycloak | `tipo` | `detalhes` |
+|---|---|---|
+| `LOGIN` | `LOGIN` | `email`, `cliente` |
+| `LOGIN_ERROR` | `FALHA_LOGIN` (sem conta quando o e-mail não existe) | `email`, `erro` (`invalid_user_credentials`, `user_not_found`...), `cliente` |
+| `LOGOUT` (inclusive o `DELETE /api/iam/sessao`) | `LOGOUT` | `cliente` |
+| `UPDATE_CREDENTIAL` de senha / admin `reset-password` | `TROCA_SENHA` | `origem` (`USUARIO` ou `ADMIN`), `autor` |
+| Admin: papel atribuído ou removido de um usuário | `ALTERACAO_PAPEL` | `operacao` (`ATRIBUICAO`/`REMOCAO`), `papeis`, `autor` |
+| Admin: conta ativa desabilitada / bloqueio por força bruta | `BLOQUEIO` | `motivo` (`ADMIN`/`FORCA_BRUTA`), `autor` ou `falhas` |
+
+- **Somente inclusão:** gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE` em `auditoria_credencial`, mesmo para o usuário `iam`, dono da tabela.
+- **IP:** o que o Keycloak viu. No login e na falha de login é o do navegador; no logout pela SPA é o do IAM, que chama o endpoint de logout; nas ações administrativas é o de quem chamou a Admin API.
+- **Configuração:** a importação usa `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET` (o mesmo cliente da US-15). Sem o segredo, o serviço sobe, mas a importação não roda e o log avisa a cada ciclo. `AUDITORIA_INTERVALO` (opcional, padrão `30s`) é a pausa entre duas importações. A tabela vem da `V4__auditoria_credencial.sql`, que roda depois da `V3` da US-15.
+- **Latência:** um evento aparece na consulta até um intervalo depois (30 s por padrão). O Keycloak guarda os eventos por 7 dias; se o IAM ficar parado mais que isso, os mais antigos se perdem.
+
+| Rota | Parâmetros | Resposta |
+|---|---|---|
+| `GET /api/iam/admin/auditoria` (papel `ADMIN`) | `usuario` (e-mail, sem diferenciar maiúsculas, ou id do perfil ou da conta no Keycloak), `tipo`, `de` (inclusivo) e `ate` (exclusivo) em ISO-8601 com fuso, `page` (padrão `0`), `size` (padrão `20`, máximo `100`) | `200` com `{itens, total, page, size, totalPages}`, do mais recente para o mais antigo; cada item tem `id`, `tipo`, `ocorridoEm`, `ip`, `usuarioId`, `keycloakId`, `email` e `detalhes`. `400` com parâmetro inválido, `401` sem token, `403` sem o papel `ADMIN` |
+
+Os testes são o `AuditoriaPersistenceIT` (PostgreSQL) e o `AuditoriaKeycloakIT`, que sobe o Keycloak com o realm de `infra/keycloak/`, gera cada tipo de evento de verdade e consulta pela rota (cerca de 40 s). O filtro por e-mail encontra os registros com esse e-mail e todos os da conta que o usa (pelo perfil ou por outro registro), inclusive alterações de papel e bloqueios, que não trazem e-mail. Para testar pelo terminal com o Keycloak avulso de `infra/keycloak/README.md`, dê o papel `ADMIN` a uma conta pelo console e peça um token como na seção do perfil:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8081/api/iam/admin/auditoria?usuario=ana@example.com&tipo=FALHA_LOGIN&de=2026-12-01T00:00:00-03:00"
+```
+
 ## Sessão (US-13)
 
 O IAM é quem guarda a sessão da SPA. A SPA faz o login no Keycloak com PKCE, mas, em vez de trocar o código pelos tokens, envia o código ao IAM. O IAM faz a troca, guarda o refresh token do Keycloak no Redis e devolve à SPA só o access token (5 minutos) e um cookie de sessão. O refresh token nunca chega ao navegador.

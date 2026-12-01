@@ -238,7 +238,7 @@ flowchart TB
 
         AUTH_UC["<b>Serviço de Autenticação e Sessão</b><br/><i>[Caso de Uso]</i><br/>Sincroniza USUARIO a partir do JWT, rotação<br/>de refresh token e revogação no logout."]
         ORG_UC["<b>Serviço de Governança e Organizadores</b><br/><i>[Caso de Uso]</i><br/>Valida CNPJ único, aprova/suspende produtora<br/>e sincroniza papel ORGANIZADOR no Keycloak."]
-        AUD_UC["<b>Serviço de Auditoria de Credenciais</b><br/><i>[Caso de Uso]</i><br/>Registra eventos imutáveis de login, falha,<br/>logout, troca de senha, papel e bloqueio."]
+        AUD_UC["<b>Serviço de Auditoria de Credenciais</b><br/><i>[Caso de Uso + Worker]</i><br/>Importa do Keycloak, a cada 30 s, os eventos de login,<br/>falha, logout, troca de senha, papel e bloqueio."]
 
         KC_CLI["<b>Adaptador Keycloak</b><br/><i>[HTTP Client]</i><br/>Consome a API OIDC de token e a Admin REST API<br/>para atribuição de papéis e bloqueio."]
         USR_REPO["<b>Repositório de Usuários e Organizadores</b><br/><i>[JDBC]</i><br/>Persiste USUARIO e ORGANIZADOR."]
@@ -257,12 +257,11 @@ flowchart TB
     AUTH_UC --> KC_CLI
     AUTH_UC --> USR_REPO
     AUTH_UC --> REF_REPO
-    AUTH_UC --> AUD_UC
 
     ORG_UC --> KC_CLI
     ORG_UC --> USR_REPO
-    ORG_UC --> AUD_UC
 
+    AUD_UC --> KC_CLI
     AUD_UC --> AUD_REPO
 
     KC_CLI -->|"HTTPS"| KC
@@ -278,7 +277,7 @@ flowchart TB
 | **Controlador de Organizadores e Usuários** | Expõe rotas para solicitação de cadastro de produtora, aprovação/suspensão por Admin, gestão de papéis de usuários e consulta filtrada da trilha de auditoria. Na US-15, a produtora solicita e consulta o credenciamento em `/api/iam/organizadores` e `/api/iam/organizadores/me`, e o Admin lista, aprova e suspende em `/api/iam/admin/organizadores` (exige `ADMIN`). O papel `ORGANIZADOR` é alterado pela Admin API do Keycloak antes de o estado ser gravado | US-15, US-16, US-17 |
 | **Serviço de Autenticação e Sessão** | Cria ou atualiza o `USUARIO` a partir das claims do JWT no primeiro acesso de cada pessoa (US-12); na US-13, troca o código de autorização pelos tokens no Keycloak, grava o refresh token no Redis sob o hash de um token de sessão opaco (entregue à SPA em cookie), troca esse token a cada renovação e remove a sessão no logout, encerrando-a também no Keycloak. A remoção no bloqueio de conta fica para a US-16 | US-12, US-13 |
 | **Serviço de Governança e Organizadores** | Garante a unicidade de CNPJ, aplica a transição de estado do `ORGANIZADOR` (`PENDENTE` → `APROVADO` / `SUSPENSO`) e sincroniza o papel correspondente no Keycloak | US-15, US-16 |
-| **Serviço de Auditoria de Credenciais** | Grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only* | US-17 |
+| **Serviço de Auditoria de Credenciais** | Um worker lê periodicamente os eventos de usuário e administrativos do próprio Keycloak (Admin API, service account `eventflow-iam`) e grava cada evento sensível (`LOGIN`, `FALHA_LOGIN`, `LOGOUT`, `TROCA_SENHA`, `ALTERACAO_PAPEL`, `BLOQUEIO`) em `AUDITORIA_CREDENCIAL` em modo *append-only*, com cursor por fonte e sem duplicar eventos. Assim cobre o que acontece nas páginas do Keycloak e as ações administrativas de qualquer história, sem que os outros casos de uso gravem auditoria | US-17 |
 | **Adaptador Keycloak** | Isola as chamadas HTTP para o servidor Keycloak (troca e renovação de tokens da sessão e administração de usuários/roles) | US-13 a US-16 |
 | **Repositórios (`USR_REPO`, `AUD_REPO`, `REF_REPO`)** | Persistência relacional em `iam_db` e gerenciamento de chaves `iam:refresh:<hash>` no Redis | US-12 a US-17 |
 

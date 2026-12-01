@@ -17,6 +17,7 @@ import { EventosPage } from '../pages/organizador/EventosPage'
 import { LotesPage } from '../pages/organizador/LotesPage'
 import { MapaPage } from '../pages/organizador/MapaPage'
 import { PerfilPage } from '../pages/PerfilPage'
+import { AuditoriaPage } from '../pages/admin/AuditoriaPage'
 import { Layout } from './Layout'
 
 /** SPA routes, all inside the shared layout. Used by the browser router and by the tests. */
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
       { path: '/operador', element: <OperadorDashboardPage /> },
       { path: '/admin/organizadores', element: <OrganizadoresPage /> },
       { path: '/admin', element: <AdminPage /> },
+      { path: '/admin/auditoria', element: <AuditoriaPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

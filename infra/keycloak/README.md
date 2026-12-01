@@ -16,6 +16,29 @@ O cadastro e o login acontecem nas páginas do próprio Keycloak, abertas pela S
 
 E-mail inexistente, senha errada e conta travada exibem a mesma mensagem ("Nome de usuário ou senha inválida."), então a página não revela se o e-mail tem conta. O teste [`KeycloakRealmIT`](../../services/iam/src/test/java/br/pucrs/eventflow/iam/KeycloakRealmIT.java), do IAM, sobe o Keycloak com este arquivo e verifica esses comportamentos.
 
+## Eventos de credenciais (US-17)
+
+O Keycloak guarda os eventos que o IAM importa para a auditoria de credenciais ([`services/iam/README.md`](../../services/iam/README.md#auditoria-de-credenciais-us-17)).
+
+| Configuração do realm | Valor | Efeito |
+|---|---|---|
+| `eventsEnabled`, `enabledEventTypes` | `LOGIN`, `LOGIN_ERROR`, `LOGOUT`, `UPDATE_CREDENTIAL`, `USER_DISABLED_BY_TEMPORARY_LOCKOUT`, `USER_DISABLED_BY_PERMANENT_LOCKOUT` | Eventos de usuário: login, falha de login, logout, troca de senha e bloqueio por força bruta. `UPDATE_PASSWORD` fica de fora porque o Keycloak emite junto o `UPDATE_CREDENTIAL` |
+| `adminEventsEnabled`, `adminEventsDetailsEnabled` | `true` | Eventos administrativos com a representação enviada: atribuição e remoção de papéis, desabilitar conta, redefinir senha |
+| `eventsExpiration`, `attributes.adminEventsExpiration` | 604800 s | O Keycloak apaga os eventos depois de 7 dias; o IAM precisa importá-los antes |
+
+A service account do cliente `eventflow-iam` tem, além de `manage-users`, `view-users` e `query-users`, os papéis `view-realm` e `view-events` de `realm-management`, que permitem ler `/admin/realms/eventflow/events` e `/admin-events`. Desde o Keycloak 26.8, a Admin API só aceita tokens com a audiência dela, que o escopo `kc-admin-api` acrescenta. O escopo é opcional no `eventflow-iam`, então o IAM o pede explicitamente:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8180/realms/eventflow/protocol/openid-connect/token \
+  -d grant_type=client_credentials -d client_id=eventflow-iam -d client_secret=iam-client-secret-dev \
+  -d scope=kc-admin-api | jq -r .access_token)
+
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8180/admin/realms/eventflow/events?direction=asc&max=20" | jq
+```
+
+Num Keycloak que já tinha o realm importado antes desta configuração, a importação não sobrescreve nada: recrie o volume (`docker compose down -v`) ou ligue os eventos em *Realm settings → Events*.
+
 ## Validade dos tokens e da sessão (US-13)
 
 | Configuração do realm | Valor | Efeito |
