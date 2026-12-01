@@ -55,6 +55,11 @@ Papel insuficiente recebe `403`, e nenhum papel substitui outro. Além de `/actu
 - **API de coleta (`POST /api/telemetria/navegacao`):** recebe lotes JSON (`sessaoId` + 1 a 50 eventos `VISUALIZACAO_EVENTO`, `SELECAO_ASSENTO` com `setorId` ou `INICIO_CHECKOUT`), publica assincronamente em `telemetria.navegacao` (`acks=1`, chave `sessaoId`, sem outbox) e responde `202 Accepted` mesmo se o Kafka estiver indisponível (registrando aviso em log).
 - **Consumidores Kafka (grupo `telemetria`, commit manual):** consomem `telemetria.navegacao` (`navigation.recorded`), `inventario.eventos` (`event.published`), `inventario.reservas` (`reservation.*`), `checkout.pedidos` (`order.paid`; ignora `order.status-changed`) e `emissao.ingressos` (`ticket.issued`). A deduplicação ocorre via `evento_processado` na mesma transação ACID da persistência (`evento_navegacao`, `evento_ref` e `setor_ref`). Mensagens inválidas vão direto a `<tópico>.DLT` na mesma partição; falhas transitórias passam por 3 retentativas com *backoff* exponencial (1 s, 2 s, 4 s) antes da DLT.
 
+## Agregação contínua de métricas (US-42)
+
+- **Janelas de 1 minuto e acumulado (`V3__metricas_telemetria.sql`):** `AgregadorMetricasService` roda dentro da mesma transação ACID da ingestão, incrementando `metrica_janela` (`visitas`, `ingressos_vendidos`, `receita`, `reservas_criadas`, `reservas_expiradas`, `reservas_canceladas`, `pedidos_pagos`) e `metrica_setor_janela` (`lugares_vendidos`) por *event time* truncado ao minuto UTC. Reprocessar um `eventId` não duplica totais e eventos fora de ordem caem na janela histórica correta.
+- **Tempo real (WebSocket):** após o commit da transação (`afterCommit`), `WebSocketMetricaBroadcaster` envia o snapshot JSON da janela e do acumulado para sessões conectadas em `/api/telemetria/organizador/eventos/{eventoId}/ws` (exige papel `ORGANIZADOR`).
+
 ## Executar localmente
 
 O [`docker-compose.yml`](../../docker-compose.yml) da raiz sobe o serviço com o banco e as demais dependências (passo a passo no [README da raiz](../../README.md#ambiente-local)):
