@@ -70,7 +70,7 @@ A spec `eventos` já decide `404` para o evento de outro Organizador ("para não
 
 A `arquitetura-c4.md` (§8, decisão 4, e a descrição do contêiner) diz que o gateway "valida a assinatura e expiração do JWT na borda para rejeitar tráfego não autenticado cedo". A US-14 implementa assim:
 
-- Um `GlobalFilter` (`JwtValidationFilter`) decodifica o bearer com `NimbusReactiveJwtDecoder` (JWKS em cache, validadores padrão de expiração mais o de emissor). Token rejeitado (`BadJwtException`) → `401` com `WWW-Authenticate: Bearer error="invalid_token"`; falha ao obter o JWKS (outra `JwtException`) → `503`; sem `Authorization: Bearer` → segue.
+- Um `GlobalFilter` (`JwtValidationFilter`) decodifica o bearer com `NimbusReactiveJwtDecoder` (JWKS em cache, validadores padrão de expiração mais o de emissor). Token rejeitado (`BadJwtException`) → `401` com `WWW-Authenticate: Bearer error="invalid_token"`; qualquer outra falha do decodificador, que é a de obter o JWKS (o `NimbusReactiveJwtDecoder` deixa escapar o erro de conexão do `WebClient` sem embrulhá-lo em `JwtException`) → `503`; sem `Authorization: Bearer` → segue.
 - `/api/iam/sessao` e abaixo ficam de fora: a SPA pode mandar um token vencido justamente na renovação (mesmo motivo da cadeia própria no IAM, US-13).
 - **Por que `GlobalFilter` e não o Spring Security WebFlux:** no Spring Cloud Gateway o CORS do `globalcors` é aplicado pelo `RoutePredicateHandlerMapping`, antes dos filtros globais. Um `401` emitido por um filtro global já sai com `Access-Control-Allow-Origin`, e a SPA consegue ler o status e renovar a sessão (requisito "Renovação automática na SPA" da US-13). Com o Spring Security WebFlux, o `401` nasceria num `WebFilter` anterior ao CORS do gateway, e o navegador o veria como erro de rede, a menos que se duplicasse a configuração de CORS na cadeia de segurança. Também evita a autoconfiguração de segurança reativa (usuário em memória, CSRF), que o gateway não usa.
 - Dependência: só `spring-security-oauth2-jose` (versão do BOM do Spring Boot), sem starter.
@@ -101,7 +101,8 @@ A `arquitetura-c4.md` (§8, decisão 4, e a descrição do contêiner) diz que o
 | Os mesmos no Inventário, mais catálogo público | `AuthorizationIT` do Inventário (reusa `ApiTestKit`) |
 | Propriedade do evento | `PropriedadeEventoIT` do Inventário |
 | Admin no IAM e token rejeitado no IAM | `AdminAuthorizationIT` do IAM |
-| Gateway: válido, rejeitado, sem token, sessão, CORS no 401, JWKS fora | `JwtValidationTest` do gateway (WireMock nos serviços e no JWKS) e o caso de `RoutingTest` que envia `Authorization`, agora com token válido |
+| Gateway: válido, rejeitado, sem token, sessão, CORS no 401 | `JwtValidationTest` do gateway (WireMock nos serviços e no JWKS, helper `TestRealm`) e o caso de `RoutingTest` que envia `Authorization`, agora com token válido |
+| Gateway: JWKS fora do ar | `JwksUnavailableTest` (JWKS apontando para porta fechada) |
 | SPA: guarda, papéis, menu, hub | Vitest em `src/auth/RoleGuard.test.tsx` e `src/app/routes.test.tsx` |
 
 ## Risks / Trade-offs

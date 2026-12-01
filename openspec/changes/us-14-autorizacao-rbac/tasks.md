@@ -21,8 +21,8 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 4. API Gateway (US-14.1 e US-14.5)
 
-- [ ] 4.1 Adicionar `spring-security-oauth2-jose`, configuração do decoder a partir de `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI` com padrões locais e o `JwtValidationFilter` global (D6): bearer válido segue, rejeitado `401` com `WWW-Authenticate`, JWKS inacessível `503`, sem bearer segue, `/api/iam/sessao/**` sem validação
-- [ ] 4.2 Criar `JwtValidationTest` (WireMock no JWKS e nos serviços): token válido chega ao Checkout com o mesmo `Authorization`; expirado, outra chave e outro emissor `401` sem chegar a nenhum serviço; sem token chega ao Inventário; renovação com token vencido chega ao IAM; `401` traz `Access-Control-Allow-Origin` e `Access-Control-Allow-Credentials` para a origem configurada; JWKS fora do ar `503` sem endereço interno. Ajustar o `RoutingTest` que envia `Authorization` para usar token válido. Atualizar o README e o `.env.example` do gateway. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
+- [x] 4.1 Adicionar `spring-security-oauth2-jose`, configuração do decoder a partir de `KEYCLOAK_ISSUER_URI`/`KEYCLOAK_JWK_SET_URI` com padrões locais e o `JwtValidationFilter` global (D6): bearer válido segue, rejeitado `401` com `WWW-Authenticate`, JWKS inacessível `503`, sem bearer segue, `/api/iam/sessao/**` sem validação
+- [x] 4.2 Criar `JwtValidationTest` (WireMock no JWKS e nos serviços): token válido chega ao Checkout com o mesmo `Authorization`; expirado, outra chave e outro emissor `401` sem chegar a nenhum serviço; sem token chega ao Inventário; renovação com token vencido chega ao IAM; `401` traz `Access-Control-Allow-Origin` e `Access-Control-Allow-Credentials` para a origem configurada; JWKS fora do ar `503` sem endereço interno (em `JwksUnavailableTest`). Ajustar o `RoutingTest` que envia `Authorization` para usar token válido. Atualizar o README e o `.env.example` do gateway. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
 
 ## 5. SPA (US-14.4)
 
