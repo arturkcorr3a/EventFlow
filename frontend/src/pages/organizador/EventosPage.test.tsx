@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../../api/client'
 import type { Evento, Pagina } from '../../api/eventos'
-import { createTestAuth, signIn } from '../../test/auth'
+import { ANA_ACCESS_TOKEN, createTestAuth } from '../../test/auth'
 import { renderApp } from '../../test/render'
 
 function evento(n: number, estado: Evento['estado'] = 'RASCUNHO'): Evento {
@@ -26,9 +26,8 @@ function pagina(itens: Evento[], page = 0, totalPages = 1): Pagina<Evento> {
 }
 
 async function signedIn() {
-  const auth = createTestAuth()
-  await signIn(auth.userManager)
-  return auth
+  // The browser has a session cookie: the SPA restores the session on load.
+  return createTestAuth({ session: true })
 }
 
 afterEach(() => {
@@ -60,7 +59,7 @@ describe('Organizer events list', () => {
     expect(screen.getByText('Rascunho')).toBeInTheDocument()
     expect(screen.getByText('Publicado')).toBeInTheDocument()
     expect(request).toHaveBeenCalledWith('/api/inventario/organizador/eventos?page=0&size=10', {
-      headers: { Authorization: 'Bearer access-token-of-ana' },
+      headers: { Authorization: `Bearer ${ANA_ACCESS_TOKEN}` },
     })
     expect(screen.getByRole('link', { name: 'Novo evento' })).toHaveAttribute(
       'href',

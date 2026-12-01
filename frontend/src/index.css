@@ -48,6 +48,15 @@ body {
   text-decoration: none;
 }
 
+.header .link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
 .header a.active {
   color: var(--accent);
 }

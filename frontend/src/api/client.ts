@@ -29,6 +29,8 @@ export interface RequestOptions {
   body?: unknown
   /** Extra headers, such as Authorization and Idempotency-Key. */
   headers?: Record<string, string>
+  /** 'include' sends and accepts cookies across origins, as the session routes of the IAM need. */
+  credentials?: RequestCredentials
   signal?: AbortSignal
 }
 
@@ -57,6 +59,7 @@ export function createHttpClient(baseUrl: string, fetchFn: typeof fetch = fetch)
           headers,
           body: payload,
           signal: options.signal,
+          ...(options.credentials && { credentials: options.credentials }),
         })
       } catch (error) {
         throw new NetworkError(error)

@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api } from '../api/client'
-import { createTestAuth, signIn } from '../test/auth'
+import { describe, expect, it } from 'vitest'
+import { authorizationOf, callsTo, createTestAuth } from '../test/auth'
 import { renderApp } from '../test/render'
 import type { Perfil } from './PerfilPage'
 
@@ -14,52 +13,49 @@ const PERFIL: Perfil = {
   criadoEm: '2026-11-30T12:00:00Z',
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status })
+}
 
 describe('Perfil page', () => {
   it('fetches the profile with the access token and shows it', async () => {
-    const request = vi.spyOn(api, 'request').mockResolvedValue(PERFIL)
-    const auth = createTestAuth()
-    await signIn(auth.userManager)
+    const auth = createTestAuth({ session: true })
+    auth.iam.routes['GET /api/iam/me'] = () => json(200, PERFIL)
 
     renderApp('/perfil', auth)
 
     expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
     expect(screen.getByText('Cliente')).toBeInTheDocument()
     expect(screen.getByText('30/11/2026')).toBeInTheDocument()
-    expect(request).toHaveBeenCalledWith('/api/iam/me', {
-      headers: { Authorization: 'Bearer access-token-of-ana' },
-    })
+    const [call] = callsTo(auth.iam, 'GET', '/api/iam/me')
+    expect(authorizationOf(call)).toBe(`Bearer ${auth.iam.issued[0]}`)
   })
 
   it('without a session, offers login and does not call the API', async () => {
-    const request = vi.spyOn(api, 'request')
-    const { redirects } = renderApp('/perfil')
+    const { redirects, iam } = renderApp('/perfil')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
 
     await waitFor(() => expect(redirects).toHaveLength(1))
-    expect(request).not.toHaveBeenCalled()
+    expect(callsTo(iam, 'GET', '/api/iam/me')).toHaveLength(0)
   })
 
-  it('with an expired access token, behaves as without a session', async () => {
-    const request = vi.spyOn(api, 'request')
-    const auth = createTestAuth()
-    await signIn(auth.userManager, 'Ana Souza', -60)
+  it('with an access token refused by the API, renews the session and loads the profile', async () => {
+    const auth = createTestAuth({ session: true })
+    auth.iam.routes['GET /api/iam/me'] = (call) =>
+      authorizationOf(call) === `Bearer ${auth.iam.issued[0]}` ? json(401, {}) : json(200, PERFIL)
 
     renderApp('/perfil', auth)
 
-    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ana Souza' })).not.toBeInTheDocument()
-    expect(request).not.toHaveBeenCalled()
+    expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
+    expect(callsTo(auth.iam, 'GET', '/api/iam/me').map(authorizationOf)).toContain(
+      `Bearer ${auth.iam.issued[1]}`,
+    )
   })
 
   it('shows an error when the profile cannot be loaded', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(new ApiError(503, undefined))
-    const auth = createTestAuth()
-    await signIn(auth.userManager)
+    const auth = createTestAuth({ session: true })
+    auth.iam.routes['GET /api/iam/me'] = () => json(503, {})
 
     renderApp('/perfil', auth)
 
