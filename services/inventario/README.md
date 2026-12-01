@@ -37,7 +37,7 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 
 Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
-As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
+As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2` (eventos, outbox, mapa e lotes nas US-18 a US-20; reservas na `V6`, US-23).
 
 ## Eventos (US-18)
 
@@ -92,7 +92,20 @@ Cada setor é vendido em lotes (`preço`, `quantidade`, `inicioVenda`, `fimVenda
 
 `GET /api/inventario/catalogo/eventos` (público) aceita os filtros combináveis `q` (o nome contém o texto, sem diferenciar maiúsculas; `%` e `_` valem como texto), `cidade` e `categoria` (iguais, sem diferenciar maiúsculas) e `de` e `ate` (instantes ISO: `dataHora >= de` e `< ate`), mais `page` (de 0) e `size` (1 a 100). `GET /api/inventario/catalogo/eventos/{id}` mostra o evento e, por setor, `assentosLivres` (só setor numerado), `loteVigente` (nome, preço, quantidade disponível) e `disponivel`; só eventos `PUBLICADO` (os demais dão `404`).
 
-**Cache.** As duas leituras vêm do Redis (`inventario:catalogo:v<versão>:...`, TTL de 60 s na lista e 30 s no detalhe). A *versão* é um contador (`inventario:catalogo:versao`): incrementá-lo invalida tudo de uma vez, e é o que `CatalogoInvalidador` faz **depois do commit** ao publicar, encerrar ou cancelar evento, redefinir o mapa e criar, alterar ou remover lote (uma transação desfeita não invalida). Se o Redis cair, o catálogo responde direto do banco, e o Redis não entra no `/actuator/health`. A disponibilidade tem defasagem de até 30 s enquanto as reservas (US-23 a US-25) não chamarem o mesmo `CatalogoInvalidador`; a reserva sempre é confirmada no banco, então isso nunca causa sobre-venda. O "modelo de leitura" é o conjunto `CatalogoService` + `CatalogoRepository` + cache, sem tabela separada.
+**Cache.** As duas leituras vêm do Redis (`inventario:catalogo:v<versão>:...`, TTL de 60 s na lista e 30 s no detalhe). A *versão* é um contador (`inventario:catalogo:versao`): incrementá-lo invalida tudo de uma vez, e é o que `CatalogoInvalidador` faz **depois do commit** ao publicar, encerrar ou cancelar evento, redefinir o mapa e criar, alterar ou remover lote (uma transação desfeita não invalida). Se o Redis cair, o catálogo responde direto do banco, e o Redis não entra no `/actuator/health`. As reservas (US-23) também chamam o `CatalogoInvalidador`, então a disponibilidade mostrada acompanha as reservas; de qualquer forma, a reserva é sempre confirmada no banco, e o cache nunca causa sobre-venda. O "modelo de leitura" é o conjunto `CatalogoService` + `CatalogoRepository` + cache, sem tabela separada.
+
+## Reservas (US-23)
+
+O Cliente reserva assentos de setores numerados e lugares de setores de pista de um evento `PUBLICADO` com vendas abertas. Contrato completo na spec [`reserva-assentos`](../../openspec/specs/reserva-assentos/spec.md).
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `POST /api/inventario/reservas` | Autenticado; o cliente é o `sub` do token | Reserva tudo ou nada os assentos (`assentoIds`) e as quantidades de pista (`pista: [{setorId, quantidade}]`) de um evento (`eventoId`): `201` com a reserva `ATIVA` (`expiraEm` = criação + 10 min) |
+| `GET /api/inventario/reservas/{id}` | Dono da reserva | Consulta a reserva |
+
+Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCONTRADO` ou `RESERVA_NAO_ENCONTRADA`, `403` `RESERVA_DE_OUTRO_USUARIO`, `422` `RESERVA_RECUSADA` (evento fora de venda ou lugar de outro evento) e `409` `LUGARES_INDISPONIVEIS` com `assentosEmConflito` e `setoresSemDisponibilidade`.
+
+**Zero sobre-venda.** Os assentos são travados com `FOR UPDATE SKIP LOCKED` (quem disputa um assento já travado recebe `409` na hora, sem esperar) e só passam de `LIVRE` a `RESERVADO` por escrita condicional; os lotes são travados em ordem de `id` e decrementados sem ficar negativos. Cada lugar recebe o preço do lote vigente (`LoteVigente`, US-20); se ele esgota no meio da reserva, os lugares restantes vão para o lote liberado. A reserva grava `reservation.created` na `outbox` na mesma transação, o `OutboxRelay` a publica em `inventario.reservas`, e o cache do catálogo é invalidado depois do commit.
 
 ## Executar localmente
 
