@@ -13,11 +13,19 @@ import java.util.UUID;
 public record SolicitacaoReserva(
     UUID eventoId, List<UUID> assentoIds, List<QuantidadePista> pista) {
 
+  /**
+   * Most places, seats and standing places together, in one reservation. Keeps a single request
+   * from holding a whole event for the reservation deadline and bounds the memory the allocation of
+   * the places uses.
+   */
+  public static final int MAX_LUGARES = 10;
+
   /** Places asked in a standing sector. */
   public record QuantidadePista(UUID setorId, int quantidade) {}
 
   /**
-   * Rejects a request without places, with a quantity below 1 or with a repeated seat or sector.
+   * Rejects a request without places, with a quantity below 1, with more than {@link #MAX_LUGARES}
+   * places or with a repeated seat or sector.
    *
    * @throws InvalidReservationRequestException when the request is not valid
    */
@@ -38,6 +46,8 @@ public record SolicitacaoReserva(
       throw new InvalidReservationRequestException("repeated seat");
     }
     Set<UUID> setores = new HashSet<>();
+    // A long, so that quantities near Integer.MAX_VALUE do not overflow the sum.
+    long lugares = assentoIds.size();
     for (QuantidadePista item : pista) {
       if (item == null || item.setorId() == null) {
         throw new InvalidReservationRequestException("setorId is required");
@@ -48,6 +58,11 @@ public record SolicitacaoReserva(
       if (!setores.add(item.setorId())) {
         throw new InvalidReservationRequestException("repeated sector");
       }
+      lugares += item.quantidade();
+    }
+    if (lugares > MAX_LUGARES) {
+      throw new InvalidReservationRequestException(
+          "at most " + MAX_LUGARES + " places per reservation");
     }
     assentoIds = List.copyOf(assentoIds);
     pista = List.copyOf(pista);

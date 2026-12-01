@@ -67,7 +67,7 @@ O Inventário DEVE (MUST) atribuir a cada lugar o lote vigente do seu setor, seg
 - **ENTÃO** o pedido de lugares desse setor responde `409` com o setor em `setoresSemDisponibilidade`
 
 ### Requirement: Pedido de reserva válido
-O Inventário DEVE (MUST) recusar o pedido sem gravar nada quando ele for inválido: `400` para pedido sem lugares, quantidade menor que 1 ou assento ou setor repetido; `404` para evento inexistente; `422` para evento não `PUBLICADO`, vendas ainda não abertas, assento de outro evento ou setor de pista de outro evento ou numerado.
+O Inventário DEVE (MUST) recusar o pedido sem gravar nada quando ele for inválido: `400` para pedido sem lugares, quantidade menor que 1, mais de 10 lugares no total (assentos mais quantidades de pista) ou assento ou setor repetido; `404` para evento inexistente; `422` para evento não `PUBLICADO`, vendas ainda não abertas, assento de outro evento ou setor de pista de outro evento ou numerado.
 
 #### Scenario: Evento em rascunho
 - **QUANDO** um cliente pede um assento de um evento em `RASCUNHO`
@@ -84,6 +84,10 @@ O Inventário DEVE (MUST) recusar o pedido sem gravar nada quando ele for invál
 #### Scenario: Pedido sem lugares
 - **QUANDO** o pedido não traz assentos nem quantidades de pista
 - **ENTÃO** o Inventário responde `400`
+
+#### Scenario: Pedido com lugares demais
+- **QUANDO** o pedido soma mais de 10 lugares entre assentos e quantidades de pista, inclusive com uma quantidade de pista enorme
+- **ENTÃO** o Inventário responde `400` sem travar lotes nem gravar nada
 
 ### Requirement: Reserva exige access token válido
 O Inventário DEVE (MUST) responder `401` às rotas de reserva sem access token válido (assinatura, emissor e expiração conferidos como no IAM) ou com um token cujo `sub` não é um identificador de usuário, sem gravar nada. O cliente da reserva é o `sub` do token.
