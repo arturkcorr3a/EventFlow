@@ -101,14 +101,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": true,
-      "optionalClientScopes": [
-        "address",
-        "phone",
-        "organization",
-        "offline_access",
-        "microprofile-jwt",
-        "kc-admin-api"
-      ]
+      "optionalClientScopes": ["kc-admin-api"]
     }
   ],
   "users": [

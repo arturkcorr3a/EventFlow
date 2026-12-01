@@ -54,7 +54,7 @@ Um worker do IAM lê os eventos do Keycloak pela Admin API a cada `AUDITORIA_INT
 | `adminEventsEnabled`, `adminEventsDetailsEnabled` | `true` | A representação traz os papéis e os detalhes trazem `previous_enabled`/`updated_enabled` |
 | `attributes.adminEventsExpiration` | `604800` | Mesma retenção para admin events |
 
-O cliente `eventflow-iam` ganha `optionalClientScopes` com `kc-admin-api` (mantendo os opcionais padrão do realm) e o IAM pede `scope=kc-admin-api` no client credentials. Opcional e não padrão para que tokens desse cliente só carreguem a audiência da Admin API quando pedirem. A linha de `realm-management` da service account fica exatamente `["manage-users", "view-users", "query-users", "view-realm", "view-events"]` (decisão compartilhada com a US-15).
+O cliente `eventflow-iam` ganha exatamente `"optionalClientScopes": ["kc-admin-api"]` (linha idêntica à da US-15, decisão compartilhada) e o IAM pede `scope=kc-admin-api` no client credentials. Opcional e não padrão para que tokens desse cliente só carreguem a audiência da Admin API quando pedirem. Como a lista substitui os escopos opcionais padrão do realm, o `eventflow-iam` deixa de oferecer `address`, `phone`, `organization`, `offline_access` e `microprofile-jwt`, que ele não usa. A linha de `realm-management` da service account fica exatamente `["manage-users", "view-users", "query-users", "view-realm", "view-events"]` (decisão compartilhada com a US-15).
 
 ### D3. Cursor por fonte e idempotência pelo id do evento
 
@@ -100,7 +100,7 @@ auditoria_credencial(
 ```
 
 - **Colunas além do modelo:** `keycloak_id` (a conta do evento, sempre conhecida, mesmo sem perfil local, porque o `USUARIO` só nasce no primeiro `GET /api/iam/me`), `keycloak_evento_id` (idempotência) e `registrado_em` (quando o IAM importou, diferente de quando ocorreu). `usuario_id` é preenchido na importação quando já existe perfil para a conta.
-- **IP:** gravado com `CASE WHEN pg_input_is_valid(:ip, 'inet') THEN :ip::inet END`; um valor que não seja IP fica nulo, sem derrubar a importação.
+- **IP:** gravado pela função `auditoria_credencial_ip(text)`, em PL/pgSQL, que devolve nulo para um valor que não seja IP, sem derrubar a importação. Um `CASE WHEN pg_input_is_valid(...) THEN ...::inet END` não serve: com o valor como parâmetro, o PostgreSQL pode avaliar o *cast* ao planejar a consulta e falhar mesmo no ramo não escolhido (verificado no `AuditoriaPersistenceIT`).
 - **Somente inclusão:** o modelo diz que "o usuário de banco do serviço não tem permissão de alterar ou apagar". Isso não se sustenta aqui: o Flyway roda com o mesmo usuário `iam`, dono do banco e da tabela, e o dono pode sempre se devolver privilégios revogados. **Conflito apontado e resolvido** com gatilhos: `BEFORE UPDATE OR DELETE ... FOR EACH ROW` e `BEFORE TRUNCATE ... FOR EACH STATEMENT` que lançam exceção. Um `DROP TRIGGER` ainda é possível para o dono, mas só por uma migração versionada, que passa por revisão. A linha da regra em `docs/modelo-dados-conceitual.md` §4 é atualizada.
 - A FK `usuario_id` não tem `ON DELETE SET NULL` (seria um `UPDATE` recusado pelo gatilho); um `USUARIO` com auditoria não pode ser apagado, o que é coerente com o modelo (contas são bloqueadas, não removidas).
 - Índices em `ocorrido_em`, `(keycloak_id, ocorrido_em)` e `(tipo, ocorrido_em)`.
