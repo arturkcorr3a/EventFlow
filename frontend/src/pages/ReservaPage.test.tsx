@@ -114,4 +114,55 @@ describe('Reserva page', () => {
       'Não foi possível carregar a reserva.',
     )
   })
+
+  describe('giving the reservation up (US-25)', () => {
+    it('cancels with the access token and shows the places back on sale', async () => {
+      const request = await openAsCliente(reserva())
+      const button = await screen.findByRole('button', { name: 'Desistir da reserva' })
+      request.mockResolvedValueOnce(
+        reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T12:00:00Z' }),
+      )
+
+      fireEvent.click(button)
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Reserva cancelada. Os lugares voltaram à venda.',
+      )
+      expect(request).toHaveBeenLastCalledWith('/api/inventario/reservas/r-1/cancelamento', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer access-token-of-ana' },
+      })
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Desistir da reserva' })).not.toBeInTheDocument()
+    })
+
+    it('shows an error and keeps the reservation when the cancellation fails', async () => {
+      const request = await openAsCliente(reserva())
+      const button = await screen.findByRole('button', { name: 'Desistir da reserva' })
+      request.mockRejectedValueOnce(new ApiError(409, undefined))
+
+      fireEvent.click(button)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível cancelar a reserva.',
+      )
+      expect(screen.getByRole('timer')).toBeInTheDocument()
+    })
+
+    it('offers no button for a closed reservation or when the time runs out', async () => {
+      await openAsCliente(reserva({ estado: 'CANCELADA', encerradaEm: '2026-12-01T11:59:00Z' }))
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Reserva cancelada.')
+      expect(screen.queryByRole('button', { name: 'Desistir da reserva' })).not.toBeInTheDocument()
+    })
+
+    it('removes the button when the deadline is reached on screen', async () => {
+      await openAsCliente(reserva())
+      await screen.findByRole('button', { name: 'Desistir da reserva' })
+
+      act(() => vi.advanceTimersByTime((9 * 60 + 5) * 1000))
+
+      expect(screen.queryByRole('button', { name: 'Desistir da reserva' })).not.toBeInTheDocument()
+    })
+  })
 })
