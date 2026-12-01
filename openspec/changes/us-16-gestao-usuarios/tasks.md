@@ -21,7 +21,7 @@ Os grupos 1 a 3 correspondem ao item US-16.1 do checklist do cartão no Trello (
 
 ## 4. Tela de gestão de usuários (US-16.2)
 
-- [ ] 4.1 Criar `src/api/usuarios.ts` e a `UsuariosPage` (`/admin/usuarios`, logo após `/admin/organizadores` em `routes.tsx`) e o link "Usuários" no hub `AdminPage` (D9). Verificar com Vitest: sem sessão → "Entrar" sem chamar a API; busca com `busca` e `page=0` e o token; tabela com papéis e situação; "Próxima" com a mesma busca; botões conforme a conta; "Tornar Operador" chama o `PUT` e recarrega; "Bloquear" chama o `POST` e recarrega; `409 PROPRIA_CONTA` e `503` com mensagem e lista mantida; `403` → acesso negado sem ações; link do hub em `RoleGuard.test.tsx`. Rodar `npm run lint && npx tsc -b && npm test && npm run build`
+- [x] 4.1 Criar `src/api/usuarios.ts` e a `UsuariosPage` (`/admin/usuarios`, logo após `/admin/organizadores` em `routes.tsx`) e o link "Usuários" no hub `AdminPage` (D9). Verificar com Vitest: sem sessão → "Entrar" sem chamar a API; busca com `busca` e `page=0` e o token; tabela com papéis e situação; "Próxima" com a mesma busca; botões conforme a conta; "Tornar Operador" chama o `PUT` e recarrega; "Bloquear" chama o `POST` e recarrega; `409 PROPRIA_CONTA` e `503` com mensagem e lista mantida; `403` → acesso negado sem ações; link do hub em `RoleGuard.test.tsx`. Rodar `npm run lint && npx tsc -b && npm test && npm run build`
 - [ ] 4.2 Documentar a página em `frontend/README.md`. Verificar relendo a seção
 
 ## 5. Documentação e integração
