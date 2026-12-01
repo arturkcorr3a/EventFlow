@@ -81,27 +81,6 @@ TOKEN=$(curl -s -X POST http://localhost:8180/realms/eventflow/protocol/openid-c
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/iam/me
 ```
 
-## Sessão (US-13)
-
-O IAM é quem guarda a sessão da SPA. A SPA faz o login no Keycloak com PKCE, mas, em vez de trocar o código pelos tokens, envia o código ao IAM. O IAM faz a troca, guarda o refresh token do Keycloak no Redis e devolve à SPA só o access token (5 minutos) e um cookie de sessão. O refresh token nunca chega ao navegador.
-
-| Rota | Entrada | Resposta |
-|---|---|---|
-| `POST /api/iam/sessao` | JSON `{code, codeVerifier, redirectUri}` do retorno do login | `200` com `{accessToken, expiresIn}` e o cookie; `400` sem algum campo; `401` com código inválido ou verifier errado |
-| `POST /api/iam/sessao/renovacao` | Cookie de sessão | `200` com novo `{accessToken, expiresIn}` e **novo** valor de cookie (o anterior deixa de valer); `401` sem sessão válida, apagando o cookie; `503` com o Keycloak fora do ar, mantendo a sessão |
-| `DELETE /api/iam/sessao` | Cookie de sessão | `204`, apagando o cookie. Revoga a sessão no Redis e no Keycloak; uma renovação posterior responde `401`. Idempotente |
-
-- **Cookie:** `eventflow_sessao`, `HttpOnly`, `SameSite=Strict`, `Path=/api/iam/sessao`, `Max-Age` igual à validade da sessão e `Secure` conforme `SESSAO_COOKIE_SECURE`. O valor é aleatório (256 bits).
-- **Redis:** chave `iam:refresh:<SHA-256 do valor do cookie>`, com JSON `{refreshToken, sub}` e TTL igual ao `refresh_expires_in` do Keycloak (até 30 minutos sem renovação, no máximo 10 horas após o login). O valor do cookie não é gravado.
-- **Sem bearer:** as rotas de sessão autenticam pelo cookie e não leem o `Authorization`, porque a renovação acontece justamente quando o access token expirou. Quando o gateway passar a validar JWT (US-14), essas rotas precisam ficar fora dessa exigência.
-
-Para testar pelo terminal, conclua um login pela SPA (`npm run dev`) e copie o cookie `eventflow_sessao` das ferramentas do navegador:
-
-```bash
-curl -i -X POST --cookie "eventflow_sessao=<valor>" http://localhost:8080/api/iam/sessao/renovacao
-docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'iam:refresh:*'
-```
-
 ## Auditoria de credenciais (US-17)
 
 O IAM guarda em `auditoria_credencial` os eventos de credenciais registrados pelo próprio Keycloak, inclusive os das páginas de login e de conta e os feitos pela Admin API ou pelo console de administração. Um worker lê, a cada `AUDITORIA_INTERVALO`, `/admin/realms/eventflow/events` e `/admin-events` com a service account do `eventflow-iam` (client credentials com o escopo `kc-admin-api`), a partir de um cursor por fonte gravado em `auditoria_cursor`. O id do evento do Keycloak é único na tabela, então reler um evento não duplica o registro. A configuração dos eventos no realm está em [`infra/keycloak/README.md`](../../infra/keycloak/README.md#eventos-de-credenciais-us-17).
@@ -124,11 +103,32 @@ O IAM guarda em `auditoria_credencial` os eventos de credenciais registrados pel
 |---|---|---|
 | `GET /api/iam/admin/auditoria` (papel `ADMIN`) | `usuario` (e-mail, sem diferenciar maiúsculas, ou id do perfil ou da conta no Keycloak), `tipo`, `de` (inclusivo) e `ate` (exclusivo) em ISO-8601 com fuso, `page` (padrão `0`), `size` (padrão `20`, máximo `100`) | `200` com `{itens, total, page, size, totalPages}`, do mais recente para o mais antigo; cada item tem `id`, `tipo`, `ocorridoEm`, `ip`, `usuarioId`, `keycloakId`, `email` e `detalhes`. `400` com parâmetro inválido, `401` sem token, `403` sem o papel `ADMIN` |
 
-O filtro por e-mail encontra os registros com esse e-mail e todos os da conta que o usa (pelo perfil ou por outro registro), inclusive alterações de papel e bloqueios, que não trazem e-mail. Para testar pelo terminal com o Keycloak avulso de `infra/keycloak/README.md`, dê o papel `ADMIN` a uma conta pelo console e peça um token como na seção do perfil:
+Os testes são o `AuditoriaPersistenceIT` (PostgreSQL) e o `AuditoriaKeycloakIT`, que sobe o Keycloak com o realm de `infra/keycloak/`, gera cada tipo de evento de verdade e consulta pela rota (cerca de 40 s). O filtro por e-mail encontra os registros com esse e-mail e todos os da conta que o usa (pelo perfil ou por outro registro), inclusive alterações de papel e bloqueios, que não trazem e-mail. Para testar pelo terminal com o Keycloak avulso de `infra/keycloak/README.md`, dê o papel `ADMIN` a uma conta pelo console e peça um token como na seção do perfil:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
   "http://localhost:8081/api/iam/admin/auditoria?usuario=ana@example.com&tipo=FALHA_LOGIN&de=2026-12-01T00:00:00-03:00"
+```
+
+## Sessão (US-13)
+
+O IAM é quem guarda a sessão da SPA. A SPA faz o login no Keycloak com PKCE, mas, em vez de trocar o código pelos tokens, envia o código ao IAM. O IAM faz a troca, guarda o refresh token do Keycloak no Redis e devolve à SPA só o access token (5 minutos) e um cookie de sessão. O refresh token nunca chega ao navegador.
+
+| Rota | Entrada | Resposta |
+|---|---|---|
+| `POST /api/iam/sessao` | JSON `{code, codeVerifier, redirectUri}` do retorno do login | `200` com `{accessToken, expiresIn}` e o cookie; `400` sem algum campo; `401` com código inválido ou verifier errado |
+| `POST /api/iam/sessao/renovacao` | Cookie de sessão | `200` com novo `{accessToken, expiresIn}` e **novo** valor de cookie (o anterior deixa de valer); `401` sem sessão válida, apagando o cookie; `503` com o Keycloak fora do ar, mantendo a sessão |
+| `DELETE /api/iam/sessao` | Cookie de sessão | `204`, apagando o cookie. Revoga a sessão no Redis e no Keycloak; uma renovação posterior responde `401`. Idempotente |
+
+- **Cookie:** `eventflow_sessao`, `HttpOnly`, `SameSite=Strict`, `Path=/api/iam/sessao`, `Max-Age` igual à validade da sessão e `Secure` conforme `SESSAO_COOKIE_SECURE`. O valor é aleatório (256 bits).
+- **Redis:** chave `iam:refresh:<SHA-256 do valor do cookie>`, com JSON `{refreshToken, sub}` e TTL igual ao `refresh_expires_in` do Keycloak (até 30 minutos sem renovação, no máximo 10 horas após o login). O valor do cookie não é gravado.
+- **Sem bearer:** as rotas de sessão autenticam pelo cookie e não leem o `Authorization`, porque a renovação acontece justamente quando o access token expirou. Quando o gateway passar a validar JWT (US-14), essas rotas precisam ficar fora dessa exigência.
+
+Para testar pelo terminal, conclua um login pela SPA (`npm run dev`) e copie o cookie `eventflow_sessao` das ferramentas do navegador:
+
+```bash
+curl -i -X POST --cookie "eventflow_sessao=<valor>" http://localhost:8080/api/iam/sessao/renovacao
+docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'iam:refresh:*'
 ```
 
 ## Verificações
@@ -138,5 +138,5 @@ curl -H "Authorization: Bearer $TOKEN" \
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT`, o `SessaoKeycloakIT` e o `AuditoriaKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam de 20 s a 40 s cada |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` e o `SessaoKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
 | `docker build -t eventflow-iam .` | Imagem do serviço |
