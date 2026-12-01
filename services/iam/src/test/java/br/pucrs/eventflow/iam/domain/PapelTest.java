@@ -31,4 +31,12 @@ class PapelTest {
   void roleNamesAreCaseSensitive() {
     assertThat(Papel.fromTokenRoles(List.of("cliente"))).isEmpty();
   }
+
+  @Test
+  void onlyOperatorAndAdminAreManagedByTheAdmin() {
+    assertThat(Papel.OPERADOR.isManagedByAdmin()).isTrue();
+    assertThat(Papel.ADMIN.isManagedByAdmin()).isTrue();
+    assertThat(Papel.CLIENTE.isManagedByAdmin()).isFalse();
+    assertThat(Papel.ORGANIZADOR.isManagedByAdmin()).isFalse();
+  }
 }

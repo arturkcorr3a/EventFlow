@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { CatalogoPage } from '../pages/catalogo/CatalogoPage'
 import { EventoPage } from '../pages/catalogo/EventoPage'
 import { OrganizadoresPage } from '../pages/admin/OrganizadoresPage'
+import { UsuariosPage } from '../pages/admin/UsuariosPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { CredenciamentoPage } from '../pages/CredenciamentoPage'
 import { LoginPage } from '../pages/LoginPage'
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
       { path: '/organizador/eventos/:eventoId/lotes', element: <LotesPage /> },
       { path: '/operador', element: <OperadorDashboardPage /> },
       { path: '/admin/organizadores', element: <OrganizadoresPage /> },
+      { path: '/admin/usuarios', element: <UsuariosPage /> },
       { path: '/admin', element: <AdminPage /> },
       { path: '/admin/auditoria', element: <AuditoriaPage /> },
       { path: '*', element: <NotFoundPage /> },

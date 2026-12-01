@@ -144,6 +144,7 @@ erDiagram
 |---|---|---|
 | O CNPJ não se repete | Restrição única em `ORGANIZADOR.cnpj` | US-15 |
 | Aprovar atribui o papel Organizador; suspender o remove | `ORGANIZADOR.estado` muda junto com o papel no Keycloak. Como o papel vai no JWT, o Inventário bloqueia novas publicações sem consultar o IAM | US-15 |
+| Conta bloqueada não entra nem renova a sessão | A habilitação da conta fica no Keycloak, que recusa o login e o refresh token; `USUARIO.estado` (`ATIVO`/`BLOQUEADO`) é a cópia gravada depois que o Keycloak muda, só para quem já tem perfil. Os papéis continuam só no Keycloak | US-16 |
 | A auditoria é somente inclusão | `AUDITORIA_CREDENCIAL` só aceita `INSERT`: gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`. Tirar a permissão do usuário de banco não bastaria, porque o serviço e o Flyway usam o mesmo usuário, dono da tabela | US-17 |
 | Um evento do Keycloak gera no máximo um registro | Restrição única em `keycloak_evento_id`; a importação relê eventos sem duplicar | US-17 |
 | A busca de auditoria filtra por usuário, tipo e período | `usuario_id`, `keycloak_id`, `tipo` e `ocorrido_em` são atributos próprios do registro; o e-mail informado fica em `detalhes` | US-17 |
@@ -554,6 +555,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
+| `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

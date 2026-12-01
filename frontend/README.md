@@ -14,7 +14,7 @@ SPA usada por clientes, organizadores, operadores e administradores, em React co
 
 Nomes no código: só os termos de domínio ficam em português (`CatalogoPage`, `EventoPage`, `IngressosPage`); o resto do código fica em inglês. Os textos exibidos ao usuário e as URLs ficam em português.
 
-Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/reservas/:reservaId` (reserva temporária com a contagem regressiva do prazo, US-24, e o botão de desistir, US-25), `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
+Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/reservas/:reservaId` (reserva temporária com a contagem regressiva do prazo, US-24, e o botão de desistir, US-25), `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores`, `/admin/usuarios` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
 
 ## Autenticação
 
@@ -32,7 +32,7 @@ O cadastro e o login acontecem nas páginas do Keycloak, e a SPA nunca recebe a 
 
 - `user.roles` traz os papéis da plataforma (`CLIENTE`, `ORGANIZADOR`, `OPERADOR`, `ADMIN`) lidos de `realm_access.roles` do access token, atualizados a cada renovação. Servem só para a interface: quem decide é a API, que responde `401` ou `403`.
 - A guarda funciona por prefixo de caminho, no `Layout`, sem mexer em `routes.tsx`: `/admin` e abaixo exigem `ADMIN`, `/organizador` e abaixo exigem `ORGANIZADOR`, `/operador` e abaixo exigem `OPERADOR`. Uma rota nova sob esses prefixos já nasce protegida. Sem sessão, aparece "Acesso restrito" com o botão "Entrar"; sem o papel, "Acesso negado". Nenhum papel substitui outro.
-- O cabeçalho mostra "Organizador" e "Meus eventos" só a quem tem `ORGANIZADOR`, "Operador" só a `OPERADOR` e "Administração" só a `ADMIN`. A página `/admin` é um hub com links para "Organizadores" e "Auditoria de credenciais".
+- O cabeçalho mostra "Organizador" e "Meus eventos" só a quem tem `ORGANIZADOR`, "Operador" só a `OPERADOR` e "Administração" só a `ADMIN`. A página `/admin` é um hub com links para "Organizadores", "Usuários" e "Auditoria de credenciais".
 - Nos testes, o usuário padrão de `createTestAuth` tem os quatro papéis; para testar a autorização, passe `roles`.
 
 ### Sessão (US-13)
@@ -84,6 +84,12 @@ As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos ca
 | `/admin/organizadores` | `src/pages/admin/OrganizadoresPage.tsx` | O Admin lista as solicitações (padrão: pendentes; filtro por situação; paginação) e aprova ou suspende cada uma. A lista é recarregada depois de cada decisão |
 
 As chamadas ficam em `src/api/organizadores.ts` e passam pelo `authRequest`, que renova a sessão num `401`. As páginas não leem os papéis da sessão: quem não é Admin recebe `403` da API e vê "Acesso negado: esta página é exclusiva de administradores." O papel `ORGANIZADOR` chega no próximo access token depois da aprovação (até 5 minutos, ou ao entrar de novo).
+
+## Gestão de usuários (US-16)
+
+`/admin/usuarios` (`src/pages/admin/UsuariosPage.tsx`) busca as contas por nome ou e-mail (`GET /api/iam/admin/usuarios`, 20 por página, com "Anterior" e "Próxima") e mostra nome, e-mail, papéis e situação ("Ativa" ou "Bloqueada"). Cada linha oferece "Tornar Operador" ou "Remover Operador", "Tornar Admin" ou "Remover Admin" e "Bloquear" ou "Desbloquear", conforme a conta; depois de cada ação a lista é recarregada. O papel `ORGANIZADOR` só aparece, porque muda pelo credenciamento.
+
+As chamadas ficam em `src/api/usuarios.ts`, pelo `authRequest`. A página não esconde as ações da própria conta: a API recusa tirar o próprio Admin ou bloquear a si mesmo (`409 PROPRIA_CONTA`), e a página mostra a mensagem. Também há mensagens para `503` (provedor indisponível), `404` e `422`. Em `403`, mostra "Acesso negado: esta página é exclusiva de administradores." O papel novo chega no próximo access token da pessoa (até 5 minutos), e o bloqueio impede o login e a renovação da sessão na hora.
 
 ## Cliente HTTP
 
