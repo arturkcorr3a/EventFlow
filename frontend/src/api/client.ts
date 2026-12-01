@@ -25,7 +25,7 @@ export class NetworkError extends Error {
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  /** Object sent as JSON. */
+  /** Object sent as JSON, or a FormData sent as multipart (the browser sets the boundary). */
   body?: unknown
   /** Extra headers, such as Authorization and Idempotency-Key. */
   headers?: Record<string, string>
@@ -42,10 +42,12 @@ export function createHttpClient(baseUrl: string, fetchFn: typeof fetch = fetch)
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
-      let body: string | undefined
-      if (options.body !== undefined) {
+      let payload: BodyInit | undefined
+      if (options.body instanceof FormData) {
+        payload = options.body
+      } else if (options.body !== undefined) {
         headers['Content-Type'] = 'application/json'
-        body = JSON.stringify(options.body)
+        payload = JSON.stringify(options.body)
       }
 
       let response: Response
@@ -53,7 +55,7 @@ export function createHttpClient(baseUrl: string, fetchFn: typeof fetch = fetch)
         response = await fetchFn(base + path, {
           method: options.method ?? 'GET',
           headers,
-          body,
+          body: payload,
           signal: options.signal,
         })
       } catch (error) {

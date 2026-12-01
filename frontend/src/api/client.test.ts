@@ -83,4 +83,21 @@ describe('HTTP client', () => {
     expect(error).not.toBeInstanceOf(ApiError)
     expect(error).not.toHaveProperty('status')
   })
+
+  it('sends a FormData as multipart, without forcing a Content-Type', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    const form = new FormData()
+    form.append('arquivo', new File(['x'], 'a.png', { type: 'image/png' }))
+
+    await createHttpClient('http://localhost:8080', fetchFn).request('/api/inventario/x', {
+      method: 'PUT',
+      body: form,
+      headers: { Authorization: 'Bearer t' },
+    })
+
+    const [, init] = fetchFn.mock.calls[0]
+    expect(init.body).toBe(form)
+    expect(init.headers).not.toHaveProperty('Content-Type')
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer t' })
+  })
 })

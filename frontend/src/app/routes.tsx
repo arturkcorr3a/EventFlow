@@ -10,6 +10,8 @@ import {
   OperadorDashboardPage,
   OrganizadorDashboardPage,
 } from '../pages/pages'
+import { EventoFormPage } from '../pages/organizador/EventoFormPage'
+import { EventosPage } from '../pages/organizador/EventosPage'
 import { PerfilPage } from '../pages/PerfilPage'
 import { Layout } from './Layout'
 
@@ -25,6 +27,9 @@ export const routes: RouteObject[] = [
       { path: '/perfil', element: <PerfilPage /> },
       { path: '/meus-ingressos', element: <IngressosPage /> },
       { path: '/organizador', element: <OrganizadorDashboardPage /> },
+      { path: '/organizador/eventos', element: <EventosPage /> },
+      { path: '/organizador/eventos/novo', element: <EventoFormPage /> },
+      { path: '/organizador/eventos/:eventoId', element: <EventoFormPage /> },
       { path: '/operador', element: <OperadorDashboardPage /> },
       { path: '/admin', element: <AdminPage /> },
       { path: '*', element: <NotFoundPage /> },

@@ -28,13 +28,37 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `DB_USER` | Sim | — | Usuário do banco |
 | `DB_PASSWORD` | Sim | — | Senha do banco |
 | `PORT` | Não | `8082` | Porta HTTP |
-| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Reservada | — | Validação do JWT emitido pelo Keycloak (US-13, US-14); passada pelo Compose, ainda não lida pelo código |
+| `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
+| `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
+| `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Kafka onde o worker do Outbox publica (`kafka:9092` no Compose, `localhost:9094` no host) |
+| `IMAGENS_DIR` | Sim | — | Diretório das imagens dos eventos (volume `evento-imagens` no Compose, em `/data/imagens`) |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Reservada | — | Cache do catálogo e *locks* (US-21, US-23); passada pelo Compose, ainda não lida pelo código |
-| `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Outbox e consumidores (US-31, US-32); passada pelo Compose, ainda não lida pelo código |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
+
+## Eventos (US-18)
+
+O Organizador cadastra, edita, publica e cancela eventos. Um evento nasce em `RASCUNHO` e segue `RASCUNHO → PUBLICADO → ENCERRADO`, ou vai a `CANCELADO` a partir de `RASCUNHO` ou `PUBLICADO` (`ENCERRADO` e `CANCELADO` são finais). Só o rascunho pode ser editado ou trocar de imagem.
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `POST /api/inventario/organizador/eventos` | `ORGANIZADOR` | Cria um rascunho; o dono é o `sub` do token |
+| `GET /api/inventario/organizador/eventos?page=&size=` | `ORGANIZADOR` | Lista os próprios eventos, de qualquer estado (`page` a partir de 0, `size` até 100) |
+| `GET` / `PUT /api/inventario/organizador/eventos/{id}` | `ORGANIZADOR` dono | Consulta; altera um rascunho |
+| `POST .../{id}/publicar`, `/encerrar`, `/cancelar` | `ORGANIZADOR` dono | Transições de estado |
+| `PUT .../{id}/imagem` (`multipart`, parte `arquivo`) | `ORGANIZADOR` dono | Envia a imagem (PNG, JPEG ou WebP, até 2 MiB) |
+| `GET /api/inventario/catalogo/eventos` | Público | Lista só os eventos `PUBLICADO`, por data (busca e filtros virão na US-21) |
+| `GET /api/inventario/imagens/{nome}` | Público | Entrega a imagem |
+
+Respostas: `401` sem token válido; `403` sem o papel `ORGANIZADOR`; `404` para evento inexistente **ou de outro dono** (igual nos dois casos); `400` com `campos` inválidos; `409` para operação fora do estado; `422` com `pendencias` quando a publicação é recusada; `413` e `415` para imagem grande demais ou de tipo não aceito.
+
+**Publicação.** Exige imagem, data no futuro, ao menos um setor (mapa) e ao menos um lote; todas as pendências saem juntas (`SEM_IMAGEM`, `DATA_PASSADA`, `SEM_MAPA`, `SEM_LOTE`). Setores e lotes só passam a existir nas US-19 e US-20, então a implementação atual da porta `ComposicaoEvento` (`persistence/ComposicaoVazia`) informa que não há nenhum, e **nenhum evento pode ser publicado até as duas histórias a substituírem**. Os testes publicam com uma implementação de teste da porta.
+
+**Outbox.** Publicar muda o estado e grava `event.published` na tabela `outbox` na mesma transação; o worker `OutboxRelay` (a cada 1 s) publica as linhas pendentes em `inventario.eventos`, com o envelope de [`docs/estrutura-mensageria-kafka.md`](../../docs/estrutura-mensageria-kafka.md), na ordem de `sequencia` e com `FOR UPDATE SKIP LOCKED`. Com o Kafka fora do ar as linhas ficam pendentes e saem quando ele volta (*at-least-once*; o consumidor deduplica por `eventId`). Cancelar e encerrar não publicam mensagem.
+
+**Papéis.** O JWT é validado pelas chaves do realm e cada papel de `realm_access.roles` vira `ROLE_<papel>`. Para testar pelo terminal, dê o papel `ORGANIZADOR` ao usuário no console do Keycloak (http://localhost:8180) e peça um token como em [`services/iam/README.md`](../iam/README.md).
 
 ## Executar localmente
 

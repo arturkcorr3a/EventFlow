@@ -222,6 +222,9 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env (cp .env.example .env)}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      IMAGENS_DIR: /data/imagens
+    volumes:
+      - evento-imagens:/data/imagens
     ports:
       - "8082:8082"
     depends_on:
@@ -347,3 +350,4 @@ volumes:
   redis-data:
   kafka-data:
   ingressos-pdf:
+  evento-imagens:

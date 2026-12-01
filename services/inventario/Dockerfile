@@ -15,6 +15,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 eventflow
+# Event images: the named volume of the Compose file inherits this owner on first use.
+RUN mkdir -p /data/imagens && chown eventflow /data/imagens
 WORKDIR /app
 COPY --from=build /app/app.jar app.jar
 USER eventflow
