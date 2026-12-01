@@ -20,7 +20,7 @@ Os grupos seguem os itens do cartão da US-44 (US-44.1 a US-44.3).
 
 ## 4. Tela de painel operacional na SPA (US-44.3)
 
-- [ ] 4.1 Criar `frontend/src/api/painelOperacional.ts` + testes unitários
+- [x] 4.1 Criar `frontend/src/api/painelOperacional.ts` + testes unitários
 - [ ] 4.2 Criar `frontend/src/pages/operador/OperadorDashboardPage.tsx` (protótipo A-01), conectar `/operador` e `/admin/operacional`, adicionar link em `/admin`, estilos em `index.css` e `OperadorDashboardPage.test.tsx`; validar com `npm run lint && npm test && npm run build`
 
 ## 5. Documentação e arquivamento
