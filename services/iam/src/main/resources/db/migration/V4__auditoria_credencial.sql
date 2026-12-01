@@ -26,6 +26,19 @@ CREATE INDEX auditoria_credencial_usuario_id_idx ON auditoria_credencial (usuari
 CREATE INDEX auditoria_credencial_tipo_idx ON auditoria_credencial (tipo, ocorrido_em DESC);
 CREATE INDEX auditoria_credencial_email_idx ON auditoria_credencial (lower(detalhes ->> 'email'));
 
+-- The address Keycloak saw, or null when it is not a valid one, so a bad value never stops the
+-- import. In PL/pgSQL because a CASE with a plain cast may be folded, and fail, while planning.
+CREATE FUNCTION auditoria_credencial_ip(valor text) RETURNS inet
+    LANGUAGE plpgsql IMMUTABLE AS
+$$
+BEGIN
+    RETURN valor::inet;
+EXCEPTION
+    WHEN invalid_text_representation THEN
+        RETURN NULL;
+END;
+$$;
+
 -- Append only. The service and Flyway share the database user that owns the table, so revoking
 -- UPDATE and DELETE would not hold (the owner can grant them back): triggers refuse them instead.
 CREATE FUNCTION auditoria_credencial_somente_inclusao() RETURNS trigger
