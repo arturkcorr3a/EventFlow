@@ -60,6 +60,11 @@ Papel insuficiente recebe `403`, e nenhum papel substitui outro. Além de `/actu
 - **Janelas de 1 minuto e acumulado (`V3__metricas_telemetria.sql`):** `AgregadorMetricasService` roda dentro da mesma transação ACID da ingestão, incrementando `metrica_janela` (`visitas`, `ingressos_vendidos`, `receita`, `reservas_criadas`, `reservas_expiradas`, `reservas_canceladas`, `pedidos_pagos`) e `metrica_setor_janela` (`lugares_vendidos`) por *event time* truncado ao minuto UTC. Reprocessar um `eventId` não duplica totais e eventos fora de ordem caem na janela histórica correta.
 - **Tempo real (WebSocket):** após o commit da transação (`afterCommit`), `WebSocketMetricaBroadcaster` envia o snapshot JSON da janela e do acumulado para sessões conectadas em `/api/telemetria/organizador/eventos/{eventoId}/ws` (exige papel `ORGANIZADOR`).
 
+## Painel de vendas do Organizador (US-43)
+
+- **API REST de consulta (`OrganizadorMetricasController`):** exige papel `ORGANIZADOR`. `GET /api/telemetria/organizador/eventos` lista apenas os eventos de `evento_ref` cujo `organizador_usuario_id` é igual ao `sub` do JWT. `GET /api/telemetria/organizador/eventos/{eventoId}/metricas` (com `de` e `ate` opcionais em ISO 8601; padrão das últimas 24 h) devolve `acumulado` (`visitas`, `ingressosVendidos`, `receita`, `reservasCriadas`, `reservasExpiradas`, `reservasCanceladas`, `pedidosPagos`, `taxaConversao`, `ocupacaoSetores`) e a série `janelas` ordenada por `janelaInicio`. Retorna `400` para período inválido e `404` quando o evento não existe ou pertence a outro Organizador.
+- **Isolamento e autenticação no WebSocket:** `SecurityConfig` aceita o JWT via query `?access_token=<jwt>` apenas em rotas terminadas em `/ws` (além de `Authorization: Bearer`), e `WebSocketMetricaBroadcaster` valida que o `eventoId` pertence ao `sub` autenticado — encerrando a conexão com `POLICY_VIOLATION` (`1008`) caso contrário.
+
 ## Executar localmente
 
 O [`docker-compose.yml`](../../docker-compose.yml) da raiz sobe o serviço com o banco e as demais dependências (passo a passo no [README da raiz](../../README.md#ambiente-local)):
