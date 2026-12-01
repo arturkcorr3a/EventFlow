@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import {
   CAMPO_LABELS,
   ESTADO_LABELS,
@@ -274,6 +274,10 @@ export function EventoFormPage() {
               </label>
             </p>
           )}
+          <h2>Mapa de assentos</h2>
+          <p>
+            <Link to={`/organizador/eventos/${evento.id}/mapa`}>Mapa de assentos</Link>
+          </p>
           <h2>Ações</h2>
           <p>
             {evento.estado === 'RASCUNHO' && (

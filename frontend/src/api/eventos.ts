@@ -89,23 +89,29 @@ export interface ErroInfo {
   codigo?: string
   campos: string[]
   pendencias: string[]
+  problemas: string[]
+  assentos: string[]
 }
 
 /** Reads the status, the error code and the field or publication details of a failed call. */
 export function erroInfo(error: unknown): ErroInfo {
   if (!(error instanceof ApiError)) {
-    return { campos: [], pendencias: [] }
+    return { campos: [], pendencias: [], problemas: [], assentos: [] }
   }
   const body = (error.body ?? {}) as {
     codigo?: string
     campos?: string[]
     pendencias?: string[]
+    problemas?: string[]
+    assentos?: string[]
   }
   return {
     status: error.status,
     codigo: body.codigo,
     campos: body.campos ?? [],
     pendencias: body.pendencias ?? [],
+    problemas: body.problemas ?? [],
+    assentos: body.assentos ?? [],
   }
 }
 
