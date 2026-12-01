@@ -14,7 +14,7 @@ SPA usada por clientes, organizadores, operadores e administradores, em React co
 
 Nomes no código: só os termos de domínio ficam em português (`CatalogoPage`, `EventoPage`, `IngressosPage`); o resto do código fica em inglês. Os textos exibidos ao usuário e as URLs ficam em português.
 
-Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/meus-ingressos`, `/organizador`, `/operador` e `/admin`. Qualquer outro caminho mostra "Página não encontrada".
+Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/meus-ingressos`, `/organizador`, `/operador`, `/admin` e `/admin/organizadores`. Qualquer outro caminho mostra "Página não encontrada".
 
 ## Autenticação
 
@@ -62,6 +62,15 @@ Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](..
 | `/organizador/eventos/:eventoId/mapa` | `MapaPage.tsx` | Editor do mapa: setores de pista e numerados por grade, total calculado, importação de JSON colado e erros da API (`400` com problemas, `409` de assento em uso) |
 
 As chamadas ficam em `src/api/eventos.ts`. Os erros da API aparecem junto dos campos (`400`), como lista de pendências (`422` na publicação) ou como mensagem; fora de `RASCUNHO` o formulário é somente leitura. O link "Meus eventos" do cabeçalho aparece para quem tem sessão; quem não é Organizador recebe `403` da API e vê "Você não tem permissão de Organizador." (esconder menus por papel é da US-14). A publicação é recusada enquanto faltar imagem, data futura, mapa ou lote, e a página lista o que falta.
+
+## Credenciamento de organizadores (US-15)
+
+| Rota | Página | O que faz |
+|---|---|---|
+| `/credenciamento` | `src/pages/CredenciamentoPage.tsx` | A produtora envia razão social, CNPJ e contato e acompanha a situação (Em análise, Aprovada, Suspensa). CNPJ inválido ou repetido aparece em mensagem própria, sem apagar o formulário. Há um link para ela em "Meu perfil" |
+| `/admin/organizadores` | `src/pages/admin/OrganizadoresPage.tsx` | O Admin lista as solicitações (padrão: pendentes; filtro por situação; paginação) e aprova ou suspende cada uma. A lista é recarregada depois de cada decisão |
+
+As chamadas ficam em `src/api/organizadores.ts` e passam pelo `authRequest`, que renova a sessão num `401`. As páginas não leem os papéis da sessão: quem não é Admin recebe `403` da API e vê "Acesso negado: esta página é exclusiva de administradores." O papel `ORGANIZADOR` chega no próximo access token depois da aprovação (até 5 minutos, ou ao entrar de novo).
 
 ## Cliente HTTP
 

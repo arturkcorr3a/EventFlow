@@ -116,7 +116,7 @@ class BaseServiceIT {
     String database = newDatabase();
     start(PG, database);
 
-    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true", "3:true");
   }
 
   @Test
@@ -128,7 +128,7 @@ class BaseServiceIT {
     ConfigurableApplicationContext service = start(PG, database);
 
     assertThat(get(service, "/actuator/health").statusCode()).isEqualTo(200);
-    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true");
+    assertThat(migrationHistory(database)).containsExactly("1:true", "2:true", "3:true");
     assertThat(baseMigrationInstant(database)).isEqualTo(appliedAt);
   }
 

@@ -85,7 +85,9 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
-      "serviceAccountsEnabled": true
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["kc-admin-api"]
     }
   ],
   "users": [
@@ -94,7 +96,7 @@
       "enabled": true,
       "serviceAccountClientId": "eventflow-iam",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users"]
+        "realm-management": ["manage-users", "view-users", "query-users", "view-realm", "view-events"]
       }
     }
   ]

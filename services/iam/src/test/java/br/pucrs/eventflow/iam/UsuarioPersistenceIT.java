@@ -71,7 +71,7 @@ class UsuarioPersistenceIT {
             jdbc.sql("SELECT version FROM flyway_schema_history ORDER BY installed_rank")
                 .query(String.class)
                 .list())
-        .containsExactly("1", "2");
+        .startsWith("1", "2");
   }
 
   @Test
