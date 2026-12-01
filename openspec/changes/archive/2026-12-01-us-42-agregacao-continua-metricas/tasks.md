@@ -22,4 +22,4 @@ Os grupos seguem os itens do cartão da US-42 (US-42.1 a US-42.4). Comandos `./m
 ## 5. Documentação e arquivamento
 
 - [x] 5.1 Atualizar `services/telemetria/README.md`, `docs/arquitetura-c4.md` e `docs/modelo-dados-conceitual.md`
-- [ ] 5.2 Consolidar `openspec/specs/agregacao-metricas/spec.md` e arquivar `openspec/changes/us-42-agregacao-continua-metricas/` em `openspec/changes/archive/2026-12-01-us-42-agregacao-continua-metricas/`
+- [x] 5.2 Consolidar `openspec/specs/agregacao-metricas/spec.md` e arquivar `openspec/changes/us-42-agregacao-continua-metricas/` em `openspec/changes/archive/2026-12-01-us-42-agregacao-continua-metricas/`
