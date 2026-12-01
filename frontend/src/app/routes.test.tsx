@@ -17,6 +17,7 @@ const PAGES: [string, string][] = [
   ['/organizador/eventos', 'Meus eventos'],
   ['/organizador/eventos/novo', 'Evento'],
   ['/organizador/eventos/ev-1/mapa', 'Mapa de assentos'],
+  ['/organizador/eventos/ev-1/lotes', 'Lotes de venda'],
   ['/operador', 'Painel do operador'],
   ['/admin', 'Administração'],
   ['/caminho-que-nao-existe', 'Página não encontrada'],

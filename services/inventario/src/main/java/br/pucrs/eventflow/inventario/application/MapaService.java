@@ -1,6 +1,7 @@
 package br.pucrs.eventflow.inventario.application;
 
 import br.pucrs.eventflow.inventario.domain.AssentoEmUsoException;
+import br.pucrs.eventflow.inventario.domain.ConflitoDeLoteException;
 import br.pucrs.eventflow.inventario.domain.DefinicaoSetor;
 import br.pucrs.eventflow.inventario.domain.EstadoEvento;
 import br.pucrs.eventflow.inventario.domain.Evento;
@@ -9,6 +10,7 @@ import br.pucrs.eventflow.inventario.domain.MapaAtual;
 import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,12 +21,15 @@ public class MapaService {
 
   private final EventoRepository eventos;
   private final MapaRepository mapas;
+  private final LoteRepository lotes;
   private final Clock clock;
 
   /** Creates the use cases over their ports. */
-  public MapaService(EventoRepository eventos, MapaRepository mapas, Clock clock) {
+  public MapaService(
+      EventoRepository eventos, MapaRepository mapas, LoteRepository lotes, Clock clock) {
     this.eventos = eventos;
     this.mapas = mapas;
+    this.lotes = lotes;
     this.clock = clock;
   }
 
@@ -49,6 +54,7 @@ public class MapaService {
         throw new AssentoEmUsoException(emUso);
       }
     }
+    respeitarLotes(eventoId, atual, novo);
     mapas.aplicar(eventoId, atual, novo);
     return mapas.resumo(eventoId);
   }
@@ -58,6 +64,29 @@ public class MapaService {
   public List<SetorDoMapa> consultar(UUID organizador, UUID eventoId) {
     doDono(organizador, eventoId);
     return mapas.resumo(eventoId);
+  }
+
+  /** A sector with lots cannot disappear, nor shrink below the sum of its lots. */
+  private void respeitarLotes(UUID eventoId, MapaAtual atual, Mapa novo) {
+    Map<UUID, Integer> somas = lotes.somaPorSetor(eventoId);
+    for (MapaAtual.Setor setor : atual.setores()) {
+      int soma = somas.getOrDefault(setor.id(), 0);
+      if (soma == 0) {
+        continue;
+      }
+      Mapa.SetorMapa depois =
+          novo.setores().stream()
+              .filter(s -> s.nome().equals(setor.nome()))
+              .findFirst()
+              .orElse(null);
+      if (depois == null || depois.tipo() != setor.tipo()) {
+        throw new ConflitoDeLoteException(ConflitoDeLoteException.Codigo.SETOR_COM_LOTES);
+      }
+      if (depois.capacidade() < soma) {
+        throw new ConflitoDeLoteException(
+            ConflitoDeLoteException.Codigo.CAPACIDADE_ABAIXO_DOS_LOTES);
+      }
+    }
   }
 
   private Evento doDono(UUID organizador, UUID id) {
