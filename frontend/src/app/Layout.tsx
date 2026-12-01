@@ -27,6 +27,7 @@ export function Layout() {
               {label}
             </NavLink>
           ))}
+          {user && <NavLink to="/organizador/eventos">Meus eventos</NavLink>}
           {user ? (
             <NavLink to="/perfil">{user.name}</NavLink>
           ) : (
