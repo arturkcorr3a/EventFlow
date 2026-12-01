@@ -5,7 +5,7 @@ Os grupos seguem os itens do cartão da US-43 (US-43.1 a US-43.3).
 ## 1. API de consulta de agregados por Organizador (US-43.1)
 
 - [x] 1.1 Criar `EventoResumo` (`domain`), `PainelOrganizador` (`domain`), consultas por `organizadorUsuarioId` em `MetricasRepository` / `JdbcMetricasRepository` e `PainelOrganizadorService` (`application`) com testes unitários
-- [ ] 1.2 Implementar `OrganizadorMetricasController` (`GET /api/telemetria/organizador/eventos` e `GET /api/telemetria/organizador/eventos/{eventoId}/metricas`) com validação de período (`400`) e `404` para evento alheio/inexistente + testes unitários
+- [x] 1.2 Implementar `OrganizadorMetricasController` (`GET /api/telemetria/organizador/eventos` e `GET /api/telemetria/organizador/eventos/{eventoId}/metricas`) com validação de período (`400`) e `404` para evento alheio/inexistente + testes unitários
 
 ## 2. Propriedade e token no WebSocket + Testcontainers (US-43.1, US-43.3)
 
