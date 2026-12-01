@@ -28,8 +28,8 @@ As decisões citadas (D1 a D10) estão em `design.md`. Comandos Maven rodam em `
 
 ## 5. Documentação e verificação final
 
-- [ ] 5.1 Atualizar só as linhas da US-17 em `docs/modelo-dados-conceitual.md` §4 (regra de somente inclusão por gatilho, colunas acrescentadas) e `docs/arquitetura-c4.md` §5.1 (worker de importação a partir dos eventos do Keycloak). Verificar relendo as seções e checando os links
-- [ ] 5.2 Validar com `openspec validate us-17-auditoria-credenciais --strict`
+- [x] 5.1 Atualizar só as linhas da US-17 em `docs/modelo-dados-conceitual.md` §4 (regra de somente inclusão por gatilho, colunas acrescentadas) e `docs/arquitetura-c4.md` §5.1 (worker de importação a partir dos eventos do Keycloak). Verificar relendo as seções e checando os links
+- [x] 5.2 Validar com `openspec validate us-17-auditoria-credenciais --strict`
 
 ## Workflow follow-up
 

@@ -42,6 +42,8 @@ Estado atual que molda a abordagem (`develop` após a US-13):
 
 Um worker do IAM lê os eventos do Keycloak pela Admin API a cada `AUDITORIA_INTERVALO` (padrão `30s`) e grava em `auditoria_credencial`.
 
+**Conflito apontado com a arquitetura C4 (§5.1):** o diagrama de componentes do IAM ligava o caso de uso de sessão e o de organizadores ao de auditoria (`AUTH_UC --> AUD_UC`, `ORG_UC --> AUD_UC`), como se eles gravassem os registros. Com a fonte nos eventos do Keycloak (decisão compartilhada do épico E2), essas setas saem e entra `AUD_UC --> KC_CLI`; a linha do componente na tabela é atualizada.
+
 *Alternativas descartadas:* (a) gravar no IAM quando ele mesmo age (sessão, US-15): não enxerga login, falha de login nem troca de senha, que acontecem no Keycloak; (b) SPI de event listener no Keycloak publicando no Kafka ou chamando o IAM: exige construir e empacotar um JAR no Keycloak, imagem customizada e um contrato novo; (c) ler o banco do Keycloak: viola "cada serviço é dono do seu banco". O custo da escolha é a latência (até um intervalo) e a dependência da retenção de eventos do Keycloak (D3).
 
 ### D2. Configuração de eventos no realm
