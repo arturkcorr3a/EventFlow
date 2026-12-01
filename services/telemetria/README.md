@@ -30,7 +30,7 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `PORT` | Não | `8085` | Porta HTTP |
 | `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
-| `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Publicação da navegação e consumidores (US-41, US-42); passada pelo Compose, ainda não lida pelo código |
+| `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Endereço do broker Kafka para publicação da navegação (`acks=1`) e consumo dos 5 tópicos (US-41) |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
@@ -42,12 +42,18 @@ Toda rota sob `/api/telemetria` exige um access token do realm `eventflow`, vali
 
 | Rota | Papel exigido |
 |---|---|
+| `POST /api/telemetria/navegacao` | Pública (JWT opcional: `sub` preenche `clienteId`) |
 | `/api/telemetria/admin/**` | `ADMIN` |
 | `/api/telemetria/organizador/**` | `ORGANIZADOR` |
 | `/api/telemetria/operador/**` | `OPERADOR` |
 | demais rotas de `/api/telemetria` | qualquer papel |
 
-Papel insuficiente recebe `403`, e nenhum papel substitui outro. Só `/actuator/health` é público. A matriz completa está na spec [`autorizacao-rbac`](../../openspec/specs/autorizacao-rbac/spec.md).
+Papel insuficiente recebe `403`, e nenhum papel substitui outro. Além de `/actuator/health`, apenas `POST /api/telemetria/navegacao` (US-41) aceita chamadas sem token. A matriz completa está na spec [`autorizacao-rbac`](../../openspec/specs/autorizacao-rbac/spec.md).
+
+## Ingestão de eventos (US-41)
+
+- **API de coleta (`POST /api/telemetria/navegacao`):** recebe lotes JSON (`sessaoId` + 1 a 50 eventos `VISUALIZACAO_EVENTO`, `SELECAO_ASSENTO` com `setorId` ou `INICIO_CHECKOUT`), publica assincronamente em `telemetria.navegacao` (`acks=1`, chave `sessaoId`, sem outbox) e responde `202 Accepted` mesmo se o Kafka estiver indisponível (registrando aviso em log).
+- **Consumidores Kafka (grupo `telemetria`, commit manual):** consomem `telemetria.navegacao` (`navigation.recorded`), `inventario.eventos` (`event.published`), `inventario.reservas` (`reservation.*`), `checkout.pedidos` (`order.paid`; ignora `order.status-changed`) e `emissao.ingressos` (`ticket.issued`). A deduplicação ocorre via `evento_processado` na mesma transação ACID da persistência (`evento_navegacao`, `evento_ref` e `setor_ref`). Mensagens inválidas vão direto a `<tópico>.DLT` na mesma partição; falhas transitórias passam por 3 retentativas com *backoff* exponencial (1 s, 2 s, 4 s) antes da DLT.
 
 ## Executar localmente
 

@@ -26,5 +26,5 @@ Os grupos seguem os itens do cartão da US-41 (US-41.1, US-41.2 e US-41.3). Coma
 
 ## 5. Documentação e arquivamento
 
-- [ ] 5.1 Atualizar `services/telemetria/README.md`, `frontend/README.md`, `docs/arquitetura-c4.md`, `docs/modelo-dados-conceitual.md` e `docs/estrutura-mensageria-kafka.md`
+- [x] 5.1 Atualizar `services/telemetria/README.md`, `frontend/README.md`, `docs/arquitetura-c4.md`, `docs/modelo-dados-conceitual.md` e `docs/estrutura-mensageria-kafka.md`
 - [ ] 5.2 Consolidar specs em `openspec/specs/` e arquivar `openspec/changes/us-41-ingestao-eventos-navegacao/` em `openspec/changes/archive/2026-12-01-us-41-ingestao-eventos-navegacao/`
