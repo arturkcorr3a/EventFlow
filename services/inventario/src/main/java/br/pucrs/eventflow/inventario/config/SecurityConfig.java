@@ -24,10 +24,11 @@ import org.springframework.security.web.SecurityFilterChain;
  * takes a valid token of any role.
  */
 @Configuration(proxyBeanMethods = false)
-class SecurityConfig {
+public class SecurityConfig {
 
+  /** Bearer JWT on every route except the public ones; organizer routes need ORGANIZADOR. */
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
     return http.authorizeHttpRequests(
             requests ->
                 requests

@@ -53,6 +53,15 @@ class JdbcUsuarioRepository implements UsuarioRepository {
         .single();
   }
 
+  @Override
+  public boolean updateEstado(UUID keycloakId, EstadoUsuario estado) {
+    return jdbc.sql("UPDATE usuario SET estado = :estado WHERE keycloak_id = :keycloakId")
+            .param("estado", estado.name())
+            .param("keycloakId", keycloakId)
+            .update()
+        > 0;
+  }
+
   private static Usuario toUsuario(ResultSet row, int rowNumber) throws SQLException {
     return new Usuario(
         row.getObject("id", UUID.class),
