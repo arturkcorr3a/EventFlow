@@ -101,6 +101,38 @@ class ReservaTest {
   }
 
   @Test
+  void openReservationIsCancelled() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    Reserva cancelada = reserva.cancel(NOW.plusSeconds(60));
+
+    assertThat(cancelada.estado()).isEqualTo(EstadoReserva.CANCELADA);
+    assertThat(cancelada.encerradaEm()).isEqualTo(NOW.plusSeconds(60));
+  }
+
+  @Test
+  void paidClosedOrOverdueReservationCannotBeCancelled() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    assertThatThrownBy(() -> reserva.confirm(NOW).cancel(NOW))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.expire(LATER).cancel(LATER))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.cancel(NOW).cancel(NOW))
+        .isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> reserva.cancel(reserva.expiraEm()))
+        .isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
+  void cancelledReservationIsFinal() {
+    Reserva cancelada = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW).cancel(NOW);
+
+    assertThatThrownBy(() -> cancelada.confirm(NOW)).isInstanceOf(ReservaEncerradaException.class);
+    assertThatThrownBy(() -> cancelada.expire(LATER)).isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
   void reservationWithoutItemsIsRejected() {
     assertThatThrownBy(() -> Reserva.create(EVENTO, CLIENTE, List.of(), NOW))
         .isInstanceOf(IllegalArgumentException.class);

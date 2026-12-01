@@ -12,13 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.pucrs.eventflow.inventario.application.CancelamentoReservaService;
 import br.pucrs.eventflow.inventario.application.EventoNaoEncontradoException;
 import br.pucrs.eventflow.inventario.application.NotOwnerException;
 import br.pucrs.eventflow.inventario.application.ReservaService;
 import br.pucrs.eventflow.inventario.application.ReservationConflictException;
 import br.pucrs.eventflow.inventario.application.ReservationRejectedException;
 import br.pucrs.eventflow.inventario.config.SecurityConfig;
+import br.pucrs.eventflow.inventario.domain.EstadoReserva;
 import br.pucrs.eventflow.inventario.domain.Reserva;
+import br.pucrs.eventflow.inventario.domain.ReservaEncerradaException;
 import br.pucrs.eventflow.inventario.domain.ReservaItem;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -53,6 +56,45 @@ class ReservaControllerTest {
   @Autowired private MockMvc mvc;
 
   @MockitoBean private ReservaService reservaService;
+
+  @MockitoBean private CancelamentoReservaService cancelamentoService;
+
+  @Test
+  void ownerCancelsTheReservation() throws Exception {
+    Reserva cancelada = reserva().cancel(Instant.parse("2026-12-01T12:05:00Z"));
+    when(cancelamentoService.cancel(cancelada.id(), CLIENTE)).thenReturn(cancelada);
+
+    mvc.perform(asCliente(post("/api/inventario/reservas/" + cancelada.id() + "/cancelamento")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.estado").value("CANCELADA"))
+        .andExpect(jsonPath("$.encerradaEm").value("2026-12-01T12:05:00Z"));
+  }
+
+  @Test
+  void closedReservationCannotBeCancelled() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(cancelamentoService.cancel(id, CLIENTE))
+        .thenThrow(new ReservaEncerradaException(id, EstadoReserva.CONFIRMADA));
+
+    mvc.perform(asCliente(post("/api/inventario/reservas/" + id + "/cancelamento")))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void anotherUserCannotCancel() throws Exception {
+    when(cancelamentoService.cancel(any(), any())).thenThrow(new NotOwnerException());
+
+    mvc.perform(asCliente(post("/api/inventario/reservas/" + UUID.randomUUID() + "/cancelamento")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void cancellingWithoutTokenIsUnauthorized() throws Exception {
+    mvc.perform(post("/api/inventario/reservas/" + UUID.randomUUID() + "/cancelamento"))
+        .andExpect(status().isUnauthorized());
+
+    verify(cancelamentoService, never()).cancel(any(), any());
+  }
 
   @Test
   void createdReservationIsReturnedWithItsLocation() throws Exception {

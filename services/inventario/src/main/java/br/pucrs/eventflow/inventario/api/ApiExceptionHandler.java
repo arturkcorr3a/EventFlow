@@ -13,6 +13,7 @@ import br.pucrs.eventflow.inventario.domain.InvalidReservationRequestException;
 import br.pucrs.eventflow.inventario.domain.LoteInvalidoException;
 import br.pucrs.eventflow.inventario.domain.MapaInvalidoException;
 import br.pucrs.eventflow.inventario.domain.PublicacaoNegadaException;
+import br.pucrs.eventflow.inventario.domain.ReservaEncerradaException;
 import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
 import java.util.List;
 import java.util.UUID;
@@ -82,6 +83,15 @@ class ApiExceptionHandler {
         .body(
             ErroResponse.simples(
                 "RESERVA_DE_OUTRO_USUARIO", "Esta reserva pertence a outro usuário."));
+  }
+
+  /** A paid, closed or overdue reservation cannot be cancelled (US-25, design D3). */
+  @ExceptionHandler(ReservaEncerradaException.class)
+  ResponseEntity<ErroResponse> reservaEncerrada() {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            ErroResponse.simples(
+                "RESERVA_ENCERRADA", "Esta reserva não está mais aberta para cancelamento."));
   }
 
   /** Body of a 409 on a reservation: the places that are not available. */
