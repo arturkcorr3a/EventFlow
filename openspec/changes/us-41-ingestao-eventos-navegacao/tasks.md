@@ -5,7 +5,7 @@ Os grupos seguem os itens do cartão da US-41 (US-41.1, US-41.2 e US-41.3). Coma
 ## 1. Configuração Kafka e domínio (US-41.1, US-41.3)
 
 - [x] 1.1 Adicionar `spring-boot-starter-kafka` e `testcontainers-kafka` em `services/telemetria/pom.xml`, configurar `application.yaml`, tornar `KAFKA_BOOTSTRAP_SERVERS` obrigatória em `RequiredEnvironmentVariables`, atualizar `.env.example`, `RequiredEnvironmentVariablesTest`, `BaseServiceIT` e `AuthorizationIT`
-- [ ] 1.2 Modelar em `domain` os tipos puros e validações de navegação e domínio (`TipoNavegacao`, `ItemNavegacao`, `LoteNavegacao`, `EventoNavegacao`, `EventoPublicado`, `SetorPublicado`, `TipoSetor`, `EventoReserva`, `EstadoReserva`, `ItemReserva`, `PedidoPago`, `ItemPedidoPago`, `IngressosEmitidos`, `ItemIngressoEmitido`, `TelemetriaInvalidaException`) com testes unitários cobrindo ≥ 70% de `domain`
+- [x] 1.2 Modelar em `domain` os tipos puros e validações de navegação e domínio (`TipoNavegacao`, `ItemNavegacao`, `LoteNavegacao`, `EventoNavegacao`, `EventoPublicado`, `SetorPublicado`, `TipoSetor`, `EventoReserva`, `EstadoReserva`, `ItemReserva`, `PedidoPago`, `ItemPedidoPago`, `IngressosEmitidos`, `ItemIngressoEmitido`, `TelemetriaInvalidaException`) com testes unitários cobrindo ≥ 70% de `domain`
 
 ## 2. Persistência e API de coleta leve (US-41.1)
 
