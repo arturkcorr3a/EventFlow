@@ -167,6 +167,22 @@ class AuthorizationIT {
     assertThat(get("/actuator/health", null).statusCode()).isEqualTo(200);
   }
 
+  @Test
+  void navigationCollectionIsPublicAndRejectsInvalidToken() throws Exception {
+    String body =
+        """
+        {"sessaoId":"sess-auth-it","eventos":[{"eventoId":"%s","tipo":"VISUALIZACAO_EVENTO"}]}
+        """
+            .formatted(UUID.randomUUID());
+
+    assertThat(post("/api/telemetria/navegacao", body, null).statusCode()).isEqualTo(202);
+    String validToken = sign(claims(List.of("CLIENTE")).build(), realmKey);
+    assertThat(post("/api/telemetria/navegacao", body, validToken).statusCode()).isEqualTo(202);
+    RSAKey otherKey = new RSAKeyGenerator(2048).keyID("realm-key").generate();
+    String badToken = sign(claims(List.of("CLIENTE")).build(), otherKey);
+    assertThat(post("/api/telemetria/navegacao", body, badToken).statusCode()).isEqualTo(401);
+  }
+
   private int status(String path, String... roles) throws Exception {
     return get(path, sign(claims(List.of(roles)).build(), realmKey)).statusCode();
   }
@@ -196,6 +212,18 @@ class AuthorizationIT {
     String port = service.getEnvironment().getProperty("local.server.port");
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    if (token != null) {
+      request.header("Authorization", "Bearer " + token);
+    }
+    return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> post(String path, String body, String token) throws Exception {
+    String port = service.getEnvironment().getProperty("local.server.port");
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body));
     if (token != null) {
       request.header("Authorization", "Bearer " + token);
     }

@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -20,7 +21,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * Validates the Keycloak JWT and turns each realm role into a {@code ROLE_} authority (US-14). The
  * role prefixes apply: {@code admin/**} requires {@code ADMIN}, {@code organizador/**} requires
  * {@code ORGANIZADOR} and {@code operador/**} requires {@code OPERADOR}, with no role standing in
- * for another; any other route takes a valid token of any role. Only the health check is public.
+ * for another; any other route takes a valid token of any role. Only the health check and {@code
+ * POST /api/telemetria/navegacao} (US-41) are public.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -31,6 +33,8 @@ class SecurityConfig {
             requests ->
                 requests
                     .requestMatchers("/actuator/**", "/error")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/telemetria/navegacao")
                     .permitAll()
                     .requestMatchers("/api/telemetria/admin/**")
                     .hasRole("ADMIN")
