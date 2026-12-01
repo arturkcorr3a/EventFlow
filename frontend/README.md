@@ -72,6 +72,7 @@ O SDK `src/api/telemetria.ts` mantém um `sessaoId` em `sessionStorage`, enfilei
 
 | Rota | Página | O que faz |
 |---|---|---|
+| `/organizador` | `src/pages/organizador/OrganizadorDashboardPage.tsx` | Painel de vendas em tempo real (US-43): seleciona entre os eventos do próprio Organizador, mostra ingressos vendidos, receita, conversão, reservas, gráfico de vendas por minuto e ocupação por setor, com assinatura WebSocket (`src/api/painelOrganizador.ts`) para atualização sem recarregar |
 | `/organizador/eventos` | `src/pages/organizador/EventosPage.tsx` | Lista paginada dos eventos do usuário, com o estado de cada um |
 | `/organizador/eventos/novo` | `EventoFormPage.tsx` | Formulário de criação (o evento nasce em rascunho) |
 | `/organizador/eventos/:eventoId` | `EventoFormPage.tsx` | Edição do rascunho, envio da imagem e ações Publicar, Encerrar e Cancelar evento |

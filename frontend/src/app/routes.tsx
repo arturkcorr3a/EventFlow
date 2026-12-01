@@ -11,12 +11,12 @@ import {
   IngressosPage,
   NotFoundPage,
   OperadorDashboardPage,
-  OrganizadorDashboardPage,
 } from '../pages/pages'
 import { EventoFormPage } from '../pages/organizador/EventoFormPage'
 import { EventosPage } from '../pages/organizador/EventosPage'
 import { LotesPage } from '../pages/organizador/LotesPage'
 import { MapaPage } from '../pages/organizador/MapaPage'
+import { OrganizadorDashboardPage } from '../pages/organizador/OrganizadorDashboardPage'
 import { PerfilPage } from '../pages/PerfilPage'
 import { ReservaPage } from '../pages/ReservaPage'
 import { AuditoriaPage } from '../pages/admin/AuditoriaPage'

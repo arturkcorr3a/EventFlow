@@ -1,6 +1,7 @@
 package br.pucrs.eventflow.telemetria.persistence;
 
 import br.pucrs.eventflow.telemetria.application.MetricasRepository;
+import br.pucrs.eventflow.telemetria.domain.EventoResumo;
 import br.pucrs.eventflow.telemetria.domain.IncrementoMetrica;
 import br.pucrs.eventflow.telemetria.domain.MetricaJanela;
 import br.pucrs.eventflow.telemetria.domain.OcupacaoSetor;
@@ -22,6 +23,39 @@ class JdbcMetricasRepository implements MetricasRepository {
 
   JdbcMetricasRepository(JdbcClient jdbc) {
     this.jdbc = jdbc;
+  }
+
+  @Override
+  public List<EventoResumo> listarEventosDoOrganizador(UUID organizadorUsuarioId) {
+    return jdbc.sql(
+            """
+            SELECT evento_id, nome
+            FROM evento_ref
+            WHERE organizador_usuario_id = :organizadorUsuarioId
+            ORDER BY nome ASC, evento_id ASC
+            """)
+        .param("organizadorUsuarioId", organizadorUsuarioId)
+        .query(
+            (rs, rowNum) ->
+                new EventoResumo(rs.getObject("evento_id", UUID.class), rs.getString("nome")))
+        .list();
+  }
+
+  @Override
+  public Optional<EventoResumo> buscarEventoDoOrganizador(
+      UUID eventoId, UUID organizadorUsuarioId) {
+    return jdbc.sql(
+            """
+            SELECT evento_id, nome
+            FROM evento_ref
+            WHERE evento_id = :eventoId AND organizador_usuario_id = :organizadorUsuarioId
+            """)
+        .param("eventoId", eventoId)
+        .param("organizadorUsuarioId", organizadorUsuarioId)
+        .query(
+            (rs, rowNum) ->
+                new EventoResumo(rs.getObject("evento_id", UUID.class), rs.getString("nome")))
+        .optional();
   }
 
   @Override

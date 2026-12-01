@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.telemetria.application;
 
+import br.pucrs.eventflow.telemetria.domain.EventoResumo;
 import br.pucrs.eventflow.telemetria.domain.IncrementoMetrica;
 import br.pucrs.eventflow.telemetria.domain.MetricaJanela;
 import br.pucrs.eventflow.telemetria.domain.OcupacaoSetor;
@@ -8,8 +9,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Port for atomic window aggregation updates and historical metric queries (US-42). */
+/** Port for atomic window aggregation updates and historical metric queries (US-42, US-43). */
 public interface MetricasRepository {
+
+  /** Lists all events belonging to the given Organizador ordered by name. */
+  List<EventoResumo> listarEventosDoOrganizador(UUID organizadorUsuarioId);
+
+  /** Returns the event summary only if it belongs to the given Organizador. */
+  Optional<EventoResumo> buscarEventoDoOrganizador(UUID eventoId, UUID organizadorUsuarioId);
 
   /** Atomically increments counters for an event's 1-minute window. */
   void incrementarJanela(UUID eventoId, Instant janelaInicio, IncrementoMetrica delta);

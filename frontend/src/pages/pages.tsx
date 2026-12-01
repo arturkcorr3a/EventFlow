@@ -5,10 +5,6 @@ export function IngressosPage() {
   return <PlaceholderPage title="Meus ingressos" />
 }
 
-export function OrganizadorDashboardPage() {
-  return <PlaceholderPage title="Painel do organizador" />
-}
-
 export function OperadorDashboardPage() {
   return <PlaceholderPage title="Painel do operador" />
 }
