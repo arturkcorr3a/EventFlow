@@ -15,9 +15,9 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 3. Checkout, Emissão e Telemetria (US-14.1, US-14.3 e US-14.5)
 
-- [ ] 3.1 Checkout: dependências do resource server, `issuer-uri`/`jwk-set-uri` no `application.yaml`, as duas variáveis em `RequiredEnvironmentVariables` e `.env.example`, `config/SecurityConfig` com o conversor copiado do Inventário e a matriz (D2, D3); `BaseServiceIT` passa as novas variáveis; `AuthorizationIT` com a matriz. Atualizar o README do serviço. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
-- [ ] 3.2 Emissão: o mesmo da 3.1. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
-- [ ] 3.3 Telemetria: o mesmo da 3.1. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
+- [x] 3.1 Checkout: dependências do resource server, `issuer-uri`/`jwk-set-uri` no `application.yaml`, as duas variáveis em `RequiredEnvironmentVariables` e `.env.example`, `config/SecurityConfig` com o conversor copiado do Inventário e a matriz (D2, D3); `BaseServiceIT` passa as novas variáveis; `AuthorizationIT` com a matriz. Atualizar o README do serviço. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
+- [x] 3.2 Emissão: o mesmo da 3.1. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
+- [x] 3.3 Telemetria: o mesmo da 3.1. Verificar com `./mvnw -B spotless:check checkstyle:check verify`
 
 ## 4. API Gateway (US-14.1 e US-14.5)
 
