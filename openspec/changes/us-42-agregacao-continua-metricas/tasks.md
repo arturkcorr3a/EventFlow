@@ -17,7 +17,7 @@ Os grupos seguem os itens do cartão da US-42 (US-42.1 a US-42.4). Comandos `./m
 
 ## 4. Testes de integração (US-42.4)
 
-- [ ] 4.1 Criar `AgregacaoMetricasIT` com PostgreSQL e Kafka reais via Testcontainers cobrindo janelas de 1 minuto, acumulado, conversão, ocupação por setor, eventos duplicados, eventos fora de ordem e entrega em tempo real via cliente WebSocket; rodar `./mvnw spotless:check checkstyle:check verify`
+- [x] 4.1 Criar `AgregacaoMetricasIT` com PostgreSQL e Kafka reais via Testcontainers cobrindo janelas de 1 minuto, acumulado, conversão, ocupação por setor, eventos duplicados, eventos fora de ordem e entrega em tempo real via cliente WebSocket; rodar `./mvnw spotless:check checkstyle:check verify`
 
 ## 5. Documentação e arquivamento
 
