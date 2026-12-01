@@ -44,13 +44,15 @@ class EventoServiceTest {
   @Mock ComposicaoEvento composicao;
   @Mock OutboxRepository outbox;
   @Mock ArmazenamentoImagem imagens;
+  @Mock CatalogoInvalidador catalogo;
 
   EventoService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new EventoService(eventos, composicao, outbox, imagens, Clock.fixed(NOW, ZoneOffset.UTC));
+        new EventoService(
+            eventos, composicao, outbox, imagens, Clock.fixed(NOW, ZoneOffset.UTC), catalogo);
   }
 
   private static DadosEvento dados() {

@@ -210,6 +210,8 @@ class OutboxRelayIT {
                 "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs",
                 "--KAFKA_BOOTSTRAP_SERVERS=" + bootstrap,
+                "--REDIS_HOST=localhost",
+                "--REDIS_PORT=1",
                 "--IMAGENS_DIR=" + Files.createTempDirectory("imagens"),
                 "--outbox.relay.enabled=false"));
     args.addAll(List.of(extra));

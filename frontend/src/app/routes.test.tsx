@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
 import { createTestAuth, signIn } from '../test/auth'
 import { renderApp } from '../test/render'
 
@@ -24,6 +25,12 @@ const PAGES: [string, string][] = [
 ]
 
 describe('SPA routes', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    // Pages that read the API show their error state; these tests are about routing.
+    vi.spyOn(api, 'request').mockRejectedValue(new Error('no api in routing tests'))
+  })
+
   it.each(PAGES)('%s shows "%s" inside the shared layout', (path, title) => {
     open(path)
 
@@ -32,10 +39,10 @@ describe('SPA routes', () => {
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
   })
 
-  it('the evento page receives the route id', () => {
+  it('the evento page asks the catalog for the route id', () => {
     open('/eventos/42')
 
-    expect(screen.getByText('Evento 42')).toBeInTheDocument()
+    expect(api.request).toHaveBeenCalledWith('/api/inventario/catalogo/eventos/42')
   })
 
   it('the not-found page links to the catalogo', () => {

@@ -1,10 +1,10 @@
 import type { RouteObject } from 'react-router'
+import { CatalogoPage } from '../pages/catalogo/CatalogoPage'
+import { EventoPage } from '../pages/catalogo/EventoPage'
 import { AuthCallbackPage } from '../pages/AuthCallbackPage'
 import { LoginPage } from '../pages/LoginPage'
 import {
   AdminPage,
-  CatalogoPage,
-  EventoPage,
   IngressosPage,
   NotFoundPage,
   OperadorDashboardPage,

@@ -30,6 +30,7 @@ public class EventoService {
   private final OutboxRepository outbox;
   private final ArmazenamentoImagem imagens;
   private final Clock clock;
+  private final CatalogoInvalidador catalogo;
 
   /** Creates the use cases over their ports. */
   public EventoService(
@@ -37,12 +38,14 @@ public class EventoService {
       ComposicaoEvento composicao,
       OutboxRepository outbox,
       ArmazenamentoImagem imagens,
-      Clock clock) {
+      Clock clock,
+      CatalogoInvalidador catalogo) {
     this.eventos = eventos;
     this.composicao = composicao;
     this.outbox = outbox;
     this.imagens = imagens;
     this.clock = clock;
+    this.catalogo = catalogo;
   }
 
   /** Creates a draft owned by the organizer. */
@@ -69,11 +72,6 @@ public class EventoService {
     return eventos.listarDoOrganizador(organizador, pagina, tamanho);
   }
 
-  /** Lists the published events (0-based page). */
-  public Pagina<Evento> listarPublicados(int pagina, int tamanho) {
-    return eventos.listarPublicados(pagina, tamanho);
-  }
-
   /**
    * Publishes a draft: changes the state and writes {@code event.published} to the outbox in the
    * same transaction.
@@ -88,6 +86,7 @@ public class EventoService {
     outbox.registrar(
         new NovaMensagem("EVENTO", id, "event.published", payloadPublicacao(publicado, atual)),
         agora);
+    catalogo.invalidar();
     return publicado;
   }
 
@@ -97,6 +96,7 @@ public class EventoService {
     Evento evento = doDono(organizador, id);
     Evento novo = evento.encerrar();
     mudarEstado(evento, EstadoEvento.ENCERRADO, "close");
+    catalogo.invalidar();
     return novo;
   }
 
@@ -106,6 +106,7 @@ public class EventoService {
     Evento evento = doDono(organizador, id);
     Evento novo = evento.cancelar();
     mudarEstado(evento, EstadoEvento.CANCELADO, "cancel");
+    catalogo.invalidar();
     return novo;
   }
 

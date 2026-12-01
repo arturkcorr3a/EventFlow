@@ -43,13 +43,14 @@ class LoteServiceTest {
 
   @Mock EventoRepository eventos;
   @Mock LoteRepository lotes;
+  @Mock CatalogoInvalidador catalogo;
 
   LoteService service;
   Evento evento;
 
   @BeforeEach
   void setUp() {
-    service = new LoteService(eventos, lotes, Clock.fixed(NOW, ZoneOffset.UTC));
+    service = new LoteService(eventos, lotes, Clock.fixed(NOW, ZoneOffset.UTC), catalogo);
     evento = event(EstadoEvento.RASCUNHO);
     when(lotes.bloquearSetor(evento.id(), SETOR))
         .thenReturn(Optional.of(new SetorDoLote(SETOR, "Pista", 500)));

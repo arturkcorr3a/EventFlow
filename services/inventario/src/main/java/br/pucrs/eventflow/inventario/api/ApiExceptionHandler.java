@@ -122,7 +122,8 @@ class ApiExceptionHandler {
     HttpMessageNotReadableException.class,
     MissingServletRequestPartException.class,
     MissingServletRequestParameterException.class,
-    IllegalArgumentException.class
+    IllegalArgumentException.class,
+    org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
   })
   ResponseEntity<ErroResponse> requisicao() {
     return ResponseEntity.badRequest()

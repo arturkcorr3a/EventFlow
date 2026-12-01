@@ -73,6 +73,17 @@ final class ApiTestKit implements AutoCloseable {
   static ApiTestKit start(
       PostgreSQLContainer pg, KafkaContainer kafka, Class<?> testConfiguration, String... extra)
       throws Exception {
+    return start(pg, kafka, null, testConfiguration, extra);
+  }
+
+  /** Starts the service; without a Redis container the cache points at a closed port. */
+  static ApiTestKit start(
+      PostgreSQLContainer pg,
+      KafkaContainer kafka,
+      org.testcontainers.containers.GenericContainer<?> redis,
+      Class<?> testConfiguration,
+      String... extra)
+      throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("realm-key").generate();
     byte[] jwks = new JWKSet(key.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
     HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
@@ -98,6 +109,8 @@ final class ApiTestKit implements AutoCloseable {
                     + "/certs",
                 "--KAFKA_BOOTSTRAP_SERVERS=" + kafka.getBootstrapServers(),
                 "--IMAGENS_DIR=" + Files.createTempDirectory("inventario-imagens"),
+                "--REDIS_HOST=" + (redis == null ? "localhost" : redis.getHost()),
+                "--REDIS_PORT=" + (redis == null ? 1 : redis.getMappedPort(6379)),
                 "--outbox.relay.interval-ms=200"));
     args.addAll(List.of(extra));
     SpringApplicationBuilder builder =

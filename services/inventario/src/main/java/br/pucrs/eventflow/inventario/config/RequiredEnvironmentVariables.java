@@ -24,6 +24,8 @@ public final class RequiredEnvironmentVariables
           "KEYCLOAK_ISSUER_URI",
           "KEYCLOAK_JWK_SET_URI",
           "KAFKA_BOOTSTRAP_SERVERS",
+          "REDIS_HOST",
+          "REDIS_PORT",
           "IMAGENS_DIR");
 
   private Environment environment;

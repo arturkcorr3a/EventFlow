@@ -12,6 +12,12 @@ spring:
       # Keeps the health check from hanging for 30 s (the default) when the database is down.
       connection-timeout: 5000
 
+  data:
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 1s
   kafka:
     # Placeholder with an empty default for the same reason as the Keycloak ones below.
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
@@ -40,6 +46,10 @@ server:
   port: ${PORT:8082}
 
 management:
+  health:
+    redis:
+      # The catalog answers from the database when Redis is down, so the cache is not a health matter.
+      enabled: false
   endpoints:
     web:
       exposure:

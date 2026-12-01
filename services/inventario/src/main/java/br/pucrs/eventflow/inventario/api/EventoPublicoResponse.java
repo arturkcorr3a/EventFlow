@@ -1,10 +1,10 @@
 package br.pucrs.eventflow.inventario.api;
 
-import br.pucrs.eventflow.inventario.domain.Evento;
+import br.pucrs.eventflow.inventario.application.EventoNoCatalogo;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A published event as the public catalog shows it: no owner, no internal state. */
+/** A published event in the public catalog list: no owner, no internal state. */
 record EventoPublicoResponse(
     UUID id,
     String nome,
@@ -16,16 +16,16 @@ record EventoPublicoResponse(
     String imagemUrl,
     Instant aberturaVendasEm) {
 
-  static EventoPublicoResponse de(Evento e) {
+  static EventoPublicoResponse de(EventoNoCatalogo e) {
     return new EventoPublicoResponse(
         e.id(),
-        e.dados().nome(),
-        e.dados().descricao(),
-        e.dados().categoria(),
-        e.dados().dataHora(),
-        e.dados().local(),
-        e.dados().cidade(),
+        e.nome(),
+        e.descricao(),
+        e.categoria(),
+        e.dataHora(),
+        e.local(),
+        e.cidade(),
         e.imagemUrl(),
-        e.dados().aberturaVendasEm());
+        e.aberturaVendasEm());
   }
 }

@@ -33,12 +33,15 @@ public class LoteService {
   private final EventoRepository eventos;
   private final LoteRepository lotes;
   private final Clock clock;
+  private final CatalogoInvalidador catalogo;
 
   /** Creates the use cases over their ports. */
-  public LoteService(EventoRepository eventos, LoteRepository lotes, Clock clock) {
+  public LoteService(
+      EventoRepository eventos, LoteRepository lotes, Clock clock, CatalogoInvalidador catalogo) {
     this.eventos = eventos;
     this.lotes = lotes;
     this.clock = clock;
+    this.catalogo = catalogo;
   }
 
   /** Creates a lot in a sector of the event. */
@@ -53,6 +56,7 @@ public class LoteService {
     Lote novo = Lote.novo(dados);
     lotes.inserir(novo);
     lotes.reordenar(setor.id());
+    catalogo.invalidar();
     return listado(eventoId, novo.id());
   }
 
@@ -84,6 +88,7 @@ public class LoteService {
     RegrasDeLote.validar(comSetor, setor.capacidade(), outros);
     lotes.atualizar(bloqueado.com(comSetor));
     lotes.reordenar(setor.id());
+    catalogo.invalidar();
     return listado(eventoId, loteId);
   }
 
@@ -101,6 +106,7 @@ public class LoteService {
     }
     lotes.remover(loteId);
     lotes.reordenar(lote.setorId());
+    catalogo.invalidar();
   }
 
   /** Lists the lots of the event with the situation of each, in any state of the event. */

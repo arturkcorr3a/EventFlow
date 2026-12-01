@@ -116,25 +116,6 @@ class JdbcEventoRepository implements EventoRepository {
     return new Pagina<>(itens, total, pagina, tamanho);
   }
 
-  @Override
-  public Pagina<Evento> listarPublicados(int pagina, int tamanho) {
-    long total =
-        jdbc.sql("SELECT count(*) FROM evento WHERE estado = 'PUBLICADO'")
-            .query(Long.class)
-            .single();
-    List<Evento> itens =
-        jdbc.sql(
-                "SELECT "
-                    + COLUMNS
-                    + " FROM evento WHERE estado = 'PUBLICADO'"
-                    + " ORDER BY data_hora, id LIMIT :limit OFFSET :offset")
-            .param("limit", tamanho)
-            .param("offset", (long) pagina * tamanho)
-            .query(JdbcEventoRepository::toEvento)
-            .list();
-    return new Pagina<>(itens, total, pagina, tamanho);
-  }
-
   private static OffsetDateTime utc(Instant instant) {
     return instant.atOffset(ZoneOffset.UTC);
   }

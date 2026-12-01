@@ -22,7 +22,4 @@ public interface EventoRepository {
 
   /** Events of one organizer in any state, most recent first (0-based page). */
   Pagina<Evento> listarDoOrganizador(UUID organizadorUsuarioId, int pagina, int tamanho);
-
-  /** Published events only, by date, soonest first (0-based page). */
-  Pagina<Evento> listarPublicados(int pagina, int tamanho);
 }

@@ -43,12 +43,13 @@ class MapaServiceTest {
   @Mock EventoRepository eventos;
   @Mock MapaRepository mapas;
   @Mock LoteRepository lotes;
+  @Mock CatalogoInvalidador catalogo;
 
   MapaService service;
 
   @BeforeEach
   void setUp() {
-    service = new MapaService(eventos, mapas, lotes, Clock.fixed(NOW, ZoneOffset.UTC));
+    service = new MapaService(eventos, mapas, lotes, Clock.fixed(NOW, ZoneOffset.UTC), catalogo);
   }
 
   private static final List<DefinicaoSetor> PISTA =
