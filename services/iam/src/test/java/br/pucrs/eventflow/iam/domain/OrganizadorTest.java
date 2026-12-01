@@ -57,7 +57,7 @@ class OrganizadorTest {
   }
 
   @Test
-  void presentButInvalidCnpjIsACnpjError() {
+  void presentButInvalidCnpjIsCnpjError() {
     assertThatThrownBy(
             () ->
                 Organizador.solicitar(

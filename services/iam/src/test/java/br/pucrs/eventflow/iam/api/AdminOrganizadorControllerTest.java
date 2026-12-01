@@ -91,7 +91,7 @@ class AdminOrganizadorControllerTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"estado=ATIVO", "page=-1", "size=0", "size=101", "page=x"})
-  void invalidListingParametersAreABadRequest(String query) throws Exception {
+  void invalidListingParametersAreBadRequest(String query) throws Exception {
     mvc.perform(get(BASE + "?" + query).with(admin()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
@@ -141,7 +141,7 @@ class AdminOrganizadorControllerTest {
   }
 
   @Test
-  void repeatedDecisionIsAConflict() throws Exception {
+  void repeatedDecisionIsConflict() throws Exception {
     UUID id = UUID.randomUUID();
     when(service.suspender(id)).thenThrow(new TransicaoInvalidaException("already"));
 
@@ -151,7 +151,7 @@ class AdminOrganizadorControllerTest {
   }
 
   @Test
-  void unavailableIdentityProviderIsAServiceUnavailable() throws Exception {
+  void unavailableIdentityProviderIsServiceUnavailable() throws Exception {
     UUID id = UUID.randomUUID();
     when(service.aprovar(id)).thenThrow(new IdentityProviderUnavailableException("down", null));
 
@@ -161,7 +161,7 @@ class AdminOrganizadorControllerTest {
   }
 
   @Test
-  void malformedIdIsABadRequest() throws Exception {
+  void malformedIdIsBadRequest() throws Exception {
     mvc.perform(post(BASE + "/not-a-uuid/aprovar").with(admin()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));

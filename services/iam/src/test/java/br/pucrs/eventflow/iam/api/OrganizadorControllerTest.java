@@ -97,7 +97,7 @@ class OrganizadorControllerTest {
   }
 
   @Test
-  void invalidCnpjIsABadRequest() throws Exception {
+  void invalidCnpjIsBadRequest() throws Exception {
     when(service.solicitar(any(), any(), any(), any(), any(), any()))
         .thenThrow(new CnpjInvalidoException("check digits"));
 
@@ -108,7 +108,7 @@ class OrganizadorControllerTest {
   }
 
   @Test
-  void repeatedCnpjIsAConflict() throws Exception {
+  void repeatedCnpjIsConflict() throws Exception {
     when(service.solicitar(any(), any(), any(), any(), any(), any()))
         .thenThrow(new CnpjDuplicadoException("taken"));
 
@@ -118,7 +118,7 @@ class OrganizadorControllerTest {
   }
 
   @Test
-  void secondRequestIsAConflict() throws Exception {
+  void secondRequestIsConflict() throws Exception {
     when(service.solicitar(any(), any(), any(), any(), any(), any()))
         .thenThrow(new SolicitacaoExistenteException("exists"));
 
@@ -145,7 +145,7 @@ class OrganizadorControllerTest {
   }
 
   @Test
-  void tokenWithoutAUserIdIsUnauthorized() throws Exception {
+  void tokenWithoutUserIdIsUnauthorized() throws Exception {
     mvc.perform(
             post("/api/iam/organizadores")
                 .with(
