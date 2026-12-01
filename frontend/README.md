@@ -14,7 +14,7 @@ SPA usada por clientes, organizadores, operadores e administradores, em React co
 
 Nomes no código: só os termos de domínio ficam em português (`CatalogoPage`, `EventoPage`, `IngressosPage`); o resto do código fica em inglês. Os textos exibidos ao usuário e as URLs ficam em português.
 
-Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores`, `/admin/usuarios` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
+Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/reservas/:reservaId` (reserva temporária com a contagem regressiva do prazo, US-24, e o botão de desistir, US-25), `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores`, `/admin/usuarios` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
 
 ## Autenticação
 
