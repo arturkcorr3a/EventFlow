@@ -152,7 +152,7 @@ class AuditoriaKeycloakIT {
   @Test
   void passwordChangedByTheUserAndResetByAnAdminAreRecorded() throws Exception {
     String email = newEmail();
-    String id = KEYCLOAK_ADMIN.createUser(email, PASSWORD, "UPDATE_PASSWORD");
+    final String id = KEYCLOAK_ADMIN.createUser(email, PASSWORD, "UPDATE_PASSWORD");
 
     // Login asks for a new password (required action), as when the user changes it.
     Browser browser = new Browser();
@@ -301,7 +301,7 @@ class AuditoriaKeycloakIT {
     startSession(email);
     awaitRecords("usuario=" + id, records -> types(records).contains("LOGIN"));
     JdbcClient jdbc = service.getBean(JdbcClient.class);
-    long before = count(jdbc);
+    final long before = count(jdbc);
     assertThat(cursors(jdbc)).containsExactlyInAnyOrder("ADMIN", "USUARIO");
 
     service.close();

@@ -228,7 +228,7 @@ class AuditoriaCredencialTest {
   }
 
   @Test
-  void reenablingOrUpdatingADisabledAccountIsLeftOut() {
+  void reenablingOrUpdatingAnAccountAlreadyDisabledIsLeftOut() {
     assertThat(
             AuditoriaCredencial.from(
                 adminEvent(

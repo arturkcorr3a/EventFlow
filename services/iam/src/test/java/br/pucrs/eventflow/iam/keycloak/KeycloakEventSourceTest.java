@@ -81,7 +81,7 @@ class KeycloakEventSourceTest {
   }
 
   @Test
-  void asksForATokenWithTheAdminApiScopeAndTheEventsOldestFirst() {
+  void asksForTokenWithTheAdminApiScopeAndForTheEventsOldestFirst() {
     source.userEvents(Instant.ofEpochMilli(1796093384003L), 100, 50);
 
     Request token = requests.getFirst();

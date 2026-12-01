@@ -42,7 +42,8 @@ class JdbcAuditoriaRepository implements AuditoriaRepository {
       COALESCE(u.email, a.detalhes ->> 'email',
                (SELECT x.detalhes ->> 'email' FROM auditoria_credencial x
                  WHERE x.keycloak_id = a.keycloak_id AND x.detalhes ->> 'email' IS NOT NULL
-                 ORDER BY x.ocorrido_em DESC LIMIT 1))""";
+                 ORDER BY x.ocorrido_em DESC LIMIT 1))
+      """;
 
   private final JdbcClient jdbc;
   private final JsonMapper json;
@@ -166,7 +167,8 @@ class JdbcAuditoriaRepository implements AuditoriaRepository {
                             UNION
                             SELECT keycloak_id FROM auditoria_credencial
                              WHERE lower(detalhes ->> 'email') = lower(:email)
-                               AND keycloak_id IS NOT NULL))""");
+                               AND keycloak_id IS NOT NULL))
+                  """);
               params.put("email", email);
             });
     return where.toString();
