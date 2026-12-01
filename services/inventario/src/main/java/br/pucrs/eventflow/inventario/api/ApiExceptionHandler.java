@@ -3,7 +3,9 @@ package br.pucrs.eventflow.inventario.api;
 import br.pucrs.eventflow.inventario.application.EventoNaoEncontradoException;
 import br.pucrs.eventflow.inventario.application.ImagemRejeitadaException;
 import br.pucrs.eventflow.inventario.domain.AssentoEmUsoException;
+import br.pucrs.eventflow.inventario.domain.ConflitoDeLoteException;
 import br.pucrs.eventflow.inventario.domain.EventoInvalidoException;
+import br.pucrs.eventflow.inventario.domain.LoteInvalidoException;
 import br.pucrs.eventflow.inventario.domain.MapaInvalidoException;
 import br.pucrs.eventflow.inventario.domain.PublicacaoNegadaException;
 import br.pucrs.eventflow.inventario.domain.TransicaoInvalidaException;
@@ -61,6 +63,29 @@ class ApiExceptionHandler {
         .body(
             new ErroResponse(
                 "MAPA_INVALIDO", "O mapa tem problemas.", null, null, e.problemas(), null));
+  }
+
+  @ExceptionHandler(LoteInvalidoException.class)
+  ResponseEntity<ErroResponse> loteInvalido(LoteInvalidoException e) {
+    return ResponseEntity.badRequest()
+        .body(
+            new ErroResponse(
+                "LOTE_INVALIDO", "O lote tem problemas.", null, null, e.problemas(), null));
+  }
+
+  @ExceptionHandler(ConflitoDeLoteException.class)
+  ResponseEntity<ErroResponse> conflitoDeLote(ConflitoDeLoteException e) {
+    String mensagem =
+        switch (e.codigo()) {
+          case CAPACIDADE_EXCEDIDA -> "A soma dos lotes passa a capacidade do setor.";
+          case PERIODO_SOBREPOSTO -> "O período se sobrepõe a outro lote do setor.";
+          case LOTE_COM_VENDAS -> "O lote já tem reservas ou vendas e não pode ser alterado.";
+          case SETOR_COM_LOTES -> "Há setores com lotes que não podem ser removidos do mapa.";
+          case CAPACIDADE_ABAIXO_DOS_LOTES ->
+              "A capacidade de um setor ficaria abaixo da soma dos seus lotes.";
+        };
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(ErroResponse.simples(e.codigo().name(), mensagem));
   }
 
   @ExceptionHandler(AssentoEmUsoException.class)

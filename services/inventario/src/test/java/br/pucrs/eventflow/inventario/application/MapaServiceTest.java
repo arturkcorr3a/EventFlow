@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.pucrs.eventflow.inventario.domain.AssentoEmUsoException;
+import br.pucrs.eventflow.inventario.domain.ConflitoDeLoteException;
 import br.pucrs.eventflow.inventario.domain.DadosEvento;
 import br.pucrs.eventflow.inventario.domain.DefinicaoSetor;
 import br.pucrs.eventflow.inventario.domain.EstadoAssento;
@@ -21,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,12 +42,13 @@ class MapaServiceTest {
 
   @Mock EventoRepository eventos;
   @Mock MapaRepository mapas;
+  @Mock LoteRepository lotes;
 
   MapaService service;
 
   @BeforeEach
   void setUp() {
-    service = new MapaService(eventos, mapas, Clock.fixed(NOW, ZoneOffset.UTC));
+    service = new MapaService(eventos, mapas, lotes, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   private static final List<DefinicaoSetor> PISTA =
@@ -160,5 +163,67 @@ class MapaServiceTest {
     when(mapas.resumo(e.id())).thenReturn(List.of());
 
     assertThat(service.consultar(OWNER, e.id())).isEmpty();
+  }
+
+  private MapaAtual withSector(UUID setorId, String nome, int capacidade) {
+    return new MapaAtual(
+        List.of(new MapaAtual.Setor(setorId, nome, TipoSetor.PISTA, capacidade, List.of())));
+  }
+
+  @Test
+  void sectorCannotShrinkBelowItsLots() {
+    Evento e = event(EstadoEvento.RASCUNHO, NOW.plusSeconds(60));
+    UUID setor = UUID.randomUUID();
+    when(mapas.carregarBloqueando(e.id())).thenReturn(withSector(setor, "Pista", 500));
+    when(lotes.somaPorSetor(e.id())).thenReturn(Map.of(setor, 400));
+
+    assertThatThrownBy(
+            () ->
+                service.definir(
+                    OWNER, e.id(), List.of(new DefinicaoSetor("Pista", "PISTA", 300, null, null))))
+        .isInstanceOfSatisfying(
+            ConflitoDeLoteException.class,
+            ex ->
+                assertThat(ex.codigo())
+                    .isEqualTo(ConflitoDeLoteException.Codigo.CAPACIDADE_ABAIXO_DOS_LOTES));
+    verify(mapas, never()).aplicar(any(), any(), any());
+  }
+
+  @Test
+  void sectorWithLotsCannotBeRemovedOrChangeType() {
+    Evento e = event(EstadoEvento.RASCUNHO, NOW.plusSeconds(60));
+    UUID setor = UUID.randomUUID();
+    when(mapas.carregarBloqueando(e.id())).thenReturn(withSector(setor, "Pista", 500));
+    when(lotes.somaPorSetor(e.id())).thenReturn(Map.of(setor, 10));
+
+    assertThatThrownBy(
+            () ->
+                service.definir(
+                    OWNER, e.id(), List.of(new DefinicaoSetor("Outra", "PISTA", 300, null, null))))
+        .isInstanceOfSatisfying(
+            ConflitoDeLoteException.class,
+            ex ->
+                assertThat(ex.codigo()).isEqualTo(ConflitoDeLoteException.Codigo.SETOR_COM_LOTES));
+    assertThatThrownBy(
+            () ->
+                service.definir(
+                    OWNER,
+                    e.id(),
+                    List.of(
+                        new DefinicaoSetor(
+                            "Pista", "NUMERADO", null, new DefinicaoSetor.Grade(2, 300), null))))
+        .isInstanceOf(ConflitoDeLoteException.class);
+  }
+
+  @Test
+  void sectorsWithoutLotsAndEnoughCapacityAreFine() {
+    Evento e = event(EstadoEvento.RASCUNHO, NOW.plusSeconds(60));
+    UUID setor = UUID.randomUUID();
+    when(mapas.carregarBloqueando(e.id())).thenReturn(withSector(setor, "Pista", 500));
+    when(lotes.somaPorSetor(e.id())).thenReturn(Map.of(setor, 400));
+
+    service.definir(OWNER, e.id(), List.of(new DefinicaoSetor("Pista", "PISTA", 400, null, null)));
+
+    verify(mapas).aplicar(any(), any(), any());
   }
 }

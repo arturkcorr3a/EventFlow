@@ -34,6 +34,13 @@ class ComposicaoJdbc implements ComposicaoEvento {
                         r.getString("tipo"),
                         r.getInt("capacidade")))
             .list();
-    return new Composicao(setores, false);
+    boolean possuiLote =
+        jdbc.sql(
+                "SELECT EXISTS (SELECT 1 FROM lote l JOIN setor s ON s.id = l.setor_id"
+                    + " WHERE s.evento_id = :e)")
+            .param("e", eventoId)
+            .query(Boolean.class)
+            .single();
+    return new Composicao(setores, possuiLote);
   }
 }
