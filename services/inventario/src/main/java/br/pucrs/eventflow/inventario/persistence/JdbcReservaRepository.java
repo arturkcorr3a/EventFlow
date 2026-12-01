@@ -71,6 +71,41 @@ class JdbcReservaRepository implements ReservaRepository {
         .optional();
   }
 
+  @Override
+  public List<UUID> lockExpired(Instant now, int limit) {
+    // SKIP LOCKED: several instances scan in parallel without expiring the same reservation twice
+    // (US-24, design D1). The partial index of V5 serves the WHERE and the ORDER BY.
+    return jdbc.sql(
+            """
+            SELECT id FROM reserva
+            WHERE estado = 'ATIVA' AND expira_em <= :now
+            ORDER BY expira_em
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+            """)
+        .param("now", toTimestamp(now))
+        .param("limit", limit)
+        .query(UUID.class)
+        .list();
+  }
+
+  @Override
+  public void close(Reserva reserva) {
+    int changed =
+        jdbc.sql(
+                """
+                UPDATE reserva SET estado = :estado, encerrada_em = :encerradaEm
+                WHERE id = :id AND estado = 'ATIVA'
+                """)
+            .param("estado", reserva.estado().name())
+            .param("encerradaEm", toTimestamp(reserva.encerradaEm()), Types.TIMESTAMP_WITH_TIMEZONE)
+            .param("id", reserva.id())
+            .update();
+    if (changed != 1) {
+      throw new IllegalStateException("reservation " + reserva.id() + " is no longer active");
+    }
+  }
+
   private List<ReservaItem> items(UUID reservaId) {
     return jdbc.sql(
             """

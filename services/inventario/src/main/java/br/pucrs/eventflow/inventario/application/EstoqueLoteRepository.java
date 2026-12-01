@@ -21,4 +21,7 @@ public interface EstoqueLoteRepository {
    *     then roll back
    */
   void take(UUID loteId, int quantidade);
+
+  /** Gives {@code quantidade} places back to the batch (US-24, design D2). */
+  void giveBack(UUID loteId, int quantidade);
 }

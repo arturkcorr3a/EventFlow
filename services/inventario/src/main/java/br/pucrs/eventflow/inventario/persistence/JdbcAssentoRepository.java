@@ -49,6 +49,11 @@ class JdbcAssentoRepository implements AssentoRepository {
     return selectAssentos(assentoIds, "FOR UPDATE OF a SKIP LOCKED");
   }
 
+  @Override
+  public List<Assento> lockAssentos(Collection<UUID> assentoIds) {
+    return selectAssentos(assentoIds, "FOR UPDATE OF a");
+  }
+
   private List<Assento> selectAssentos(Collection<UUID> assentoIds, String lock) {
     if (assentoIds.isEmpty()) {
       return List.of();

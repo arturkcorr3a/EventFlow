@@ -27,6 +27,13 @@ public interface AssentoRepository {
   List<Assento> tryLockAssentos(Collection<UUID> assentoIds);
 
   /**
+   * Locks the seats with these ids until the end of the transaction, in ascending order of id,
+   * waiting for any transaction that holds them. Used to give seats back (US-24, design D2), which
+   * must not skip any of them.
+   */
+  List<Assento> lockAssentos(Collection<UUID> assentoIds);
+
+  /**
    * Moves the seats from {@code from} to {@code to}, only if all of them are in {@code from}.
    *
    * @throws IllegalStateException when a seat was not in {@code from}; the caller's transaction

@@ -54,6 +54,45 @@ public record Reserva(
     return clienteId.equals(userId);
   }
 
+  /**
+   * Active and still within its deadline: the only situation in which it can be paid (US-24, design
+   * D3). From {@code expiraEm} on it is closed, even before the worker expires it.
+   */
+  public boolean isOpen(Instant now) {
+    return estado == EstadoReserva.ATIVA && now.isBefore(expiraEm);
+  }
+
+  /**
+   * The reservation expired at {@code now}.
+   *
+   * @throws ReservaEncerradaException when it is not active or its deadline has not passed
+   */
+  public Reserva expire(Instant now) {
+    if (estado != EstadoReserva.ATIVA || now.isBefore(expiraEm)) {
+      throw new ReservaEncerradaException(id, estado);
+    }
+    return close(EstadoReserva.EXPIRADA, now);
+  }
+
+  /**
+   * The reservation confirmed by its payment. EXPIRADA and CANCELADA are final, and an active
+   * reservation past its deadline can no longer be paid, so a late payment never reactivates it.
+   *
+   * @throws ReservaEncerradaException when the reservation is not open
+   */
+  public Reserva confirm(Instant now) {
+    if (!isOpen(now)) {
+      throw new ReservaEncerradaException(id, estado);
+    }
+    return new Reserva(
+        id, eventoId, clienteId, EstadoReserva.CONFIRMADA, criadaEm, expiraEm, null, itens);
+  }
+
+  /** The same reservation in a final state, closed at {@code now}. */
+  private Reserva close(EstadoReserva finalState, Instant now) {
+    return new Reserva(id, eventoId, clienteId, finalState, criadaEm, expiraEm, now, itens);
+  }
+
   /** Sum of the unit prices of the items. */
   public BigDecimal valorTotal() {
     return itens.stream().map(ReservaItem::precoUnitario).reduce(BigDecimal.ZERO, BigDecimal::add);
