@@ -41,6 +41,14 @@ eventflow:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     # Must be true behind HTTPS; false only because the local environment uses plain HTTP.
     cookie-secure: ${SESSAO_COOKIE_SECURE:false}
+  keycloak-admin:
+    # Admin API of Keycloak, used to give and take the ORGANIZADOR role (US-15), as the service
+    # account of the confidential client eventflow-iam. Not required at startup: without the
+    # secret, profile and sessions still work and approving or suspending answers 503.
+    keycloak-url: ${KEYCLOAK_URL}
+    issuer-uri: ${KEYCLOAK_ISSUER_URI}
+    client-id: ${KEYCLOAK_CLIENT_ID:eventflow-iam}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:}
 
 server:
   port: ${PORT:8081}
