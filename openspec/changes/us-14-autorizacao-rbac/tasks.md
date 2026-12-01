@@ -26,9 +26,9 @@ Os grupos seguem o checklist `Tasks` do cartão no Trello (US-14.1 a US-14.5), i
 
 ## 5. SPA (US-14.4)
 
-- [ ] 5.1 `auth/roles.ts` (`Papel`, `rolesFromToken`, `requiredRole`, `canAccess`) e `roles` em `AuthUser`, lidos do access token a cada sessão (D7). Opção `roles` em `createTestAuth`, com os quatro papéis por padrão. Verificar com teste Vitest de `rolesFromToken` (papéis técnicos descartados, token sem claim) e de `requiredRole` (prefixo exato e parecido)
-- [ ] 5.2 `auth/RoleGuard.tsx` no `Layout` em volta do `<Outlet />` e menu filtrado por `canAccess`. Testes Vitest dos cenários da guarda (sem sessão, Cliente em `/organizador/eventos` sem chamar a API, `/admin/organizadores` sem `ADMIN`, `OPERADOR` em `/operador`, `/organizadores-parceiros`), do menu (sem sessão, Cliente, Cliente+Organizador, todos os papéis) e do papel novo após renovação
-- [ ] 5.3 `AdminPage` como hub com "Organizadores" (`/admin/organizadores`) e "Auditoria de credenciais" (`/admin/auditoria`); ajustar `routes.test.tsx` às páginas protegidas. Atualizar `frontend/README.md`. Verificar com `npm run lint && npx tsc -b && npm test && npm run build`
+- [x] 5.1 `auth/roles.ts` (`Papel`, `rolesFromToken`, `requiredRole`, `canAccess`) e `roles` em `AuthUser`, lidos do access token a cada sessão (D7). Opção `roles` em `createTestAuth`, com os quatro papéis por padrão. Verificar com teste Vitest de `rolesFromToken` (papéis técnicos descartados, token sem claim) e de `requiredRole` (prefixo exato e parecido)
+- [x] 5.2 `auth/RoleGuard.tsx` no `Layout` em volta do `<Outlet />` e menu filtrado por `canAccess`. Testes Vitest dos cenários da guarda (sem sessão, Cliente em `/organizador/eventos` sem chamar a API, `/admin/organizadores` sem `ADMIN`, `OPERADOR` em `/operador`, `/organizadores-parceiros`), do menu (sem sessão, Cliente, Cliente+Organizador, todos os papéis) e do papel novo após renovação
+- [x] 5.3 `AdminPage` como hub com "Organizadores" (`/admin/organizadores`) e "Auditoria de credenciais" (`/admin/auditoria`); ajustar `routes.test.tsx` às páginas protegidas. Atualizar `frontend/README.md`. Verificar com `npm run lint && npx tsc -b && npm test && npm run build`
 
 ## 6. Documentação e verificação final (US-14.2)
 
