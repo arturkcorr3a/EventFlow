@@ -11,6 +11,14 @@ spring:
     hikari:
       # Keeps the health check from hanging for 30 s (the default) when the database is down.
       connection-timeout: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens carry the address the browser uses (iss); the keys come from the jwk-set-uri,
+          # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
 
 server:
   port: ${PORT:8085}

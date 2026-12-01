@@ -50,6 +50,7 @@ class RoutingTest {
     SERVICES.forEach(
         (service, server) -> registry.add(service.toUpperCase() + "_URL", server::baseUrl));
     registry.add("CORS_ALLOWED_ORIGINS", () -> ALLOWED_ORIGIN);
+    TestRealm.register(registry);
   }
 
   @AfterAll
@@ -102,17 +103,19 @@ class RoutingTest {
     WireMockServer checkout = SERVICES.get("checkout");
     checkout.stubFor(post(urlEqualTo("/api/checkout/pedidos")).willReturn(aResponse()));
     String body = "{\"reservaId\":\"r-1\"}";
+    // The gateway validates the token (US-14), so it must be a real one.
+    String token = TestRealm.token("CLIENTE");
 
     send(
         request("/api/checkout/pedidos")
-            .header("Authorization", "Bearer test-token")
+            .header("Authorization", "Bearer " + token)
             .header("Idempotency-Key", "key-123")
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body)));
 
     checkout.verify(
         postRequestedFor(urlEqualTo("/api/checkout/pedidos"))
-            .withHeader("Authorization", equalTo("Bearer test-token"))
+            .withHeader("Authorization", equalTo("Bearer " + token))
             .withHeader("Idempotency-Key", equalTo("key-123"))
             .withRequestBody(equalToJson(body)));
   }
@@ -161,6 +164,21 @@ class RoutingTest {
     HttpResponse<String> response = send(preflight("http://malicious-site.test"));
 
     assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+  }
+
+  @Test
+  void preflightFromAllowedOriginAllowsCredentials() throws Exception {
+    HttpResponse<String> response =
+        send(
+            request("/api/iam/sessao/renovacao")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .header("Origin", ALLOWED_ORIGIN)
+                .header("Access-Control-Request-Method", "POST"));
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Access-Control-Allow-Credentials")).hasValue("true");
+    assertThat(response.headers().firstValue("Access-Control-Allow-Origin"))
+        .hasValue(ALLOWED_ORIGIN);
   }
 
   private HttpRequest.Builder request(String path) {

@@ -41,10 +41,20 @@ spring:
                 allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
                 allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
                 allowed-headers: Authorization, Content-Type, Idempotency-Key
+                # The session cookie of the IAM (US-13) is sent with credentials: 'include'.
+                # Credentials require explicit origins, which allowed-origins already is.
+                allow-credentials: true
                 max-age: 3600
           default-filters:
             # Services do not configure CORS; this avoids duplicate headers if one ever does.
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+
+# JWT validation at the edge (US-14). Tokens carry the address the browser uses (iss); the keys
+# come from the jwk-set-uri, which may be an internal address (http://keycloak:8080 in Compose).
+eventflow:
+  jwt:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/eventflow}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/eventflow/protocol/openid-connect/certs}
 
 server:
   port: ${PORT:8080}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/client'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 
 /** Response of GET /api/iam/me. */
@@ -24,7 +24,7 @@ type Loaded = { accessToken: string; perfil: Perfil } | { accessToken: string; f
 
 /** Profile of the authenticated user, as kept by the IAM. */
 export function PerfilPage() {
-  const { user, login } = useAuth()
+  const { user, login, authRequest } = useAuth()
   const accessToken = user?.accessToken
   const [loaded, setLoaded] = useState<Loaded | null>(null)
 
@@ -33,16 +33,14 @@ export function PerfilPage() {
       return
     }
     let active = true
-    api
-      .request<Perfil>('/api/iam/me', { headers: { Authorization: `Bearer ${accessToken}` } })
-      .then(
-        (perfil) => active && setLoaded({ accessToken, perfil }),
-        () => active && setLoaded({ accessToken, failed: true }),
-      )
+    authRequest<Perfil>('/api/iam/me').then(
+      (perfil) => active && setLoaded({ accessToken, perfil }),
+      () => active && setLoaded({ accessToken, failed: true }),
+    )
     return () => {
       active = false
     }
-  }, [accessToken])
+  }, [accessToken, authRequest])
 
   if (user === null) {
     return (
@@ -68,6 +66,9 @@ export function PerfilPage() {
         </p>
       )}
       {current !== null && 'perfil' in current && <PerfilDetails perfil={current.perfil} />}
+      <p>
+        <Link to="/credenciamento">Credenciamento de organizador</Link>
+      </p>
     </section>
   )
 }

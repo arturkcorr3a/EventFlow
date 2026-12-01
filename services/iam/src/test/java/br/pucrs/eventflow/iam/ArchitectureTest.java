@@ -22,6 +22,7 @@ class ArchitectureTest {
   private static final String MESSAGING = BASE + ".messaging..";
   private static final String WORKERS = BASE + ".workers..";
   private static final String CONFIG = BASE + ".config..";
+  private static final String KEYCLOAK = BASE + ".keycloak..";
 
   @ArchTest
   static final ArchRule domainIsPlainJava =
@@ -38,7 +39,8 @@ class ArchitectureTest {
               PERSISTENCE,
               MESSAGING,
               WORKERS,
-              CONFIG)
+              CONFIG,
+              KEYCLOAK)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -48,7 +50,7 @@ class ArchitectureTest {
           .resideInAPackage(APPLICATION)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS, CONFIG)
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS, CONFIG, KEYCLOAK)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -58,7 +60,7 @@ class ArchitectureTest {
           .resideInAPackage(API)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(PERSISTENCE, MESSAGING, WORKERS)
+          .resideInAnyPackage(PERSISTENCE, MESSAGING, WORKERS, KEYCLOAK)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -68,7 +70,7 @@ class ArchitectureTest {
           .resideInAPackage(PERSISTENCE)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(API, MESSAGING, WORKERS)
+          .resideInAnyPackage(API, MESSAGING, WORKERS, KEYCLOAK)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -78,7 +80,7 @@ class ArchitectureTest {
           .resideInAPackage(MESSAGING)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(API, PERSISTENCE, WORKERS)
+          .resideInAnyPackage(API, PERSISTENCE, WORKERS, KEYCLOAK)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -88,6 +90,16 @@ class ArchitectureTest {
           .resideInAPackage(WORKERS)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(API, PERSISTENCE, MESSAGING)
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, KEYCLOAK)
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule keycloakDoesNotDependOnOtherAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage(KEYCLOAK)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS)
           .allowEmptyShould(true);
 }

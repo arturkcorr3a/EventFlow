@@ -130,10 +130,13 @@ erDiagram
     AUDITORIA_CREDENCIAL {
         uuid id PK
         uuid usuario_id FK
+        uuid keycloak_id "conta do evento no Keycloak"
         enum tipo "LOGIN, FALHA_LOGIN, LOGOUT, TROCA_SENHA, ALTERACAO_PAPEL, BLOQUEIO"
         inet ip
         jsonb detalhes
         timestamptz ocorrido_em
+        text keycloak_evento_id UK "id do evento no Keycloak"
+        timestamptz registrado_em
     }
 ```
 
@@ -141,10 +144,11 @@ erDiagram
 |---|---|---|
 | O CNPJ não se repete | Restrição única em `ORGANIZADOR.cnpj` | US-15 |
 | Aprovar atribui o papel Organizador; suspender o remove | `ORGANIZADOR.estado` muda junto com o papel no Keycloak. Como o papel vai no JWT, o Inventário bloqueia novas publicações sem consultar o IAM | US-15 |
-| A auditoria é somente inclusão | `AUDITORIA_CREDENCIAL` só aceita `INSERT`: o usuário de banco do serviço não tem permissão de alterar ou apagar | US-17 |
-| A busca de auditoria filtra por usuário, tipo e período | `usuario_id`, `tipo` e `ocorrido_em` são atributos próprios do registro | US-17 |
+| A auditoria é somente inclusão | `AUDITORIA_CREDENCIAL` só aceita `INSERT`: gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`. Tirar a permissão do usuário de banco não bastaria, porque o serviço e o Flyway usam o mesmo usuário, dono da tabela | US-17 |
+| Um evento do Keycloak gera no máximo um registro | Restrição única em `keycloak_evento_id`; a importação relê eventos sem duplicar | US-17 |
+| A busca de auditoria filtra por usuário, tipo e período | `usuario_id`, `keycloak_id`, `tipo` e `ocorrido_em` são atributos próprios do registro; o e-mail informado fica em `detalhes` | US-17 |
 
-Uma falha de login com e-mail desconhecido não tem usuário associado, então `AUDITORIA_CREDENCIAL.usuario_id` é opcional e o e-mail informado fica em `detalhes`. O IAM não publica eventos de domínio no backlog atual, portanto não precisa de `OUTBOX`.
+Uma falha de login com e-mail desconhecido não tem usuário associado, então `AUDITORIA_CREDENCIAL.usuario_id` é opcional e o e-mail informado fica em `detalhes`. Os registros vêm dos eventos do próprio Keycloak, importados pelo IAM (US-17): `keycloak_id` identifica a conta mesmo quando ela ainda não tem `USUARIO` (o perfil só nasce no primeiro acesso a `/api/iam/me`), `keycloak_evento_id` garante a idempotência e `registrado_em` marca a importação. A posição de leitura de cada fonte de eventos fica numa tabela técnica, `auditoria_cursor`, fora do diagrama. O IAM não publica eventos de domínio no backlog atual, portanto não precisa de `OUTBOX`.
 
 ## 5. Inventário
 
@@ -505,7 +509,7 @@ O Redis guarda dados de vida curta. Cada serviço só usa as chaves com o seu pr
 
 | Dono | Chave | Conteúdo | Validade | Fonte de verdade |
 |---|---|---|---|---|
-| IAM | `iam:refresh:<hash>` | Refresh token da sessão | TTL da sessão; removido no logout | O próprio Redis (US-13) |
+| IAM | `iam:refresh:<hash>` | JSON `{refreshToken, sub}`: o refresh token do Keycloak e o usuário da sessão. `<hash>` é o SHA-256 do valor do cookie de sessão, que não é gravado | TTL igual ao `refresh_expires_in` do Keycloak (até 30 min sem renovação, no máximo 10 h); trocada a cada renovação e removida no logout | O próprio Redis (US-13) |
 | Inventário | `inventario:catalogo:*` | Catálogo e disponibilidade por setor | Invalidado por eventos | `inventario_db` (US-21) |
 
 O refresh token é o único dado cuja fonte de verdade é o Redis: se ele for perdido, o usuário apenas faz login de novo. Um eventual lock de assento (US-23) também usaria o prefixo `inventario:`.
@@ -546,7 +550,10 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
 | Migrações das entidades de domínio | Inventário: `EVENTO` (US-18), `SETOR`, `FILA` e `ASSENTO` (US-19), `LOTE` (US-20) e `RESERVA` e `RESERVA_ITEM` (US-23). Demais serviços: não implementado |
 | Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18). As demais: não implementado |
-| Refresh tokens e cache no Redis | Não implementado |
+| Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
+| Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
+| Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
+| `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 
