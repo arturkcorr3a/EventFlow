@@ -7,11 +7,11 @@ Define a emissão automática dos ingressos pela Emissão a partir do pagamento 
 ## ADDED Requirements
 
 ### Requirement: Ingressos emitidos a partir de order.paid
-A Emissão DEVE (MUST) consumir as mensagens `order.paid` (`schemaVersion` 1) do tópico `checkout.pedidos`, no grupo de consumo `emissao`, e criar um `INGRESSO` para cada item do pedido, com estado `EMITIDO`, um código no formato da spec `ingresso-pdf`, `emitido_em` igual ao instante da emissão em segundos inteiros, as cópias de evento, data e hora, local, setor, assento e titular vindas da mensagem, e o `qr_token` e o `pdf_ref` produzidos pelo documento do ingresso. Os demais tipos de evento do tópico são ignorados.
+A Emissão DEVE (MUST) consumir as mensagens `order.paid` (`schemaVersion` 1) do tópico `checkout.pedidos`, no grupo de consumo `emissao`, e criar um `INGRESSO` para cada item do pedido, com estado `EMITIDO`, um código no formato da spec `ingresso-pdf`, `emitido_em` igual ao instante da emissão em segundos inteiros, as cópias de evento, data e hora, local, setor, assento, titular e preço unitário vindas da mensagem, e o `qr_token` e o `pdf_ref` produzidos pelo documento do ingresso. Os demais tipos de evento do tópico são ignorados.
 
 #### Scenario: Pedido com assento numerado e pista
 - **QUANDO** chega um `order.paid` com dois itens, um com assento "Fila C, assento 12" e outro de pista sem assento
-- **ENTÃO** a Emissão cria dois `INGRESSO`, um com o assento e outro sem assento, ambos `EMITIDO` e com o `pedido_id`, o `item_pedido_id`, o evento e o titular da mensagem
+- **ENTÃO** a Emissão cria dois `INGRESSO`, um com o assento e outro sem assento, ambos `EMITIDO` e com o `pedido_id`, o `item_pedido_id`, o evento e o titular da mensagem, cada um com o seu preço unitário
 - **E** cada um tem código distinto, `qr_token` aceito pela verificação da Emissão e um PDF gravado no `pdf_ref`
 
 #### Scenario: Outro tipo de evento no tópico
@@ -47,7 +47,7 @@ A Emissão DEVE (MUST) descartar, sem efeito, uma mensagem cujo `eventId` já es
 - **E** a mensagem vai para `checkout.pedidos.DLT` sem retentativa
 
 ### Requirement: Retentativa com backoff e DLT
-A Emissão DEVE (MUST) retentar uma falha transitória da emissão 3 vezes, com espera de 1 s, 2 s e 4 s, e, esgotadas as tentativas, publicar a mensagem em `checkout.pedidos.DLT`, na mesma partição de origem, com os cabeçalhos de origem e da exceção, e seguir para a próxima mensagem. JSON inválido, `schemaVersion` diferente de 1 e conteúdo de `order.paid` inválido (campo obrigatório ausente ou pedido sem itens) DEVEM ir para a DLT sem retentativa.
+A Emissão DEVE (MUST) retentar uma falha transitória da emissão 3 vezes, com espera de 1 s, 2 s e 4 s, e, esgotadas as tentativas, publicar a mensagem em `checkout.pedidos.DLT`, na mesma partição de origem, com os cabeçalhos de origem e da exceção, e seguir para a próxima mensagem. JSON inválido, `schemaVersion` diferente de 1 e conteúdo de `order.paid` inválido (campo obrigatório ausente, valor negativo ou pedido sem itens) DEVEM ir para a DLT sem retentativa.
 
 #### Scenario: Falha transitória persistente
 - **QUANDO** a gravação do PDF falha em todas as tentativas de um `order.paid`
@@ -64,11 +64,11 @@ A Emissão DEVE (MUST) retentar uma falha transitória da emissão 3 vezes, com 
 - **E** a mensagem seguinte do tópico é processada normalmente
 
 ### Requirement: Publicação de ticket.issued pelo Outbox
-A Emissão DEVE (MUST) publicar, para cada pedido emitido, uma única mensagem `ticket.issued` em `emissao.ingressos`, com a chave `pedidoId`, o envelope comum (`eventId` igual ao id da linha da `outbox`, `eventType`, `schemaVersion` 1, `timestamp`, `source` `emissao`, `aggregateId`) e o `payload` da seção 5.5 da estrutura de mensageria: `pedidoId`, `eventoId`, `clienteId`, `clienteNome`, `clienteEmail`, `emitidoEm` e `ingressos[]` com `ingressoId`, `itemPedidoId`, `setorId`, `assentoId` (nulo em pista) e `codigo`. O relay publica com `acks=all` e produtor idempotente, e uma linha só é marcada como publicada depois da confirmação do Kafka.
+A Emissão DEVE (MUST) publicar, para cada pedido emitido, uma única mensagem `ticket.issued` em `emissao.ingressos`, com a chave `pedidoId`, o envelope comum (`eventId` igual ao id da linha da `outbox`, `eventType`, `schemaVersion` 1, `timestamp`, `source` `emissao`, `aggregateId`) e o `payload` da seção 5.5 da estrutura de mensageria: `pedidoId`, `eventoId`, `clienteId`, `clienteNome`, `clienteEmail`, `valorTotal`, `emitidoEm` e `ingressos[]` com `ingressoId`, `itemPedidoId`, `setorId`, `assentoId` (nulo em pista), `codigo` e `precoUnitario`. `valorTotal` e `precoUnitario` são campos opcionais acrescentados ao contrato pela US-36, sem mudar a `schemaVersion`. O relay publica com `acks=all` e produtor idempotente, e uma linha só é marcada como publicada depois da confirmação do Kafka.
 
 #### Scenario: ticket.issued publicado
 - **QUANDO** um pedido de dois itens é emitido
-- **ENTÃO** o tópico `emissao.ingressos` recebe uma mensagem com chave igual ao `pedidoId`, `eventType` `ticket.issued`, `source` `emissao` e dois itens em `payload.ingressos`, com os ids e códigos dos ingressos gravados
+- **ENTÃO** o tópico `emissao.ingressos` recebe uma mensagem com chave igual ao `pedidoId`, `eventType` `ticket.issued`, `source` `emissao` e dois itens em `payload.ingressos`, com os ids e códigos dos ingressos gravados, o `valorTotal` do pedido e o `precoUnitario` de cada ingresso
 
 #### Scenario: Kafka indisponível na publicação
 - **QUANDO** o relay não consegue publicar uma linha da `outbox`

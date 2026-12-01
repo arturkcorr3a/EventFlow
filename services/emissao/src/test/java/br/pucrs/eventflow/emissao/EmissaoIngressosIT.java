@@ -128,7 +128,7 @@ class EmissaoIngressosIT {
         JDBC.sql(
                 """
                 SELECT id, item_pedido_id, assento_id, assento_rotulo, codigo, qr_token, pdf_ref,
-                       estado, titular_nome
+                       estado, titular_nome, preco_unitario
                 FROM ingresso WHERE pedido_id = :pedido ORDER BY assento_id NULLS LAST
                 """)
             .param("pedido", order.pedidoId)
@@ -137,6 +137,10 @@ class EmissaoIngressosIT {
     assertThat(rows.get(0).get("assento_id")).isEqualTo(order.assentoId);
     assertThat(rows.get(0).get("assento_rotulo")).isEqualTo("Fila C, assento 12");
     assertThat(rows.get(1).get("assento_id")).isNull();
+    assertThat((java.math.BigDecimal) rows.get(0).get("preco_unitario"))
+        .isEqualByComparingTo("250.00");
+    assertThat((java.math.BigDecimal) rows.get(1).get("preco_unitario"))
+        .isEqualByComparingTo("90.00");
     TicketTokenSigner signer = SERVICE.getBean(TicketTokenSigner.class);
     for (Map<String, Object> row : rows) {
       assertThat(row.get("estado")).isEqualTo("EMITIDO");
@@ -153,6 +157,7 @@ class EmissaoIngressosIT {
     assertThat(envelope.path("aggregateId").asString()).isEqualTo(order.pedidoId.toString());
     JsonNode payload = envelope.path("payload");
     assertThat(payload.path("clienteEmail").asString()).isEqualTo("maria@example.com");
+    assertThat(payload.path("valorTotal").decimalValue()).isEqualByComparingTo("340.00");
     assertThat(payload.path("ingressos").size()).isEqualTo(2);
     List<String> codes = new ArrayList<>();
     for (int i = 0; i < 2; i++) {

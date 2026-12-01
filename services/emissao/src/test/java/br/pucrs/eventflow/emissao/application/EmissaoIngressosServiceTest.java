@@ -18,6 +18,7 @@ import br.pucrs.eventflow.emissao.domain.EstadoIngresso;
 import br.pucrs.eventflow.emissao.domain.Ingresso;
 import br.pucrs.eventflow.emissao.domain.ItemPedidoPago;
 import br.pucrs.eventflow.emissao.domain.PedidoPago;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -55,9 +56,11 @@ class EmissaoIngressosServiceTest {
           UUID.randomUUID(),
           "Cadeira Inferior",
           UUID.randomUUID(),
-          "Fila C, 12");
+          "Fila C, 12",
+          new BigDecimal("250.00"));
   private final ItemPedidoPago pista =
-      new ItemPedidoPago(UUID.randomUUID(), UUID.randomUUID(), "Pista", null, null);
+      new ItemPedidoPago(
+          UUID.randomUUID(), UUID.randomUUID(), "Pista", null, null, new BigDecimal("90"));
   private final PedidoPago pedido =
       new PedidoPago(
           UUID.randomUUID(),
@@ -68,6 +71,7 @@ class EmissaoIngressosServiceTest {
           UUID.randomUUID(),
           "Maria Silva",
           "maria@example.com",
+          new BigDecimal("340.00"),
           List.of(numerado, pista));
 
   @BeforeEach
@@ -94,6 +98,8 @@ class EmissaoIngressosServiceTest {
     assertThat(emitidos.get(0).assentoId()).isEqualTo(numerado.assentoId());
     assertThat(emitidos.get(0).assentoRotulo()).isEqualTo("Fila C, 12");
     assertThat(emitidos.get(1).assentoId()).isNull();
+    assertThat(emitidos.get(0).precoUnitario()).isEqualTo(new BigDecimal("250.00"));
+    assertThat(emitidos.get(1).precoUnitario()).isEqualTo(new BigDecimal("90.00"));
     assertThat(emitidos)
         .allSatisfy(
             ingresso -> {
@@ -131,6 +137,7 @@ class EmissaoIngressosServiceTest {
         .containsEntry("clienteId", pedido.clienteId().toString())
         .containsEntry("clienteNome", "Maria Silva")
         .containsEntry("clienteEmail", "maria@example.com")
+        .containsEntry("valorTotal", new BigDecimal("340.00"))
         .containsEntry("emitidoEm", "2026-12-01T15:30:05Z");
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> itens = (List<Map<String, Object>>) payload.get("ingressos");
@@ -140,8 +147,11 @@ class EmissaoIngressosServiceTest {
         .containsEntry("itemPedidoId", numerado.itemPedidoId().toString())
         .containsEntry("setorId", numerado.setorId().toString())
         .containsEntry("assentoId", numerado.assentoId().toString())
-        .containsEntry("codigo", emitidos.get(0).codigo());
-    assertThat(itens.get(1)).containsEntry("assentoId", null);
+        .containsEntry("codigo", emitidos.get(0).codigo())
+        .containsEntry("precoUnitario", new BigDecimal("250.00"));
+    assertThat(itens.get(1))
+        .containsEntry("assentoId", null)
+        .containsEntry("precoUnitario", new BigDecimal("90.00"));
   }
 
   @Test

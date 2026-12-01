@@ -4,6 +4,7 @@ import br.pucrs.eventflow.emissao.application.EmissaoIngressosService;
 import br.pucrs.eventflow.emissao.domain.ItemPedidoPago;
 import br.pucrs.eventflow.emissao.domain.MensagemInvalidaException;
 import br.pucrs.eventflow.emissao.domain.PedidoPago;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -87,7 +88,8 @@ class OrderPaidListener {
                 uuid(item, "setorId"),
                 text(item, "setorNome"),
                 uuid(item, "assentoId"),
-                text(item, "assentoRotulo")));
+                text(item, "assentoRotulo"),
+                money(item, "precoUnitario")));
       }
     }
     return new PedidoPago(
@@ -99,6 +101,7 @@ class OrderPaidListener {
         uuid(payload, "clienteId"),
         text(payload, "clienteNome"),
         text(payload, "clienteEmail"),
+        money(payload, "valorTotal"),
         items);
   }
 
@@ -123,6 +126,17 @@ class OrderPaidListener {
     } catch (IllegalArgumentException e) {
       throw new MensagemInvalidaException(field + " is not a UUID", e);
     }
+  }
+
+  private static BigDecimal money(JsonNode node, String field) {
+    JsonNode value = node.path(field);
+    if (value.isMissingNode() || value.isNull()) {
+      return null;
+    }
+    if (!value.isNumber()) {
+      throw new MensagemInvalidaException(field + " is not a number");
+    }
+    return value.decimalValue();
   }
 
   private static Instant instant(JsonNode node, String field) {

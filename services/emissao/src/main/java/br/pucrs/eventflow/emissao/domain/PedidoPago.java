@@ -1,5 +1,7 @@
 package br.pucrs.eventflow.emissao.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -20,13 +22,14 @@ public record PedidoPago(
     UUID clienteId,
     String clienteNome,
     String clienteEmail,
+    BigDecimal valorTotal,
     List<ItemPedidoPago> itens) {
 
   /**
    * Validates the contract of the message.
    *
-   * @throws MensagemInvalidaException when a required field is missing or blank, the order has no
-   *     item, or an item or a seat repeats
+   * @throws MensagemInvalidaException when a required field is missing or blank, a value is
+   *     negative, the order has no item, or an item or a seat repeats
    */
   public PedidoPago {
     require(pedidoId, "pedidoId");
@@ -37,6 +40,7 @@ public record PedidoPago(
     eventoLocal = text(eventoLocal, "eventoLocal");
     clienteNome = text(clienteNome, "clienteNome");
     clienteEmail = text(clienteEmail, "clienteEmail");
+    valorTotal = money(valorTotal, "valorTotal");
     if (itens == null || itens.isEmpty()) {
       throw new MensagemInvalidaException("order.paid has no itens");
     }
@@ -79,6 +83,15 @@ public record PedidoPago(
     if (value == null) {
       throw new MensagemInvalidaException("order.paid has no " + name);
     }
+  }
+
+  /** A required amount of money, not negative, with two decimal places. */
+  static BigDecimal money(BigDecimal value, String name) {
+    require(value, name);
+    if (value.signum() < 0) {
+      throw new MensagemInvalidaException(name + " is negative");
+    }
+    return value.setScale(2, RoundingMode.HALF_UP);
   }
 
   static String text(String value, String name) {

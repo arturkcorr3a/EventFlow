@@ -58,11 +58,13 @@ A restrição única parcial (`evento_id`, `assento_id`) entra já nesta histór
 
 ### D5. Esquema
 
-- `V2__ingresso.sql`: `ingresso` com as colunas do modelo de dados, mais `setor_id`, `estado` com `CHECK` (`EMITIDO`, `UTILIZADO`), `codigo` único, as restrições de D3 e D4 e índice por `pedido_id`.
+- `V2__ingresso.sql`: `ingresso` com as colunas do modelo de dados, mais `setor_id` e `preco_unitario`, `estado` com `CHECK` (`EMITIDO`, `UTILIZADO`), `codigo` único, as restrições de D3 e D4 e índice por `pedido_id`.
 - `V3__evento_processado.sql`: chave primária (`consumidor`, `evento_id`), `origem` e `processado_em`.
 - `V4__outbox.sql`: igual à do Inventário.
 
 *Ponto apontado:* o modelo de dados não tem `setor_id` em `INGRESSO`, mas o `ticket.issued` (seção 5.5) leva `setorId` por ingresso. A coluna é acrescentada e o diagrama do modelo é atualizado no mesmo PR. O e-mail do titular não é guardado: vem da mensagem e vai direto para o `ticket.issued`.
+
+*Ponto apontado (decidido na revisão da US-36):* o comprovante por e-mail da US-36 mostra os valores pagos. Por isso `INGRESSO` guarda também `preco_unitario`, copiado do item do `order.paid`, e o `ticket.issued` passa a levar `valorTotal` e o `precoUnitario` de cada ingresso. São campos opcionais acrescentados ao `payload`, o que pela seção 4 da mensageria não muda a `schemaVersion`. A seção 5.5 da mensageria e o diagrama do modelo são atualizados no mesmo PR.
 
 ### D6. Outbox da Emissão
 

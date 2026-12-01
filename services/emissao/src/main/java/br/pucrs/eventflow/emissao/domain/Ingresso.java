@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.emissao.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -23,6 +24,7 @@ public record Ingresso(
     String setorNome,
     String assentoRotulo,
     String titularNome,
+    BigDecimal precoUnitario,
     String qrToken,
     String pdfRef,
     EstadoIngresso estado,
@@ -37,6 +39,7 @@ public record Ingresso(
     Objects.requireNonNull(setorId, "setorId");
     Objects.requireNonNull(clienteId, "clienteId");
     Objects.requireNonNull(codigo, "codigo");
+    Objects.requireNonNull(precoUnitario, "precoUnitario");
     Objects.requireNonNull(qrToken, "qrToken");
     Objects.requireNonNull(pdfRef, "pdfRef");
     Objects.requireNonNull(estado, "estado");
@@ -61,6 +64,7 @@ public record Ingresso(
         dados.setorNome(),
         dados.assentoRotulo(),
         dados.titularNome(),
+        item.precoUnitario(),
         documento.qrToken(),
         documento.pdfRef(),
         EstadoIngresso.EMITIDO,

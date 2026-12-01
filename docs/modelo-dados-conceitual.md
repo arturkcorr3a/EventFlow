@@ -335,6 +335,7 @@ erDiagram
         text setor_nome "cópia"
         text assento_rotulo "cópia"
         text titular_nome "cópia"
+        numeric preco_unitario "cópia"
         text qr_token "token assinado"
         text pdf_ref "localização do PDF gerado"
         enum estado "EMITIDO, UTILIZADO"
@@ -558,7 +559,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
 | Documento do `INGRESSO` | Implementado na Emissão (US-35): código, `qr_token` assinado e PDF em `PDF_STORAGE_DIR`, gerados pelo caso de uso que a US-34 chama ao criar o `INGRESSO`. O carimbo de tempo é o `emitido_em` impresso no PDF, nos metadados e no `iat` do token, sem autoridade de tempo externa |
-| `INGRESSO`, `EVENTO_PROCESSADO` e `OUTBOX` da Emissão | Implementados na US-34 (`V2__ingresso.sql`, `V3__evento_processado.sql` e `V4__outbox.sql`): um ingresso por item de `order.paid`, com restrição única em (`pedido_id`, `item_pedido_id`) e parcial em (`evento_id`, `assento_id`), que entrou já nesta história. `INGRESSO` ganhou `setor_id`, que o `ticket.issued` (mensageria, seção 5.5) leva por ingresso e o modelo não tinha (design D5 da US-34) |
+| `INGRESSO`, `EVENTO_PROCESSADO` e `OUTBOX` da Emissão | Implementados na US-34 (`V2__ingresso.sql`, `V3__evento_processado.sql` e `V4__outbox.sql`): um ingresso por item de `order.paid`, com restrição única em (`pedido_id`, `item_pedido_id`) e parcial em (`evento_id`, `assento_id`), que entrou já nesta história. `INGRESSO` ganhou `setor_id`, que o `ticket.issued` (mensageria, seção 5.5) leva por ingresso e o modelo não tinha, e `preco_unitario`, copiado do `order.paid` para o comprovante da US-36 (design D5 da US-34) |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

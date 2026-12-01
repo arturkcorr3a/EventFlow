@@ -98,6 +98,8 @@ class OrderPaidListenerTest {
     assertThat(pedido.getValue().itens()).hasSize(2);
     assertThat(pedido.getValue().itens().get(0).assentoRotulo()).isEqualTo("Fila C, assento 12");
     assertThat(pedido.getValue().itens().get(1).assentoId()).isNull();
+    assertThat(pedido.getValue().valorTotal()).isEqualByComparingTo("340.00");
+    assertThat(pedido.getValue().itens().get(0).precoUnitario()).isEqualByComparingTo("250.00");
   }
 
   @Test
@@ -142,10 +144,16 @@ class OrderPaidListenerTest {
     String badDate =
         orderPaid("order.paid", 1, ITENS).replace("2027-01-15T22:00:00Z", "15/01/2027 19:00");
     String noEventId = orderPaid("order.paid", 1, ITENS).replace("\"eventId\"", "\"id\"");
+    String priceAsText =
+        orderPaid("order.paid", 1, ITENS)
+            .replace("\"precoUnitario\": 90.00", "\"precoUnitario\": \"90\"");
 
     assertThatThrownBy(() -> listener.onMessage(record(badDate)))
         .isInstanceOf(MensagemInvalidaException.class)
         .hasMessageContaining("eventoDataHora");
+    assertThatThrownBy(() -> listener.onMessage(record(priceAsText)))
+        .isInstanceOf(MensagemInvalidaException.class)
+        .hasMessageContaining("precoUnitario");
     assertThatThrownBy(() -> listener.onMessage(record(noEventId)))
         .isInstanceOf(MensagemInvalidaException.class)
         .hasMessageContaining("eventId");

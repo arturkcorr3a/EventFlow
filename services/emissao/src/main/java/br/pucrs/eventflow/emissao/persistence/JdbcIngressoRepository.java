@@ -33,11 +33,11 @@ class JdbcIngressoRepository implements IngressoRepository {
               INSERT INTO ingresso (
                   id, pedido_id, item_pedido_id, evento_id, setor_id, assento_id, cliente_id,
                   codigo, evento_nome, evento_data_hora, evento_local, setor_nome, assento_rotulo,
-                  titular_nome, qr_token, pdf_ref, estado, emitido_em)
+                  titular_nome, preco_unitario, qr_token, pdf_ref, estado, emitido_em)
               VALUES (
                   :id, :pedido, :item, :evento, :setor, :assento, :cliente,
                   :codigo, :eventoNome, :eventoDataHora, :eventoLocal, :setorNome, :assentoRotulo,
-                  :titular, :qrToken, :pdfRef, :estado, :emitidoEm)
+                  :titular, :preco, :qrToken, :pdfRef, :estado, :emitidoEm)
               """)
           .param("id", i.id())
           .param("pedido", i.pedidoId())
@@ -53,6 +53,7 @@ class JdbcIngressoRepository implements IngressoRepository {
           .param("setorNome", i.setorNome())
           .param("assentoRotulo", i.assentoRotulo(), Types.VARCHAR)
           .param("titular", i.titularNome())
+          .param("preco", i.precoUnitario())
           .param("qrToken", i.qrToken())
           .param("pdfRef", i.pdfRef())
           .param("estado", i.estado().name())

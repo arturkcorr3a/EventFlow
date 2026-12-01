@@ -120,6 +120,7 @@ public class EmissaoIngressosService {
     payload.put("clienteId", pedido.clienteId().toString());
     payload.put("clienteNome", pedido.clienteNome());
     payload.put("clienteEmail", pedido.clienteEmail());
+    payload.put("valorTotal", pedido.valorTotal());
     payload.put("emitidoEm", emitidoEm.toString());
     List<Map<String, Object>> itens = new ArrayList<>(emitidos.size());
     for (Ingresso ingresso : emitidos) {
@@ -129,6 +130,7 @@ public class EmissaoIngressosService {
       item.put("setorId", ingresso.setorId().toString());
       item.put("assentoId", ingresso.assentoId() == null ? null : ingresso.assentoId().toString());
       item.put("codigo", ingresso.codigo());
+      item.put("precoUnitario", ingresso.precoUnitario());
       itens.add(item);
     }
     payload.put("ingressos", itens);

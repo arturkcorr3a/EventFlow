@@ -16,6 +16,8 @@ CREATE TABLE ingresso (
     setor_nome       text        NOT NULL,
     assento_rotulo   text,
     titular_nome     text        NOT NULL,
+    -- Unit price paid for the place, a copy from order.paid shown on the receipt (US-36).
+    preco_unitario   numeric(12, 2) NOT NULL CHECK (preco_unitario >= 0),
     qr_token         text        NOT NULL,
     pdf_ref          text        NOT NULL,
     estado           text        NOT NULL CHECK (estado IN ('EMITIDO', 'UTILIZADO')),

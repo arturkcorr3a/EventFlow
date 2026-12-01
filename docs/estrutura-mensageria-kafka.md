@@ -226,7 +226,8 @@ Uma mensagem por pedido, com todos os ingressos emitidos, para que o comprador r
 | `pedidoId`, `eventoId`, `clienteId` | UUID |
 | `clienteNome`, `clienteEmail` | texto |
 | `emitidoEm` | data e hora |
-| `ingressos[]` | lista de `{ ingressoId, itemPedidoId, setorId, assentoId ou nulo, codigo }` |
+| `valorTotal` | decimal (opcional, desde a US-34) |
+| `ingressos[]` | lista de `{ ingressoId, itemPedidoId, setorId, assentoId ou nulo, codigo, precoUnitario }` (`precoUnitario` opcional, desde a US-34) |
 
 ### 5.6 `navigation.recorded` (`telemetria.navegacao`)
 
