@@ -11,7 +11,8 @@ Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com
 | `api` | Controladores HTTP/WebSocket, sob o prefixo `/api/iam` |
 | `application` | Casos de uso e portas de saída |
 | `domain` | Regras de negócio em Java puro (alvo da cobertura mínima de 70%) |
-| `persistence` | Acesso ao banco `iam_db` |
+| `persistence` | Acesso ao banco `iam_db` e ao Redis |
+| `keycloak` | Chamadas aos endpoints de token e logout do Keycloak |
 | `messaging` | Consumidores e produtores Kafka |
 | `workers` | Tarefas agendadas |
 | `config` | Configuração do Spring |
@@ -30,8 +31,11 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `PORT` | Não | `8081` | Porta HTTP |
 | `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Endereço das chaves públicas (JWKS) do realm, usado para validar a assinatura do JWT |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Reservada | — | Redis dos *refresh tokens* (US-13); passada pelo Compose, ainda não lida pelo código |
-| `KEYCLOAK_URL`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Reservada | — | Admin API do Keycloak com o cliente `eventflow-iam` (US-15, US-16); passada pelo Compose, ainda não lida pelo código |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Sim | — | Redis das sessões (`iam:refresh:*`) |
+| `KEYCLOAK_URL` | Sim | — | Endereço do Keycloak visto pelo IAM (`http://keycloak:8080` no Compose). Os endpoints de token e logout são esse endereço seguido do caminho do `KEYCLOAK_ISSUER_URI` |
+| `KEYCLOAK_SPA_CLIENT_ID` | Sim | — | Cliente com que a SPA faz login (`eventflow-spa`); o IAM troca o código e renova a sessão em nome dele |
+| `SESSAO_COOKIE_SECURE` | Não | `false` | Marca o cookie de sessão como `Secure`. Deve ser `true` atrás de HTTPS; fica `false` só porque o ambiente local usa HTTP |
+| `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Reservada | — | Admin API do Keycloak com o cliente `eventflow-iam` (US-15, US-16); passada pelo Compose, ainda não lida pelo código |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
@@ -58,7 +62,7 @@ Os logs saem em JSON (formato ECS), uma linha por entrada.
 
 ## Perfil do usuário (US-12)
 
-Toda rota, exceto o Actuator, exige um access token JWT emitido pelo realm `eventflow` do Keycloak, no cabeçalho `Authorization: Bearer`. O IAM confere a assinatura pelas chaves públicas do realm, o emissor e a expiração; sem token válido, a resposta é `401`.
+Toda rota, exceto o Actuator e as de sessão, exige um access token JWT emitido pelo realm `eventflow` do Keycloak, no cabeçalho `Authorization: Bearer`. O IAM confere a assinatura pelas chaves públicas do realm, o emissor e a expiração; sem token válido, a resposta é `401`.
 
 | Rota | Resposta |
 |---|---|
@@ -76,6 +80,27 @@ TOKEN=$(curl -s -X POST http://localhost:8180/realms/eventflow/protocol/openid-c
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/iam/me
 ```
 
+## Sessão (US-13)
+
+O IAM é quem guarda a sessão da SPA. A SPA faz o login no Keycloak com PKCE, mas, em vez de trocar o código pelos tokens, envia o código ao IAM. O IAM faz a troca, guarda o refresh token do Keycloak no Redis e devolve à SPA só o access token (5 minutos) e um cookie de sessão. O refresh token nunca chega ao navegador.
+
+| Rota | Entrada | Resposta |
+|---|---|---|
+| `POST /api/iam/sessao` | JSON `{code, codeVerifier, redirectUri}` do retorno do login | `200` com `{accessToken, expiresIn}` e o cookie; `400` sem algum campo; `401` com código inválido ou verifier errado |
+| `POST /api/iam/sessao/renovacao` | Cookie de sessão | `200` com novo `{accessToken, expiresIn}` e **novo** valor de cookie (o anterior deixa de valer); `401` sem sessão válida, apagando o cookie; `503` com o Keycloak fora do ar, mantendo a sessão |
+| `DELETE /api/iam/sessao` | Cookie de sessão | `204`, apagando o cookie. Revoga a sessão no Redis e no Keycloak; uma renovação posterior responde `401`. Idempotente |
+
+- **Cookie:** `eventflow_sessao`, `HttpOnly`, `SameSite=Strict`, `Path=/api/iam/sessao`, `Max-Age` igual à validade da sessão e `Secure` conforme `SESSAO_COOKIE_SECURE`. O valor é aleatório (256 bits).
+- **Redis:** chave `iam:refresh:<SHA-256 do valor do cookie>`, com JSON `{refreshToken, sub}` e TTL igual ao `refresh_expires_in` do Keycloak (até 30 minutos sem renovação, no máximo 10 horas após o login). O valor do cookie não é gravado.
+- **Sem bearer:** as rotas de sessão autenticam pelo cookie e não leem o `Authorization`, porque a renovação acontece justamente quando o access token expirou. Quando o gateway passar a validar JWT (US-14), essas rotas precisam ficar fora dessa exigência.
+
+Para testar pelo terminal, conclua um login pela SPA (`npm run dev`) e copie o cookie `eventflow_sessao` das ferramentas do navegador:
+
+```bash
+curl -i -X POST --cookie "eventflow_sessao=<valor>" http://localhost:8080/api/iam/sessao/renovacao
+docker compose exec redis redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern 'iam:refresh:*'
+```
+
 ## Verificações
 
 | Comando | O que faz |
@@ -83,5 +108,5 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/iam/me
 | `./mvnw spotless:apply` | Formata o código (google-java-format) |
 | `./mvnw spotless:check checkstyle:check` | Lint, como na pipeline |
 | `./mvnw test` | Testes unitários e regras de arquitetura |
-| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` sobe o Keycloak com o realm de `infra/keycloak/` e leva cerca de 20 s |
+| `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio. O `KeycloakRealmIT` e o `SessaoKeycloakIT` sobem o Keycloak com o realm de `infra/keycloak/` e levam cerca de 20 s cada |
 | `docker build -t eventflow-iam .` | Imagem do serviço |

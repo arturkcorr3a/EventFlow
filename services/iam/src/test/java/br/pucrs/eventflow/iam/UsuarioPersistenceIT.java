@@ -44,7 +44,13 @@ class UsuarioPersistenceIT {
                 "--DB_PASSWORD=" + PG.getPassword(),
                 "--PORT=0",
                 "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
-                "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs");
+                "--KEYCLOAK_JWK_SET_URI=http://localhost:8180/realms/eventflow/protocol/openid-connect/certs",
+                // Sessions are not used here; Redis and Keycloak are only reached when one starts.
+                "--KEYCLOAK_URL=http://localhost:8180",
+                "--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa",
+                "--REDIS_HOST=localhost",
+                "--REDIS_PORT=6379",
+                "--REDIS_PASSWORD=unused");
     repository = service.getBean(UsuarioRepository.class);
     jdbc = service.getBean(JdbcClient.class);
   }

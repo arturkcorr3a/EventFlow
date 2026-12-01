@@ -86,7 +86,13 @@ class PerfilIT {
                 "--KEYCLOAK_ISSUER_URI=" + ISSUER,
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:"
                     + jwksServer.getAddress().getPort()
-                    + "/certs");
+                    + "/certs",
+                // Sessions are not used here; Redis and Keycloak are only reached when one starts.
+                "--KEYCLOAK_URL=http://localhost:8180",
+                "--KEYCLOAK_SPA_CLIENT_ID=eventflow-spa",
+                "--REDIS_HOST=localhost",
+                "--REDIS_PORT=6379",
+                "--REDIS_PASSWORD=unused");
     jdbc = service.getBean(JdbcClient.class);
   }
 
