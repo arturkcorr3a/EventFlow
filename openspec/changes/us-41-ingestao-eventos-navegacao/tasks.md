@@ -21,7 +21,7 @@ Os grupos seguem os itens do cartão da US-41 (US-41.1, US-41.2 e US-41.3). Coma
 
 ## 4. SDK de rastreamento em lote na SPA (US-41.2)
 
-- [ ] 4.1 Implementar `frontend/src/api/telemetria.ts` (lote por tamanho/tempo, `sessaoId`, `visibilitychange`/`pagehide` com `keepalive: true`, token opcional e falha silenciosa) + testes unitários em `telemetria.test.ts` e reset em `src/test/setup.ts`
+- [x] 4.1 Implementar `frontend/src/api/telemetria.ts` (lote por tamanho/tempo, `sessaoId`, `visibilitychange`/`pagehide` com `keepalive: true`, token opcional e falha silenciosa) + testes unitários em `telemetria.test.ts` e reset em `src/test/setup.ts`
 - [ ] 4.2 Conectar provedor de token no `Layout.tsx`, rastrear `VISUALIZACAO_EVENTO` em `EventoPage.tsx` e adicionar testes em `Catalogo.test.tsx`; verificar `npm run lint && npm test && npm run build`
 
 ## 5. Documentação e arquivamento
