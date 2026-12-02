@@ -10,6 +10,7 @@ Um diretório por microsserviço, cada um com um projeto Java 21 com Spring Boot
 | [`checkout/`](checkout/) | Pedidos, checkout e transações | 8083 | `checkout_db` |
 | [`emissao/`](emissao/) | Emissão de ingressos, PDF e notificações | 8084 | `emissao_db` |
 | [`telemetria/`](telemetria/) | Telemetria e métricas | 8085 | `telemetria_db` |
+| [`simulador-pagamento/`](simulador-pagamento/) | Gateway de pagamento simulado (sistema externo, US-29); sem rota no API Gateway | 8086 | — (estado em memória) |
 
 ## Modelo de serviço
 
@@ -29,9 +30,11 @@ O script copia o modelo, troca os marcadores `__service__`, `__Service__` e `__p
 
 Todos os serviços e o gateway sobem juntos com o [`docker-compose.yml`](../docker-compose.yml) da raiz (US-09), conforme o [README da raiz](../README.md#ambiente-local).
 
+O simulador de pagamento também saiu do modelo (`scripts/new-service.sh simulador 8086`, movido para `simulador-pagamento/`, porque o script usa o nome como pacote Java), sem banco, Flyway, JWT nem testes com Testcontainers; o seu pacote é `br.pucrs.eventflow.simulador`.
+
 O modelo não é compilado diretamente. Uma mudança comum a todos os serviços (versão do Spring Boot, plugin, configuração) é feita no modelo e nos cinco serviços no mesmo PR, para que eles não divirjam.
 
-Um serviço novo só entra na pipeline depois de cadastrado em três lugares: o catálogo de [`scripts/ci-components.sh`](../scripts/ci-components.sh), os filtros do job `changes` em [`ci.yml`](../.github/workflows/ci.yml) e a matriz de [`release.yml`](../.github/workflows/release.yml).
+Um serviço novo só entra na pipeline depois de cadastrado em três lugares: o catálogo de [`scripts/ci-components.sh`](../scripts/ci-components.sh), os filtros do job `changes` em [`ci.yml`](../.github/workflows/ci.yml) e a matriz de [`release.yml`](../.github/workflows/release.yml). Para subir no Compose, o serviço também entra no `bake-action` do *smoke test* do `ci.yml`. No catálogo, `"domain": true` marca os serviços de domínio (testes de integração e gate de cobertura); um componente com pacote `domain` mas sem testes de integração usa `"coverageGate": true`, e `"package"` informa o pacote Java quando ele difere do nome, como no simulador.
 
 ## Convenções
 

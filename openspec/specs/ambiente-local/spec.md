@@ -7,7 +7,7 @@ Define o ambiente completo de desenvolvimento e demonstração do EventFlow, que
 ## Requirements
 
 ### Requirement: Subida do ambiente completo
-O ambiente DEVE (MUST) subir, com um único comando do Docker Compose a partir da raiz do repositório e de um arquivo `.env` copiado do exemplo, o PostgreSQL, o Redis, o Kafka, a UI de mensageria, o simulador de SMTP, o Keycloak, os serviços `iam`, `inventario`, `checkout`, `emissao` e `telemetria`, o API Gateway e a SPA.
+O ambiente DEVE (MUST) subir, com um único comando do Docker Compose a partir da raiz do repositório e de um arquivo `.env` copiado do exemplo, o PostgreSQL, o Redis, o Kafka, a UI de mensageria, o simulador de SMTP, o Keycloak, os serviços `iam`, `inventario`, `checkout`, `emissao` e `telemetria`, o simulador de gateway de pagamento, o API Gateway e a SPA.
 
 #### Scenario: Subida a partir de um clone limpo
 - **QUANDO** o desenvolvedor copia `.env.example` para `.env` e executa `docker compose up -d --wait` numa máquina sem volumes do projeto
@@ -17,7 +17,7 @@ O ambiente DEVE (MUST) subir, com um único comando do Docker Compose a partir d
 
 #### Scenario: Componentes acessíveis pelo host
 - **QUANDO** o ambiente está de pé
-- **ENTÃO** a SPA, o API Gateway, a UI de mensageria, o simulador de SMTP e o console do Keycloak respondem nas portas do host documentadas no README
+- **ENTÃO** a SPA, o API Gateway, a UI de mensageria, o simulador de SMTP, o simulador de pagamento e o console do Keycloak respondem nas portas do host documentadas no README
 
 ### Requirement: Healthcheck dos contêineres
 Todo contêiner de longa duração DEVE (MUST) declarar um healthcheck que só é considerado saudável quando o componente está pronto para atender. Para os serviços e o gateway, o healthcheck DEVE consultar `/actuator/health`. Contêineres de inicialização, que executam uma tarefa e terminam, são verificados pelo código de saída.
@@ -140,3 +140,16 @@ A SPA servida pelo Compose DEVE (MUST) chamar o API Gateway pela URL do host, e 
 #### Scenario: Rota da SPA servida pelo Nginx
 - **QUANDO** o navegador abre diretamente uma rota da SPA, como `/meus-ingressos`, na porta da SPA no host
 - **ENTÃO** o Nginx responde `200` com a página da aplicação
+
+### Requirement: Simulador de pagamento independente na subida
+O simulador de gateway de pagamento DEVE (MUST) subir sem dependências de subida, e nenhum contêiner DEVE depender dele para subir: o Checkout o chama pela rede interna e precisa tolerar que ele esteja fora. O healthcheck do simulador DEVE consultar `/actuator/health`, como os serviços.
+
+#### Scenario: Simulador de pagamento sem dependências
+- **QUANDO** a configuração do Compose é inspecionada (`docker compose config`)
+- **ENTÃO** `simulador-pagamento` não declara dependências
+- **E** nenhum contêiner declara dependência de `simulador-pagamento`
+
+#### Scenario: Simulador de pagamento saudável
+- **QUANDO** o ambiente está de pé
+- **ENTÃO** o contêiner `simulador-pagamento` está `healthy`
+- **E** `/actuator/health` responde `UP` na porta 8086 do host
