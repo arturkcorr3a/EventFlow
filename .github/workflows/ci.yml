@@ -63,6 +63,9 @@ jobs:
               - '.env.example'
               - 'infra/**'
               - 'scripts/check-environment.sh'
+              - 'scripts/seed.sh'
+              - 'scripts/compra-teste.sh'
+              - 'scripts/seed/**'
       - name: Montar as matrizes
         id: matrix
         env:
@@ -335,6 +338,13 @@ jobs:
         run: docker compose up -d --wait --wait-timeout 300 --no-build
       - name: Verificar o ambiente
         run: scripts/check-environment.sh
+      - name: Popular com os dados de teste
+        # The second run proves the seed can run again without duplicating data
+        run: |
+          scripts/seed.sh
+          scripts/seed.sh
+      - name: Comprar com os dados de teste
+        run: scripts/compra-teste.sh
       - name: Coletar os logs do Compose
         if: failure()
         run: |
