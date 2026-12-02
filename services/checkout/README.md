@@ -24,7 +24,7 @@ A restrição única em `pedido.reserva_id` impede dois pedidos para a mesma res
 
 ## Idempotência
 
-As rotas de compra exigem o cabeçalho `Idempotency-Key` (US-28, spec [`idempotencia-checkout`](../../openspec/specs/idempotencia-checkout/spec.md)): um clique duplo ou uma nova tentativa depois de um erro de rede executa uma única vez e recebe a resposta original. Hoje a rota é `POST /api/checkout/pedidos`; a de pagamento (US-30) aplica o mesmo componente. A semântica é a do [simulador de pagamento](../simulador-pagamento/README.md) (US-29). Decisões no `design.md` da mudança `us-28-idempotency-key` (arquivada em `openspec/changes/archive/`).
+As rotas de compra exigem o cabeçalho `Idempotency-Key` (US-28, spec [`idempotencia-checkout`](../../openspec/specs/idempotencia-checkout/spec.md)): um clique duplo ou uma nova tentativa depois de um erro de rede executa uma única vez e recebe a resposta original. Hoje a rota é `POST /api/checkout/pedidos`; a de pagamento (US-30) aplica o mesmo componente. A semântica é a do [simulador de pagamento](../simulador-pagamento/README.md) (US-29). Decisões no [`design.md`](../../openspec/changes/archive/2026-12-02-us-28-idempotency-key/design.md) da mudança arquivada.
 
 | Situação | Resposta |
 |---|---|
