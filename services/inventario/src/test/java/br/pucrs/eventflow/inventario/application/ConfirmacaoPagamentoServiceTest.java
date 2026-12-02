@@ -54,7 +54,7 @@ class ConfirmacaoPagamentoServiceTest {
     novo();
     when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
 
-    Resultado resultado = service.confirmar(eventId, TOPIC, pedido, reserva.id());
+    Resultado resultado = service.confirmar(eventId, TOPIC, pedido, reserva.id(), NOW);
 
     assertThat(resultado).isEqualTo(Resultado.CONFIRMADA);
     InOrder order = inOrder(eventosProcessados, reservas, mapa);
@@ -84,7 +84,7 @@ class ConfirmacaoPagamentoServiceTest {
     novo();
     when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
 
-    assertThat(service.confirmar(eventId, TOPIC, pedido, reserva.id()))
+    assertThat(service.confirmar(eventId, TOPIC, pedido, reserva.id(), NOW))
         .isEqualTo(Resultado.CONFIRMADA);
     verifyNoInteractions(mapa);
     verify(reservas).confirm(any());
@@ -94,7 +94,7 @@ class ConfirmacaoPagamentoServiceTest {
   void repeatedMessageHasNoEffect() {
     when(eventosProcessados.registrarSeNovo(any(), any(), any(), any())).thenReturn(false);
 
-    assertThat(service.confirmar(eventId, TOPIC, pedido, UUID.randomUUID()))
+    assertThat(service.confirmar(eventId, TOPIC, pedido, UUID.randomUUID(), NOW))
         .isEqualTo(Resultado.REPETIDA);
     verifyNoInteractions(reservas, mapa);
   }
@@ -107,7 +107,7 @@ class ConfirmacaoPagamentoServiceTest {
 
     assertThat(
             service(CRIADA.plus(Reserva.DURACAO).plusSeconds(1))
-                .confirmar(eventId, TOPIC, pedido, expirada.id()))
+                .confirmar(eventId, TOPIC, pedido, expirada.id(), NOW))
         .isEqualTo(Resultado.CONFLITO);
 
     assertNothingSold();
@@ -130,7 +130,7 @@ class ConfirmacaoPagamentoServiceTest {
     novo();
     when(reservas.lockById(cancelada.id())).thenReturn(Optional.of(cancelada));
 
-    assertThat(service.confirmar(eventId, TOPIC, pedido, cancelada.id()))
+    assertThat(service.confirmar(eventId, TOPIC, pedido, cancelada.id(), NOW))
         .isEqualTo(Resultado.CONFLITO);
 
     assertNothingSold();
@@ -138,12 +138,45 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void activeReservationPastItsDeadlineIsConflict() {
+  void activeReservationPaidAtItsDeadlineIsConflict() {
     Reserva reserva = reserva();
     novo();
     when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
 
-    assertThat(service(reserva.expiraEm()).confirmar(eventId, TOPIC, pedido, reserva.id()))
+    assertThat(
+            service(reserva.expiraEm())
+                .confirmar(eventId, TOPIC, pedido, reserva.id(), reserva.expiraEm()))
+        .isEqualTo(Resultado.CONFLITO);
+
+    assertNothingSold();
+    assertThat(conflitos("ATIVA_VENCIDA")).isEqualTo(1.0);
+  }
+
+  @Test
+  void paidInTimeButConsumedAfterTheDeadlineIsConfirmed() {
+    Reserva reserva = reserva();
+    novo();
+    when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
+    Instant pagoEm = reserva.expiraEm().minusSeconds(10);
+
+    Resultado resultado =
+        service(reserva.expiraEm().plusSeconds(2))
+            .confirmar(eventId, TOPIC, pedido, reserva.id(), pagoEm);
+
+    assertThat(resultado).isEqualTo(Resultado.CONFIRMADA);
+    verify(reservas).confirm(any());
+    assertThat(conflitos()).isZero();
+  }
+
+  @Test
+  void paidAfterTheDeadlineIsConflictEvenIfConsumedBeforeIt() {
+    Reserva reserva = reserva();
+    novo();
+    when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
+
+    assertThat(
+            service.confirmar(
+                eventId, TOPIC, pedido, reserva.id(), reserva.expiraEm().plusSeconds(1)))
         .isEqualTo(Resultado.CONFLITO);
 
     assertNothingSold();
@@ -155,7 +188,7 @@ class ConfirmacaoPagamentoServiceTest {
     novo();
     when(reservas.lockById(any())).thenReturn(Optional.empty());
 
-    assertThat(service.confirmar(eventId, TOPIC, pedido, UUID.randomUUID()))
+    assertThat(service.confirmar(eventId, TOPIC, pedido, UUID.randomUUID(), NOW))
         .isEqualTo(Resultado.CONFLITO);
 
     verifyNoInteractions(mapa);
@@ -168,7 +201,7 @@ class ConfirmacaoPagamentoServiceTest {
     novo();
     when(reservas.lockById(confirmada.id())).thenReturn(Optional.of(confirmada));
 
-    assertThat(service.confirmar(eventId, TOPIC, pedido, confirmada.id()))
+    assertThat(service.confirmar(eventId, TOPIC, pedido, confirmada.id(), NOW))
         .isEqualTo(Resultado.JA_CONFIRMADA);
 
     assertNothingSold();

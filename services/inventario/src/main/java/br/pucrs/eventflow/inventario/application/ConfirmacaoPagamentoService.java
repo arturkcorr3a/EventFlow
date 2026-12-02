@@ -24,9 +24,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Turns a paid order into a sale (US-32): the reservation goes to CONFIRMADA and its seats to
- * VENDIDO, once per {@code order.paid} message. A payment for a reservation that is no longer open
- * is a conflict between payment and expiration: nothing is sold again, the conflict is logged and
- * counted, and the message is done (design D5 and D6). Compensating it is up to US-30.
+ * VENDIDO, once per {@code order.paid} message. The deadline is judged by the {@code pagoEm} of the
+ * event, not by the instant of the consumption (US-30, design D2). A payment for a reservation that
+ * was not open when it was made is a conflict between payment and expiration: nothing is sold
+ * again, the conflict is logged and counted, and the message is done (US-32, design D5 and D6). The
+ * Checkout prevents it with its deadlines and refunds late approvals (US-30, design D1).
  */
 @Service
 public class ConfirmacaoPagamentoService {
@@ -37,7 +39,10 @@ public class ConfirmacaoPagamentoService {
   /** Counter of payments that found the reservation closed, tagged with the state found. */
   public static final String CONFLITO_METRIC = "eventflow.reserva.pagamento.conflito";
 
-  /** State tag of a reservation still active but past its deadline. */
+  /**
+   * State tag of a reservation still active whose payment was made at or after its deadline. The
+   * label is kept from US-32, when it meant "consumed after the deadline" (US-30, design D2).
+   */
   public static final String ATIVA_VENCIDA = "ATIVA_VENCIDA";
 
   /** State tag of a reservation that does not exist. */
@@ -78,12 +83,13 @@ public class ConfirmacaoPagamentoService {
   }
 
   /**
-   * Confirms the reservation of a paid order. The reservation is locked first, waiting for the
-   * expiration worker if it holds it, and then its seats, in the order of US-23 and US-24. The
-   * batches do not change: the places left them when the reservation was made.
+   * Confirms the reservation of an order paid at {@code pagoEm}. The reservation is locked first,
+   * waiting for the expiration worker if it holds it, and then its seats, in the order of US-23 and
+   * US-24. The batches do not change: the places left them when the reservation was made.
    */
   @Transactional
-  public Resultado confirmar(String eventId, String origem, UUID pedidoId, UUID reservaId) {
+  public Resultado confirmar(
+      String eventId, String origem, UUID pedidoId, UUID reservaId, Instant pagoEm) {
     Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     if (!eventosProcessados.registrarSeNovo(CONSUMIDOR, eventId, origem, now)) {
       LOG.debug("Ignoring repeated message {} from {}", eventId, origem);
@@ -98,12 +104,12 @@ public class ConfirmacaoPagamentoService {
       LOG.info("Reservation {} of order {} is already confirmed", reservaId, pedidoId);
       return Resultado.JA_CONFIRMADA;
     }
-    if (!reserva.isOpen(now)) {
+    if (!reserva.isOpen(pagoEm)) {
       String estado =
           reserva.estado() == EstadoReserva.ATIVA ? ATIVA_VENCIDA : reserva.estado().name();
       return conflict(pedidoId, reservaId, estado);
     }
-    Reserva confirmada = reserva.confirm(now);
+    Reserva confirmada = reserva.confirmPaidAt(pagoEm);
     List<UUID> assentoIds =
         List.copyOf(
             confirmada.itens().stream()

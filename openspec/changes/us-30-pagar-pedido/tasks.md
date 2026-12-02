@@ -8,9 +8,9 @@
 
 ## 2. Inventário: confirmação pelo `pagoEm`
 
-- [ ] 2.1 `Reserva.confirmPaidAt(pagoEm)` e `EnvelopeParser` exigindo `pagoEm`; `ConfirmacaoPagamentoService` julgando pelo `pagoEm` (`ATIVA_VENCIDA` = pago depois do prazo); testes unitários de `Reserva`, do parser e do caso de uso
-- [ ] 2.2 `ConfirmacaoPagamentoIT`: pago no prazo e consumido depois do prazo confirma; pago depois do prazo é conflito `ATIVA_VENCIDA`; `order.paid` sem `pagoEm` vai à DLT
-- [ ] 2.3 Atualizar a seção "Confirmação do pagamento" do README do Inventário; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/inventario`
+- [x] 2.1 `Reserva.confirmPaidAt(pagoEm)` e `EnvelopeParser` exigindo `pagoEm`; `ConfirmacaoPagamentoService` julgando pelo `pagoEm` (`ATIVA_VENCIDA` = pago depois do prazo); testes unitários de `Reserva`, do parser e do caso de uso
+- [x] 2.2 `ConfirmacaoPagamentoIT`: pago no prazo e consumido depois do prazo confirma; pago depois do prazo é conflito `ATIVA_VENCIDA`; `order.paid` sem `pagoEm` vai à DLT
+- [x] 2.3 Atualizar a seção "Confirmação do pagamento" do README do Inventário; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/inventario`
 
 ## 3. Checkout: domínio e dados do pagamento
 

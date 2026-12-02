@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.pucrs.eventflow.inventario.application.ConfirmacaoPagamentoService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -82,6 +85,53 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
     assertThat(estadoReserva(compra.reserva())).isEqualTo("CONFIRMADA");
     assertThat(estadoAssento(compra.assento())).isEqualTo("VENDIDO");
     assertThat(outboxRows(compra.reserva(), "reservation.expired")).isZero();
+  }
+
+  /**
+   * US-30, design D2: the deadline is judged by {@code pagoEm}. The test holds the row of the
+   * reservation, so the expiration worker (SKIP LOCKED) cannot expire it while the clock passes the
+   * deadline and the consumer waits for the same row; when the test lets go, the consumer gets it.
+   */
+  @Test
+  void paymentMadeInTimeIsConfirmedEvenWhenConsumedAfterTheDeadline() throws Exception {
+    Compra compra = novaCompra();
+    Instant pagoEm = CLOCK.instant();
+    final double antes = conflitos("ATIVA_VENCIDA");
+    String eventId;
+    try (Connection lock =
+        DriverManager.getConnection(PG.getJdbcUrl(), PG.getUsername(), PG.getPassword())) {
+      lock.setAutoCommit(false);
+      try (PreparedStatement row =
+          lock.prepareStatement("SELECT id FROM reserva WHERE id = ? FOR UPDATE")) {
+        row.setObject(1, compra.reserva());
+        row.executeQuery().close();
+      }
+      CLOCK.advance(Duration.ofMinutes(10).plusSeconds(5));
+
+      eventId = send(0, UUID.randomUUID(), compra.reserva(), "order.paid", pagoEm);
+      await("the consumer to wait for the reservation", () -> waitingForLocks() > 0);
+      Thread.sleep(SEVERAL_RUNS.toMillis());
+      assertThat(estadoReserva(compra.reserva())).isEqualTo("ATIVA");
+      lock.rollback();
+    }
+
+    awaitProcessed(eventId);
+    assertThat(estadoReserva(compra.reserva())).isEqualTo("CONFIRMADA");
+    assertThat(estadoAssento(compra.assento())).isEqualTo("VENDIDO");
+    assertThat(conflitos("ATIVA_VENCIDA")).isEqualTo(antes);
+  }
+
+  @Test
+  void paymentMadeAfterTheDeadlineIsConflict() throws Exception {
+    Compra compra = novaCompra();
+    final double antes = conflitos("ATIVA_VENCIDA");
+    Instant depoisDoPrazo = CLOCK.instant().plus(Duration.ofMinutes(10)).plusSeconds(1);
+
+    awaitProcessed(send(1, UUID.randomUUID(), compra.reserva(), "order.paid", depoisDoPrazo));
+
+    assertThat(estadoReserva(compra.reserva())).isEqualTo("ATIVA");
+    assertThat(estadoAssento(compra.assento())).isEqualTo("RESERVADO");
+    await("the conflict to be counted", () -> conflitos("ATIVA_VENCIDA") == antes + 1);
   }
 
   // ---------------------------------------------------------------- conflicts
@@ -208,6 +258,26 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
   }
 
   @Test
+  void paymentWithoutItsInstantGoesStraightToTheDeadLetterTopic() throws Exception {
+    String eventId = UUID.randomUUID().toString();
+    String key = UUID.randomUUID().toString();
+    String message =
+        """
+        {"eventId":"%s","eventType":"order.paid","schemaVersion":1,
+         "timestamp":"2026-12-01T12:05:00Z","source":"checkout","aggregateId":"%s",
+         "payload":{"pedidoId":"%s","reservaId":"%s"}}
+        """
+            .formatted(eventId, key, key, UUID.randomUUID());
+
+    PRODUCER.send(new ProducerRecord<>(PEDIDOS_TOPIC, 1, key, message)).get(10, TimeUnit.SECONDS);
+
+    List<ConsumerRecord<String, String>> mortas =
+        readDlt(r -> key.equals(r.key()), Duration.ofSeconds(30));
+    assertThat(mortas).hasSize(1);
+    assertThat(processados(eventId)).isZero();
+  }
+
+  @Test
   void paymentWithoutReservationGoesStraightToTheDeadLetterTopic() throws Exception {
     String eventId = UUID.randomUUID().toString();
     String key = UUID.randomUUID().toString();
@@ -261,8 +331,14 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   static String send(int partition, UUID pedidoId, UUID reservaId, String eventType)
       throws Exception {
+    return send(partition, pedidoId, reservaId, eventType, CLOCK.instant());
+  }
+
+  /** Publishes an order event paid at {@code pagoEm}; returns its eventId. */
+  static String send(int partition, UUID pedidoId, UUID reservaId, String eventType, Instant pagoEm)
+      throws Exception {
     String eventId = UUID.randomUUID().toString();
-    sendRaw(partition, pedidoId, message(eventId, eventType, pedidoId, reservaId));
+    sendRaw(partition, pedidoId, message(eventId, eventType, pedidoId, reservaId, pagoEm));
     return eventId;
   }
 
@@ -274,6 +350,11 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   /** Envelope and the fields of section 5.4 of docs/estrutura-mensageria-kafka.md. */
   static String message(String eventId, String eventType, UUID pedidoId, UUID reservaId) {
+    return message(eventId, eventType, pedidoId, reservaId, CLOCK.instant());
+  }
+
+  static String message(
+      String eventId, String eventType, UUID pedidoId, UUID reservaId, Instant pagoEm) {
     String text =
         """
         {"eventId":"%s","eventType":"%s","schemaVersion":1,"timestamp":"2026-12-01T12:05:00Z",
@@ -282,7 +363,7 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
                     "eventoNome":"Festival de Verão","eventoDataHora":"2027-01-15T22:00:00Z",
                     "eventoLocal":"Arena","clienteNome":"Maria Silva",
                     "clienteEmail":"maria@example.com","valorTotal":340.00,
-                    "pagoEm":"2026-12-01T12:05:00Z","itens":[]}}
+                    "pagoEm":"%s","itens":[]}}
         """
             .formatted(
                 eventId,
@@ -291,8 +372,18 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
                 pedidoId,
                 reservaId,
                 UUID.randomUUID(),
-                UUID.randomUUID());
+                UUID.randomUUID(),
+                pagoEm);
     return text;
+  }
+
+  /** Sessions of the test database waiting for a row lock. */
+  static long waitingForLocks() {
+    return JDBC.sql(
+            "SELECT count(*) FROM pg_stat_activity"
+                + " WHERE datname = current_database() AND wait_event_type = 'Lock'")
+        .query(Long.class)
+        .single();
   }
 
   static void awaitProcessed(String eventId) throws InterruptedException {

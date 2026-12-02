@@ -40,6 +40,10 @@ class PedidoKafkaConsumer {
     }
     PedidoPago pago = parser.pedidoPago(envelope);
     confirmacao.confirmar(
-        envelope.eventId().toString(), record.topic(), pago.pedidoId(), pago.reservaId());
+        envelope.eventId().toString(),
+        record.topic(),
+        pago.pedidoId(),
+        pago.reservaId(),
+        pago.pagoEm());
   }
 }

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import br.pucrs.eventflow.inventario.application.ConfirmacaoPagamentoService;
+import java.time.Instant;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,13 @@ class PedidoKafkaConsumerTest {
   void orderPaidConfirmsTheReservation() {
     consumer.onPedido(record("order.paid"));
 
-    verify(confirmacao).confirmar(eventId.toString(), PedidoKafkaConsumer.TOPIC, pedido, reserva);
+    verify(confirmacao)
+        .confirmar(
+            eventId.toString(),
+            PedidoKafkaConsumer.TOPIC,
+            pedido,
+            reserva,
+            Instant.parse("2026-12-01T12:04:30Z"));
   }
 
   @Test
@@ -51,7 +58,7 @@ class PedidoKafkaConsumerTest {
         """
         {"eventId":"%s","eventType":"%s","schemaVersion":1,"timestamp":"2026-12-01T12:05:00Z",
          "source":"checkout","aggregateId":"%s",
-         "payload":{"pedidoId":"%s","reservaId":"%s"}}
+         "payload":{"pedidoId":"%s","reservaId":"%s","pagoEm":"2026-12-01T12:04:30Z"}}
         """
             .formatted(eventId, eventType, pedido, pedido, reserva);
     return new ConsumerRecord<>(PedidoKafkaConsumer.TOPIC, 0, 0L, pedido.toString(), value);
