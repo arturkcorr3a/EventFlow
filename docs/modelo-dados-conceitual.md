@@ -291,13 +291,15 @@ erDiagram
         timestamptz ocorrido_em
     }
     PAGAMENTO {
-        uuid id PK
+        uuid id PK "também Idempotency-Key e referencia da cobrança"
         uuid pedido_id FK
-        enum estado "PENDENTE, APROVADO, RECUSADO, FALHA"
+        enum estado "PENDENTE, APROVADO, RECUSADO, FALHA, ESTORNO_PENDENTE, ESTORNADO"
         numeric valor
         text gateway_transacao_id UK "ref gateway"
+        text motivo_recusa
         timestamptz iniciado_em
         timestamptz concluido_em
+        timestamptz estornado_em
     }
 ```
 
@@ -309,22 +311,26 @@ erDiagram
 | Recusa permite nova tentativa | Um pedido tem vários `PAGAMENTO`, um por tentativa | US-30 |
 | Sem cobrança duplicada | Restrição única parcial: no máximo um `PAGAMENTO` `APROVADO` e no máximo um `PENDENTE` por pedido | US-28, US-30 |
 | O webhook repetido tem efeito único | O identificador do webhook é gravado em `EVENTO_PROCESSADO` na transação que atualiza o `PAGAMENTO` | US-29, US-30 |
+| Aprovação tardia é devolvida | A aprovação que o pedido não aceita (depois de `expira_em` menos 10 s, pedido `EXPIRADO` ou tentativa já em `FALHA`) leva o `PAGAMENTO` a `ESTORNO_PENDENTE` na mesma transação que grava a rejeição no histórico; o worker de estorno o leva a `ESTORNADO` | US-30 |
 
 As cópias em `PEDIDO` e `ITEM_PEDIDO` existem porque a Emissão não acessa outros bancos: `order.paid` precisa levar esses dados para o ingresso e para o e-mail (requisito de contrato para a US-06).
 
 Tabelas técnicas deste serviço: `OUTBOX` (eventos de transição do pedido, incluindo `order.paid`), `EVENTO_PROCESSADO` (eventos `reservation.*` e webhooks) e `CHAVE_IDEMPOTENCIA`.
 
+`PAGAMENTO` foi implementado na US-30 (`V6__pagamento.sql`; decisões no [`design.md`](../openspec/changes/archive/2026-12-02-us-30-pagar-pedido/design.md)). Cada tentativa nasce `PENDENTE` com o `valor_total` do pedido; o `id` é a `Idempotency-Key` e a `referencia` da cobrança no gateway. `FALHA` é decidida pelo Checkout quando o gateway responde erro ou não pode ser contatado (nada foi cobrado). Os estados `ESTORNO_PENDENTE` e `ESTORNADO` foram acrescentados para a compensação da corrida (seção 12, ponto 1). O número do cartão não é gravado.
+
 ### 6.1 Máquina de estados do pedido
 
-Implementada na US-27; os motivos `RESERVA_EXPIRADA` e `RESERVA_CANCELADA` são aplicados pelo consumidor de `inventario.reservas` da US-32. Cada transição é pedida por um motivo, que define o destino; o motivo é gravado em `HISTORICO_PEDIDO.motivo` e vai no `payload` do evento.
+Implementada na US-27; os motivos `RESERVA_EXPIRADA` e `RESERVA_CANCELADA` são aplicados pelo consumidor de `inventario.reservas` da US-32, e os motivos de pagamento, pelo pagamento e pelo webhook da US-30. Cada transição é pedida por um motivo, que define o destino; o motivo é gravado em `HISTORICO_PEDIDO.motivo` e vai no `payload` do evento.
 
 ```mermaid
 stateDiagram-v2
     [*] --> CRIADO: POST /api/checkout/pedidos
     CRIADO --> RESERVADO: RESERVA_CONFIRMADA
     RESERVADO --> AGUARDANDO: PAGAMENTO_INICIADO
-    AGUARDANDO --> PAGO: PAGAMENTO_APROVADO
+    AGUARDANDO --> PAGO: PAGAMENTO_APROVADO (até expira_em - 10 s)
     AGUARDANDO --> RESERVADO: PAGAMENTO_RECUSADO (antes de expira_em)
+    AGUARDANDO --> RESERVADO: PAGAMENTO_FALHOU (antes de expira_em)
     RESERVADO --> EXPIRADO: RESERVA_EXPIRADA
     AGUARDANDO --> EXPIRADO: RESERVA_EXPIRADA
     RESERVADO --> EXPIRADO: RESERVA_CANCELADA
@@ -336,9 +342,10 @@ stateDiagram-v2
 | Motivo | Quem dispara | Evento na `OUTBOX` |
 |---|---|---|
 | `RESERVA_CONFIRMADA` | Criação do pedido, depois de o Inventário confirmar que a reserva está `ATIVA`, no prazo e é do cliente (US-27) | `order.status-changed` |
-| `PAGAMENTO_INICIADO` | Início do pagamento (US-30) | `order.status-changed` |
-| `PAGAMENTO_APROVADO` | Webhook de aprovação (US-30) | `order.paid` |
+| `PAGAMENTO_INICIADO` | Início do pagamento (US-30), só com mais de 60 s até `expira_em`; fora disso o pagamento é recusado antes de qualquer transição | `order.status-changed` |
+| `PAGAMENTO_APROVADO` | Webhook de aprovação (US-30); rejeitado depois de `expira_em` menos a margem de confirmação (10 s no fluxo de pagamento), e a tentativa vai a estorno | `order.paid` |
 | `PAGAMENTO_RECUSADO` | Webhook de recusa (US-30); rejeitado a partir de `expira_em` | `order.status-changed` |
+| `PAGAMENTO_FALHOU` | Erro do gateway na cobrança: resposta `5xx` ou `4xx`, conexão recusada (US-30); rejeitado a partir de `expira_em` | `order.status-changed` |
 | `RESERVA_EXPIRADA` | `reservation.expired` (US-32) | `order.status-changed` |
 | `RESERVA_CANCELADA` | `reservation.cancelled` (US-32). Não há estado `Cancelado`: o pedido vai a `EXPIRADO`, e o motivo distingue o cancelamento da expiração (seção 12, ponto 2) | `order.status-changed` |
 
@@ -520,7 +527,7 @@ O worker pode publicar a mesma linha duas vezes, se cair entre publicar e marcar
 
 Garante o consumo idempotente. O `OUTBOX.id` viaja na mensagem e é o `evento_id` do consumidor. Na transação que aplica o efeito, o consumidor insere a linha; se a chave já existir, a mensagem já foi tratada e é descartada. Efeito e registro são gravados juntos, então uma falha entre os dois não é possível.
 
-`consumidor` é o nome do grupo de consumo (`checkout`, `inventario`, `telemetria`) e `origem`, o tópico. A linha também é gravada quando a mensagem é tratada sem efeito, como um `reservation.expired` de reserva sem pedido ou um `order.paid` em conflito com a reserva (seção 12, ponto 1), para que a repetição seja reconhecida. Tipos de evento que o consumidor não trata não geram linha.
+`consumidor` é o nome do grupo de consumo (`checkout`, `inventario`, `telemetria`) e `origem`, o tópico. O webhook de pagamento do Checkout (US-30) grava o `webhookId` com `consumidor = 'checkout'` e `origem = 'webhook'`, na transação que atualiza o `PAGAMENTO` e o pedido. A linha também é gravada quando a mensagem é tratada sem efeito, como um `reservation.expired` de reserva sem pedido ou um `order.paid` em conflito com a reserva (seção 12, ponto 1), para que a repetição seja reconhecida. Tipos de evento que o consumidor não trata não geram linha.
 
 As linhas só podem ser apagadas depois de vencida a retenção dos tópicos, pois uma mensagem ainda reprocessável precisa continuar sendo reconhecida.
 
@@ -543,6 +550,8 @@ Decisões da implementação no Checkout (US-28):
 - **O que é gravado:** só respostas de sucesso. `corpo_resposta` é o JSON devolvido na primeira resposta; a `Location` não é gravada e é refeita a partir do `id` do corpo.
 - **Falha da execução:** a linha `EM_PROCESSAMENTO` é apagada, para que a nova tentativa execute de novo; nada do efeito ficou gravado, porque a conclusão está na transação do pedido.
 - **Instância que caiu:** uma linha `EM_PROCESSAMENTO` há mais de 60 segundos (configurável) pode ser retomada por uma repetição com o mesmo corpo. `criada_em` serve de marca da reserva: a conclusão e a liberação só valem enquanto a linha mantém a marca de quem a reservou.
+
+Decisão da implementação no pagamento (US-30, design D7): a chave `PAGAR_PEDIDO` é concluída na transação que grava a resposta síncrona do gateway (cobrança aceita ou timeout), e não na que grava o `PAGAMENTO` e move o pedido a `AGUARDANDO`, nem depois do webhook. Assim um erro do gateway libera a chave (o pedido volta a `RESERVADO`) e a repetição executa de novo; com a cobrança aceita, a repetição recebe o mesmo `202` antes mesmo de o resultado chegar.
 
 ## 10. Dados em Redis
 
@@ -574,11 +583,11 @@ As restrições deste modelo são verificadas pelos testes de integração do es
 
 ## 12. Decisões pendentes
 
-Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo. O modelo acima adota a opção indicada em cada um. Os pontos 1 e 2 foram decididos na US-32. Uma decisão que mude o modelo atualiza este documento no mesmo PR, conforme a definição de pronto.
+Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo. O modelo acima adota a opção indicada em cada um. Os pontos 1 e 2 foram decididos na US-32, e a compensação do ponto 1, na US-30. Uma decisão que mude o modelo atualiza este documento no mesmo PR, conforme a definição de pronto.
 
 | # | Ponto | Situação no modelo | Decisão necessária |
 |---|---|---|---|
-| 1 | **Pagamento aprovado em corrida com a expiração.** Se o gateway aprova depois que o Inventário expirou a reserva, mas antes de o Checkout consumir `reservation.expired`, o pedido vai a `PAGO`, que é final, enquanto os assentos já voltaram à venda. | Em setor numerado, a restrição de assento em `INGRESSO` impede dois ingressos para o mesmo lugar, mas um dos compradores fica pago sem ingresso. Em setor de pista não há essa barreira, e a venda pode exceder a capacidade. | **Decidido na US-32 (só detecção):** o Inventário só confirma a reserva e marca os assentos `VENDIDO` ao consumir `order.paid` se a reserva estiver `ATIVA` e no prazo; caso contrário não vende de novo, registra o conflito (log `WARN` e a métrica `eventflow_reserva_pagamento_conflito_total`) e conclui a mensagem. No Checkout, o `reservation.expired` que chega a um pedido `PAGO` fica no histórico com `aceita = false`. A compensação (estorno, ou confirmar a reserva antes de cobrar) fica para a US-30. |
+| 1 | **Pagamento aprovado em corrida com a expiração.** Se o gateway aprova depois que o Inventário expirou a reserva, mas antes de o Checkout consumir `reservation.expired`, o pedido vai a `PAGO`, que é final, enquanto os assentos já voltaram à venda. | Em setor numerado, a restrição de assento em `INGRESSO` impede dois ingressos para o mesmo lugar, mas um dos compradores fica pago sem ingresso. Em setor de pista não há essa barreira, e a venda pode exceder a capacidade. | **Decidido na US-32 (só detecção):** o Inventário só confirma a reserva e marca os assentos `VENDIDO` ao consumir `order.paid` se a reserva estiver `ATIVA` e no prazo; caso contrário não vende de novo, registra o conflito (log `WARN` e a métrica `eventflow_reserva_pagamento_conflito_total`) e conclui a mensagem. No Checkout, o `reservation.expired` que chega a um pedido `PAGO` fica no histórico com `aceita = false`. A compensação (estorno, ou confirmar a reserva antes de cobrar) fica para a US-30. **Decidido na US-30 (prevenir e estornar, [design D1 a D3](../openspec/changes/archive/2026-12-02-us-30-pagar-pedido/design.md)):** o pagamento só começa até 60 s antes de `expira_em`; a aprovação só leva o pedido a `PAGO` até 10 s antes, e a tardia (ou de pedido já `EXPIRADO`) é rejeitada no histórico e estornada por um worker (`PAGAMENTO` em `ESTORNO_PENDENTE` → `ESTORNADO`); o Inventário julga o prazo pelo `pagoEm` do `order.paid`, então um pagamento feito no prazo e entregue com atraso pequeno é confirmado. Resta o caso de o `order.paid` chegar depois de a reserva ser liberada (Kafka ou relay parados por mais que a margem): detectado como na US-32, sem evento de volta ao Checkout, com estorno manual. Descartado: confirmar a reserva no Inventário antes de cobrar. |
 | 2 | **Cancelamento da reserva sem estado no pedido.** A US-32 pede que o pedido reflita o cancelamento, mas a máquina de estados da US-27 e do enunciado não tem `Cancelado`. | `PEDIDO` mantém os cinco estados do enunciado. | **Decidido na US-32:** `reservation.cancelled` leva o pedido a `EXPIRADO` com o motivo `RESERVA_CANCELADA` (histórico e `order.status-changed`); não há estado novo. |
 | 3 | **Validação de entrada sem história.** O checklist da US-05 pede a entidade, mas nenhuma história do backlog descreve esse fluxo. | `VALIDACAO_ENTRADA` foi modelada de forma mínima, na Emissão, que é dona do ingresso. | Criar a história ou retirar a entidade do modelo. |
 | 4 | **Ordem entre reserva e pedido.** O backlog não diz qual nasce primeiro. | A reserva nasce primeiro e o pedido guarda `reserva_id`, como no enunciado ("consome reservas do Inventário"). | Confirmar nas US-04 e US-06. |
@@ -590,7 +599,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 |---|---|
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
 | Migrações das entidades de domínio | Inventário: `EVENTO` (US-18), `SETOR`, `FILA` e `ASSENTO` (US-19), `LOTE` (US-20) e `RESERVA` e `RESERVA_ITEM` (US-23). Demais serviços: não implementado |
-| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18) e do Checkout (US-31, `V2__outbox.sql`, mesma estrutura). `EVENTO_PROCESSADO` da Telemetria (US-41), do Checkout (US-32, `V5__evento_processado.sql`, consumo de `reservation.*`) e do Inventário (US-32, `V8__evento_processado.sql`, consumo de `order.paid`). As demais: não implementado |
+| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18) e do Checkout (US-31, `V2__outbox.sql`, mesma estrutura). `EVENTO_PROCESSADO` da Telemetria (US-41), do Checkout (US-32, `V5__evento_processado.sql`, consumo de `reservation.*` e, desde a US-30, os webhooks de pagamento) e do Inventário (US-32, `V8__evento_processado.sql`, consumo de `order.paid`). As demais: não implementado |
 | Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
@@ -600,9 +609,10 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Ingestão na Telemetria (`EVENTO_REF`, `SETOR_REF`, `EVENTO_NAVEGACAO`, `EVENTO_PROCESSADO`) | Implementada na Telemetria (US-41): `V2__ingestao_telemetria.sql`, incluindo `setor_id` anulável em `evento_navegacao` e sem FK física para `evento_ref` devido à independência de ordem entre os tópicos Kafka |
 | Agregação na Telemetria (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) | Implementada na Telemetria (US-42): `V3__metricas_telemetria.sql`, com upsert atômico por janela de 1 minuto na mesma transação de `evento_processado` e `evento_id` em `metrica_setor_janela` (sem FK física para suportar eventos fora de ordem entre tópicos) |
 | `PEDIDO`, `ITEM_PEDIDO` e `HISTORICO_PEDIDO` | Implementados no Checkout (US-27): `V3__pedido.sql`, com `reserva_id` único, `versao` e a máquina de estados da seção 6.1. `assento_rotulo` ainda sem fonte no Inventário |
-| `CHAVE_IDEMPOTENCIA` | Implementada no Checkout (US-28): `V4__chave_idempotencia.sql`, com chave `(cliente_id, operacao, chave)`, índice em `expira_em` e as decisões da seção 9.3; aplicada à criação de pedido, pronta para o pagamento (US-30) |
+| `CHAVE_IDEMPOTENCIA` | Implementada no Checkout (US-28): `V4__chave_idempotencia.sql`, com chave `(cliente_id, operacao, chave)`, índice em `expira_em` e as decisões da seção 9.3; aplicada à criação de pedido e, desde a US-30, ao pagamento |
+| `PAGAMENTO` | Implementado no Checkout (US-30): `V6__pagamento.sql`, com os estados de estorno, `gateway_transacao_id` único, índices únicos parciais (no máximo um `PENDENTE` e um `APROVADO` por pedido) e índice das `ESTORNO_PENDENTE` para o worker de estorno |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
-| Decisões da seção 12 | Pontos 1 e 2 decididos na US-32 (corrida só detectada, compensação na US-30; cancelamento leva o pedido a `EXPIRADO` com `RESERVA_CANCELADA`). Pontos 3 a 5 pendentes |
+| Decisões da seção 12 | Pontos 1 e 2 decididos na US-32 (corrida detectada; cancelamento leva o pedido a `EXPIRADO` com `RESERVA_CANCELADA`) e compensação do ponto 1 na US-30 (prazos de início e de aprovação, estorno e prazo pelo `pagoEm` no Inventário). Ponto 5 decidido na US-35. Pontos 3 e 4 pendentes |
 
 A implementação é feita pelas histórias dos épicos E1 a E8 no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os esquemas reais.
 

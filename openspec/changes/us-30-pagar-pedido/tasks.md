@@ -14,23 +14,23 @@
 
 ## 3. Checkout: domínio e dados do pagamento
 
-- [ ] 3.1 `EstadoPagamento`, `Pagamento` com suas transições, `MotivoTransicao.PAGAMENTO_FALHOU` e o prazo da aprovação em `Pedido.aplicar(motivo, agora, margem)` e `Pedido.prazoParaIniciarPagamento`; testes de domínio (`PagamentoTest`, `PedidoTest`, `EstadoPedidoTest`)
-- [ ] 3.2 `V6__pagamento.sql`, porta `PagamentoRepository` e `JdbcPagamentoRepository`; `BaseServiceIT` esperando V1 a V6
+- [x] 3.1 `EstadoPagamento`, `Pagamento` com suas transições, `MotivoTransicao.PAGAMENTO_FALHOU` e o prazo da aprovação em `Pedido.aplicar(motivo, agora, margem)` e `Pedido.prazoParaIniciarPagamento`; testes de domínio (`PagamentoTest`, `PedidoTest`, `EstadoPedidoTest`)
+- [x] 3.2 `V6__pagamento.sql`, porta `PagamentoRepository` e `JdbcPagamentoRepository`; `BaseServiceIT` esperando V1 a V6
 
 ## 4. Checkout: gateway, início do pagamento e webhook
 
-- [ ] 4.1 Dependência `resilience4j-circuitbreaker`, porta `GatewayPagamento`, adaptador `gatewaypagamento/HttpGatewayPagamento` (timeouts, circuito, classificação das respostas, estorno) e `PagamentoConfig`/propriedades `eventflow.pagamento.*`; regra nova no `ArchitectureTest`; teste do adaptador contra servidor local
-- [ ] 4.2 `PagamentoService` (início em duas transações, falhas, consulta), `PagamentoController` (`POST /api/checkout/pedidos/{id}/pagamentos` com `Idempotency-Key`), códigos de erro no `ApiExceptionHandler` e `pagamentos` no `GET` do pedido; testes unitários do caso de uso
-- [ ] 4.3 `WebhookSignature`, `NotificacaoPagamentoService` e `WebhookPagamentoController` (`/internal/webhooks/pagamentos`, `permitAll` no `SecurityConfig`), `PAGAMENTO_WEBHOOK_SECRET` em `RequiredEnvironmentVariables`; testes unitários da assinatura e do caso de uso por estado
-- [ ] 4.4 `EstornoService`, `EstornoWorker` e o contador de estornos; teste unitário
-- [ ] 4.5 `PagamentoIT` cobrindo os cenários de `pagamento-pedido`, do delta de `pedido-estados` (`PAGAMENTO_FALHOU`, prazo da aprovação) e do delta de `idempotencia-checkout`; passar o segredo nos ITs existentes
-- [ ] 4.6 Atualizar o README e o `.env.example` do Checkout; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/checkout`
+- [x] 4.1 Dependência `resilience4j-circuitbreaker`, porta `GatewayPagamento`, adaptador `gatewaypagamento/HttpGatewayPagamento` (timeouts, circuito, classificação das respostas, estorno) e `PagamentoConfig`/propriedades `eventflow.pagamento.*`; regra nova no `ArchitectureTest`; teste do adaptador contra servidor local
+- [x] 4.2 `PagamentoService` (início em duas transações, falhas, consulta), `PagamentoController` (`POST /api/checkout/pedidos/{id}/pagamentos` com `Idempotency-Key`), códigos de erro no `ApiExceptionHandler` e `pagamentos` no `GET` do pedido; testes unitários do caso de uso
+- [x] 4.3 `WebhookSignature`, `NotificacaoPagamentoService` e `WebhookPagamentoController` (`/internal/webhooks/pagamentos`, `permitAll` no `SecurityConfig`), `PAGAMENTO_WEBHOOK_SECRET` em `RequiredEnvironmentVariables`; testes unitários da assinatura e do caso de uso por estado
+- [x] 4.4 `EstornoService`, `EstornoWorker` e o contador de estornos; teste unitário
+- [x] 4.5 `PagamentoIT` cobrindo os cenários de `pagamento-pedido`, do delta de `pedido-estados` (`PAGAMENTO_FALHOU`, prazo da aprovação) e do delta de `idempotencia-checkout`; passar o segredo nos ITs existentes
+- [x] 4.6 Atualizar o README e o `.env.example` do Checkout; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/checkout`
 
 ## 5. Gateway, ambiente e documentação
 
-- [ ] 5.1 Teste no API Gateway provando que `/internal/webhooks/pagamentos` não é roteado; rodar o gate do gateway
-- [ ] 5.2 `PAGAMENTO_WEBHOOK_SECRET` no `.env.example` da raiz e no `docker-compose.yml` (Checkout e simulador), `PAGAMENTO_WEBHOOK_URL` no Checkout; verificar com `docker compose --env-file .env.example config -q`
-- [ ] 5.3 Atualizar `docs/arquitetura-c4.md` (§3.3, §4, §5.3, §6.2, §8 decisão 5, §9), `docs/modelo-dados-conceitual.md` (§6, §6.1, §9.2, §9.3, §12 ponto 1, §13) e `docs/estrutura-mensageria-kafka.md` (§5.3)
+- [x] 5.1 Teste no API Gateway provando que `/internal/webhooks/pagamentos` não é roteado; rodar o gate do gateway
+- [x] 5.2 `PAGAMENTO_WEBHOOK_SECRET` no `.env.example` da raiz e no `docker-compose.yml` (Checkout e simulador), `PAGAMENTO_WEBHOOK_URL` no Checkout; verificar com `docker compose --env-file .env.example config -q`
+- [x] 5.3 Atualizar `docs/arquitetura-c4.md` (§3.3, §4, §5.3, §6.2, §8 decisão 5, §9), `docs/modelo-dados-conceitual.md` (§6, §6.1, §9.2, §9.3, §12 ponto 1, §13) e `docs/estrutura-mensageria-kafka.md` (§5.3)
 
 ## 6. Verificação integrada
 
