@@ -34,9 +34,15 @@ Os grupos seguem os itens do checklist `Tasks` do cartão no Trello (US-27.1 a U
 
 ## 7. Verificação
 
-- [ ] 7.1 `./mvnw -B clean verify` em `services/checkout` (Spotless, Checkstyle, unitários, ITs e JaCoCo ≥ 70% no `domain`) e `openspec validate us-27-pedido-maquina-estados --strict` passando
+- [x] 7.1 `./mvnw -B clean verify` em `services/checkout` (Spotless, Checkstyle, unitários, ITs e JaCoCo ≥ 70% no `domain`) e `openspec validate us-27-pedido-maquina-estados --strict` passando
 
 ## Workflow follow-up
 
 - Arquivar a mudança com `opsx:archive` na própria branch, como último commit antes do PR.
 - Antes do push, conferir se a US-31 entrou na `develop` e, se sim, fazer rebase.
+
+## Registro da verificação
+
+- `./mvnw -B clean verify` no Checkout: 76 testes unitários e 7 de arquitetura, 34 de integração (`PedidoIT` 19, `AuthorizationIT` 8, `BaseServiceIT` 7) e `RequiredEnvironmentVariablesTest` passando; Spotless e Checkstyle sem violações. Cobertura de linhas do pacote `domain`: 100% (83 de 83).
+- `BaseServiceIT`: a lista esperada do histórico do Flyway passou a `"1:true", "2:true", "3:true"` (conflito 5 do `design.md`), com autorização explícita do usuário.
+- `openspec validate us-27-pedido-maquina-estados --strict` passando.
