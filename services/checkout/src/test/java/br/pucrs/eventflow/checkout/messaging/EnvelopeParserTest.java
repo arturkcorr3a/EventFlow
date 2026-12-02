@@ -16,12 +16,14 @@ class EnvelopeParserTest {
   private final EnvelopeParser parser = new EnvelopeParser(JsonMapper.builder().build());
 
   static String message(String eventId, int version, String reservaId) {
-    return """
+    String text =
+        """
         {"eventId":"%s","eventType":"reservation.expired","schemaVersion":%d,
          "timestamp":"2026-12-01T12:10:00Z","source":"inventario","aggregateId":"%s",
          "payload":{"reservaId":"%s","estado":"EXPIRADA","novoCampo":1}}
         """
-        .formatted(eventId, version, reservaId, reservaId);
+            .formatted(eventId, version, reservaId, reservaId);
+    return text;
   }
 
   @Test

@@ -58,9 +58,9 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void paymentOfAnActiveReservationConfirmsItAndSellsTheSeat() throws Exception {
-    Compra compra = reservaComAssentoEPista();
-    int numeradoAntes = disponivel(compra.loteNumerado());
-    int pistaAntes = disponivel(compra.lotePista());
+    Compra compra = novaCompra();
+    final int numeradoAntes = disponivel(compra.loteNumerado());
+    final int pistaAntes = disponivel(compra.lotePista());
 
     String eventId = send(0, compra.reserva(), "order.paid");
 
@@ -73,7 +73,7 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void confirmedReservationDoesNotExpire() throws Exception {
-    Compra compra = reservaComAssentoEPista();
+    Compra compra = novaCompra();
     awaitProcessed(send(1, compra.reserva(), "order.paid"));
 
     CLOCK.advance(Duration.ofMinutes(10));
@@ -87,11 +87,11 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
   // ---------------------------------------------------------------- conflicts
 
   @Test
-  void paymentOfAnExpiredReservationIsAConflict(CapturedOutput output) throws Exception {
-    Compra compra = reservaComAssentoEPista();
+  void paymentOfAnExpiredReservationIsConflict(CapturedOutput output) throws Exception {
+    Compra compra = novaCompra();
     CLOCK.advance(Duration.ofMinutes(10));
     await("the reservation to expire", () -> "EXPIRADA".equals(estadoReserva(compra.reserva())));
-    double antes = conflitos("EXPIRADA");
+    final double antes = conflitos("EXPIRADA");
     UUID pedido = UUID.randomUUID();
 
     String eventId = send(2, pedido, compra.reserva(), "order.paid");
@@ -111,14 +111,14 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
   }
 
   @Test
-  void paymentOfACancelledReservationIsAConflict() throws Exception {
+  void paymentOfACancelledReservationIsConflict() throws Exception {
     UUID cliente = UUID.randomUUID();
-    Compra compra = reservaComAssentoEPista(cliente);
+    Compra compra = novaCompra(cliente);
     assertThat(
             post("/api/inventario/reservas/" + compra.reserva() + "/cancelamento", "", cliente)
                 .statusCode())
         .isEqualTo(200);
-    double antes = conflitos("CANCELADA");
+    final double antes = conflitos("CANCELADA");
 
     awaitProcessed(send(3, compra.reserva(), "order.paid"));
 
@@ -128,8 +128,8 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
   }
 
   @Test
-  void paymentOfAMissingReservationIsAConflict() throws Exception {
-    double antes = conflitos(ConfirmacaoPagamentoService.NAO_ENCONTRADA);
+  void paymentOfAMissingReservationIsConflict() throws Exception {
+    final double antes = conflitos(ConfirmacaoPagamentoService.NAO_ENCONTRADA);
 
     awaitProcessed(send(4, UUID.randomUUID(), "order.paid"));
 
@@ -142,7 +142,7 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void samePaymentTwiceConfirmsOnce() throws Exception {
-    Compra compra = reservaComAssentoEPista();
+    Compra compra = novaCompra();
     String eventId = UUID.randomUUID().toString();
     String message = message(eventId, "order.paid", UUID.randomUUID(), compra.reserva());
 
@@ -159,10 +159,10 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void repeatedConflictIsCountedOnce() throws Exception {
-    Compra compra = reservaComAssentoEPista();
+    Compra compra = novaCompra();
     CLOCK.advance(Duration.ofMinutes(10));
     await("the reservation to expire", () -> "EXPIRADA".equals(estadoReserva(compra.reserva())));
-    double antes = conflitos("EXPIRADA");
+    final double antes = conflitos("EXPIRADA");
     String message =
         message(UUID.randomUUID().toString(), "order.paid", UUID.randomUUID(), compra.reserva());
 
@@ -175,7 +175,7 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void statusChangeIsIgnored() throws Exception {
-    Compra compra = reservaComAssentoEPista();
+    Compra compra = novaCompra();
 
     String ignored = send(1, compra.reserva(), "order.status-changed");
     awaitProcessed(send(1, UUID.randomUUID(), "order.paid"));
@@ -189,7 +189,7 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   @Test
   void transientFailureIsRetriedThenSentToTheDeadLetterTopic() throws Exception {
-    Compra compra = reservaComAssentoEPista();
+    Compra compra = novaCompra();
     // A seat sold outside the flow makes the sale fail on every attempt.
     setEstadoAssento(compra.assento(), "VENDIDO");
     try {
@@ -233,11 +233,11 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
   /** A reservation of one numbered seat and one standing place, with its lots. */
   record Compra(UUID reserva, UUID assento, UUID loteNumerado, UUID lotePista) {}
 
-  static Compra reservaComAssentoEPista() throws Exception {
-    return reservaComAssentoEPista(UUID.randomUUID());
+  static Compra novaCompra() throws Exception {
+    return novaCompra(UUID.randomUUID());
   }
 
-  static Compra reservaComAssentoEPista(UUID cliente) throws Exception {
+  static Compra novaCompra(UUID cliente) throws Exception {
     UUID evento = eventoOnSale();
     UUID numerado = setor(evento, "NUMERADO", 10);
     UUID assento = assentos(numerado, 1).get(0);
@@ -274,7 +274,8 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
 
   /** Envelope and the fields of section 5.4 of docs/estrutura-mensageria-kafka.md. */
   static String message(String eventId, String eventType, UUID pedidoId, UUID reservaId) {
-    return """
+    String text =
+        """
         {"eventId":"%s","eventType":"%s","schemaVersion":1,"timestamp":"2026-12-01T12:05:00Z",
          "source":"checkout","aggregateId":"%s",
          "payload":{"pedidoId":"%s","reservaId":"%s","eventoId":"%s","clienteId":"%s",
@@ -283,14 +284,15 @@ class ConfirmacaoPagamentoIT extends IntegrationTestSupport {
                     "clienteEmail":"maria@example.com","valorTotal":340.00,
                     "pagoEm":"2026-12-01T12:05:00Z","itens":[]}}
         """
-        .formatted(
-            eventId,
-            eventType,
-            pedidoId,
-            pedidoId,
-            reservaId,
-            UUID.randomUUID(),
-            UUID.randomUUID());
+            .formatted(
+                eventId,
+                eventType,
+                pedidoId,
+                pedidoId,
+                reservaId,
+                UUID.randomUUID(),
+                UUID.randomUUID());
+    return text;
   }
 
   static void awaitProcessed(String eventId) throws InterruptedException {

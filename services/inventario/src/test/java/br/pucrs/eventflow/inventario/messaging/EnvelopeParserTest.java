@@ -17,12 +17,14 @@ class EnvelopeParserTest {
   private final EnvelopeParser parser = new EnvelopeParser(JsonMapper.builder().build());
 
   static String orderPaid(int version, String pedidoId, String reservaId) {
-    return """
+    String text =
+        """
         {"eventId":"%s","eventType":"order.paid","schemaVersion":%d,
          "timestamp":"2026-12-01T12:05:00Z","source":"checkout","aggregateId":"%s",
          "payload":{"pedidoId":"%s","reservaId":"%s","valorTotal":370.00,"itens":[]}}
         """
-        .formatted(UUID.randomUUID(), version, pedidoId, pedidoId, reservaId);
+            .formatted(UUID.randomUUID(), version, pedidoId, pedidoId, reservaId);
+    return text;
   }
 
   @Test

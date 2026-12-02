@@ -100,7 +100,7 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void expiredReservationIsAConflict(CapturedOutput output) {
+  void expiredReservationIsConflict(CapturedOutput output) {
     Reserva expirada = reserva().expire(CRIADA.plus(Reserva.DURACAO));
     novo();
     when(reservas.lockById(expirada.id())).thenReturn(Optional.of(expirada));
@@ -118,7 +118,7 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void cancelledReservationIsAConflict() {
+  void cancelledReservationIsConflict() {
     Reserva cancelada = reserva().cancel(NOW);
     novo();
     when(reservas.lockById(cancelada.id())).thenReturn(Optional.of(cancelada));
@@ -131,7 +131,7 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void activeReservationPastItsDeadlineIsAConflict() {
+  void activeReservationPastItsDeadlineIsConflict() {
     Reserva reserva = reserva();
     novo();
     when(reservas.lockById(reserva.id())).thenReturn(Optional.of(reserva));
@@ -144,7 +144,7 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void missingReservationIsAConflict() {
+  void missingReservationIsConflict() {
     novo();
     when(reservas.lockById(any())).thenReturn(Optional.empty());
 
@@ -156,7 +156,7 @@ class ConfirmacaoPagamentoServiceTest {
   }
 
   @Test
-  void alreadyConfirmedReservationIsNotAConflict() {
+  void alreadyConfirmedReservationIsNotConflict() {
     Reserva confirmada = reserva().confirm(NOW);
     novo();
     when(reservas.lockById(confirmada.id())).thenReturn(Optional.of(confirmada));

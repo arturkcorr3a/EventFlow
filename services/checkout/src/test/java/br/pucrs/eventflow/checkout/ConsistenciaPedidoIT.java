@@ -245,7 +245,7 @@ class ConsistenciaPedidoIT {
     Pedido pedido = criar(SERVICE);
     transicionar(pedido.id(), MotivoTransicao.PAGAMENTO_INICIADO);
     awaitProcessed(send(0, pedido.reservaId(), "reservation.expired"));
-    int mensagens = outbox(pedido.id()).size();
+    final int mensagens = outbox(pedido.id()).size();
 
     TransicaoPedido transicao = transicionar(pedido.id(), MotivoTransicao.PAGAMENTO_APROVADO);
 
@@ -263,7 +263,7 @@ class ConsistenciaPedidoIT {
     Pedido pedido = criar(SERVICE);
     transicionar(pedido.id(), MotivoTransicao.PAGAMENTO_INICIADO);
     transicionar(pedido.id(), MotivoTransicao.PAGAMENTO_APROVADO);
-    int mensagens = outbox(pedido.id()).size();
+    final int mensagens = outbox(pedido.id()).size();
 
     awaitProcessed(send(1, pedido.reservaId(), "reservation.expired"));
 
@@ -442,15 +442,23 @@ class ConsistenciaPedidoIT {
           case "reservation.cancelled" -> "CANCELADA";
           default -> "ATIVA";
         };
-    return """
+    String text =
+        """
         {"eventId":"%s","eventType":"%s","schemaVersion":1,"timestamp":"2026-12-01T12:10:00Z",
          "source":"inventario","aggregateId":"%s",
          "payload":{"reservaId":"%s","eventoId":"%s","clienteId":"%s","estado":"%s",
                     "criadaEm":"2026-12-01T12:00:00Z","expiraEm":"2026-12-01T12:10:00Z",
                     "encerradaEm":null,"itens":[]}}
         """
-        .formatted(
-            eventId, eventType, reservaId, reservaId, UUID.randomUUID(), UUID.randomUUID(), estado);
+            .formatted(
+                eventId,
+                eventType,
+                reservaId,
+                reservaId,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                estado);
+    return text;
   }
 
   static void awaitProcessed(String eventId) throws InterruptedException {
