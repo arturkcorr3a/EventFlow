@@ -97,8 +97,25 @@ flowchart TB
 | Sistema externo | Natureza no projeto | Protocolo de integração | Responsabilidade e fronteira |
 |---|---|---|---|
 | **Provedor de Identidade (Keycloak)** | Contêiner de infraestrutura dedicado no `docker-compose.yml` | REST / OIDC / OAuth 2.0 (JWKS) | Armazena credenciais (hashes de senha) e papéis RBAC; emite tokens JWT assinados criptograficamente. O EventFlow nunca armazena senhas em `iam_db` |
-| **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29) | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança do Checkout, simula latência/aprovação/recusa de transações financeiras e dispara callbacks de confirmação com identificador único de transação (`gateway_transacao_id`) |
+| **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29): serviço `services/simulador-pagamento/` no Docker Compose, porta 8086, sem banco e sem rota no API Gateway | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança do Checkout, simula latência/aprovação/recusa/erro de transações financeiras e dispara callbacks de confirmação com identificador único de transação (`gateway_transacao_id`). Contrato na seção 3.3 |
 | **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento: Mailpit no Docker Compose, com interface web na porta 8025 | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
+
+### 3.3 Contrato do Gateway Bancário simulado (US-29)
+
+Resumo do contrato que o **Adaptador do Gateway de Pagamento** e o **Controlador de Webhook de Pagamento** do Checkout (US-30) consomem. A referência completa, com exemplos, está no [README do simulador](../services/simulador-pagamento/README.md), e os requisitos, na spec [`simulador-pagamento`](../openspec/specs/simulador-pagamento/spec.md).
+
+| Interação | Contrato |
+|---|---|
+| Criar cobrança | `POST http://simulador-pagamento:8086/api/simulador-pagamento/cobrancas`, cabeçalho `Idempotency-Key` obrigatório, corpo `{referencia, valor, numeroCartao, urlRetorno}`. Resposta `202` com `transacaoId` (o `PAGAMENTO.gateway_transacao_id`) e `estado` `PENDENTE` |
+| Resultado | Pelo cartão de teste (`4111111111111111` aprova; `4000000000000002` recusa com `CARTAO_RECUSADO`; `4000000000009995` recusa com `SALDO_INSUFICIENTE`; `4000000000000036` atrasa a resposta e aprova; `4000000000000119` responde `500` sem criar cobrança) ou por um modo configurado que vale para qualquer cartão (`PUT /api/simulador-pagamento/configuracao` com `modo` `APROVADO`, `RECUSADO`, `ATRASO` ou `ERRO`, e `atrasoRespostaMs` para testar timeout e circuit breaker) |
+| Webhook | `POST` na `urlRetorno` informada na cobrança, com `{webhookId, transacaoId, referencia, estado, motivo, valor, ocorridoEm}` e os cabeçalhos `X-Webhook-Id` e `X-Webhook-Tentativa`. `estado` é `APROVADO` ou `RECUSADO`; a falha é a resposta `500` ou o timeout da criação, e o `PAGAMENTO` em `FALHA` é decidido pelo Checkout |
+| Repetição | O `webhookId` e o corpo são iguais em todas as entregas, e o `webhookId` é o identificador gravado em `EVENTO_PROCESSADO`. O simulador repete enquanto o destino não responde `2xx` (até 5 entregas, a cada 2 s, por padrão) e reenvia sob demanda em `POST .../cobrancas/{transacaoId}/webhook/reenvios` |
+| Idempotência | Mesma chave e mesmo corpo devolvem a resposta original com `Idempotent-Replayed: true`, sem nova cobrança nem novo webhook; corpo diferente dá `422`; chave ainda em processamento dá `409`; o erro simulado não fica gravado na chave |
+
+Divergências com os diagramas deste documento, a resolver na US-30 (design D10 da US-29):
+
+- Os diagramas das seções 4 e 6.2 mostram o webhook entrando pelo API Gateway (`POST /api/checkout/webhooks/pagamentos`). O simulador posta na `urlRetorno` que recebe, sem rota própria no gateway, então os dois caminhos funcionam. Pela rede interna (`http://checkout:8083/...`), nada muda na borda; pelo gateway, a rota de webhook do Checkout teria de aceitar requisição sem JWT, o que hoje a spec [`autorizacao-rbac`](../openspec/specs/autorizacao-rbac/spec.md) não prevê, e precisaria de outra forma de autenticação (por exemplo, assinatura do corpo), que o simulador ainda não oferece.
+- A decisão 5 da seção 8 prevê estorno junto ao gateway financeiro. A US-29 não pede estorno, e o simulador não o implementa; a história que definir a compensação acrescenta a rota.
 
 ---
 
@@ -616,7 +633,7 @@ sequenceDiagram
     GW->>CHK: Encaminha requisição autenticada
     CHK->>DB_CHK: Registra CHAVE_IDEMPOTENCIA (EM_PROCESSAMENTO)
     CHK->>DB_CHK: Transiciona PEDIDO -> AGUARDANDO e cria PAGAMENTO (PENDENTE)
-    CHK->>FIN: Submete cobrança financeira
+    CHK->>FIN: Submete cobrança financeira (Idempotency-Key)
     FIN-->>CHK: 202 Accepted (gateway_transacao_id)
     CHK->>DB_CHK: Conclui CHAVE_IDEMPOTENCIA com resposta HTTP
     CHK-->>CLI: 202 Accepted (Pedido AGUARDANDO confirmação)
@@ -627,7 +644,7 @@ sequenceDiagram
     FIN->>GW: POST /api/checkout/webhooks/pagamentos (APROVADO)
     GW->>CHK: Entrega webhook
     CHK->>DB_CHK: BEGIN TRANSACTION
-    CHK->>DB_CHK: INSERT INTO evento_processado (id do webhook)
+    CHK->>DB_CHK: INSERT INTO evento_processado (webhookId)
     CHK->>DB_CHK: UPDATE pagamento SET estado='APROVADO'
     CHK->>DB_CHK: UPDATE pedido SET estado='PAGO' + INSERT historico_pedido
     CHK->>DB_CHK: INSERT INTO outbox (tipo_evento='order.paid', payload completo)
@@ -704,6 +721,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | Ingestão de eventos de navegação e compra na Telemetria (US-41) | Implementada: `POST /api/telemetria/navegacao` pública (JWT opcional, `202 Accepted`, publicação direta com `acks=1` sem outbox), SDK em lote na SPA (`frontend/src/api/telemetria.ts`) e consumidores Kafka idempotentes (`evento_processado`, retry exponencial e DLT) para os cinco tópicos em `services/telemetria/`. Specs: [`ingestao-telemetria`](../openspec/specs/ingestao-telemetria/spec.md) e [`spa-telemetria`](../openspec/specs/spa-telemetria/spec.md) |
 | Agregação contínua de métricas na Telemetria (US-42) | Implementada: `AgregadorMetricasService` na mesma transação ACID de `evento_processado`, janelas de 1 minuto por *event time* (`metrica_janela` e `metrica_setor_janela`), cálculo de acumulado, conversão visita→compra e ocupação por setor, e broadcast pós-commit via WebSocket em `/api/telemetria/organizador/eventos/{eventoId}/ws`. Spec: [`agregacao-metricas`](../openspec/specs/agregacao-metricas/spec.md) |
 | Painel de vendas do Organizador (US-43) | Implementado: `OrganizadorMetricasController` (`GET /api/telemetria/organizador/eventos` e `GET /api/telemetria/organizador/eventos/{eventoId}/metricas`) restrito ao `organizador_usuario_id` dono (`404` para evento alheio), WebSocket com `?access_token=` e validação de propriedade (`POLICY_VIOLATION`), e tela `/organizador` na SPA (`OrganizadorDashboardPage.tsx` + `src/api/painelOrganizador.ts`) atualizada em tempo real sem recarregar. Spec: [`painel-organizador`](../openspec/specs/painel-organizador/spec.md) |
+| Simulador de gateway de pagamento (US-29) | Implementado em `services/simulador-pagamento/` (porta 8086, estado em memória, sem JWT e sem rota no API Gateway), com o contrato da seção 3.3: cobrança com `Idempotency-Key`, resultado por cartão de teste ou por configuração (aprovado, recusado, atraso, erro) e webhook assíncrono com `webhookId` estável, novas tentativas e reenvio manual. No Compose, sem dependências de subida; o Checkout recebe `PAGAMENTO_GATEWAY_URL`, reservada para a US-30. Spec: [`simulador-pagamento`](../openspec/specs/simulador-pagamento/spec.md) |
 | Painel operacional da plataforma (US-44) | Implementado: `/actuator/prometheus` com histogramas HTTP nos 5 serviços e no gateway, gauge `eventflow_outbox_pending` nos produtores de Outbox, `kafka-exporter`, `prometheus` (`:9090`) e `grafana` (`:3001`, datasource e dashboard pré-configurados) no `docker-compose.yml`, API operacional na Telemetria (`GET /api/telemetria/operador/painel` e `/admin/painel`) e tela na SPA (`/operador` e `/admin/operacional`). Spec: [`painel-operacional`](../openspec/specs/painel-operacional/spec.md) |
 | Implementação dos demais componentes de domínio, Outbox, consumidores Kafka e WebSocket | Em andamento (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 

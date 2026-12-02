@@ -49,10 +49,10 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `PORT` | Não | `8083` | Porta HTTP |
 | `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
-| `KAFKA_BOOTSTRAP_SERVERS` | Reservada | — | Outbox e consumidores (US-31, US-32); passada pelo Compose, ainda não lida pelo código |
+| `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Kafka onde o worker do Outbox publica (`kafka:9092` no Compose, `localhost:9094` no host); também dos consumidores da US-32 |
 | `INVENTARIO_URL` | Não | `http://localhost:8082` | Endereço interno do Inventário, lido na criação do pedido (US-27); o Compose passa `http://inventario:8082` |
 
-As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 
@@ -97,3 +97,16 @@ Os logs saem em JSON (formato ECS), uma linha por entrada.
 | `./mvnw test` | Testes unitários e regras de arquitetura |
 | `./mvnw verify` | Unitários, integração com Testcontainers (requer Docker) e cobertura do domínio |
 | `docker build -t eventflow-checkout .` | Imagem do serviço |
+
+## Outbox
+
+Todo evento de domínio do Checkout sai pelo padrão Transactional Outbox (US-31), conforme a spec [`outbox-checkout`](../../openspec/specs/outbox-checkout/spec.md):
+
+- **Gravação.** O caso de uso grava o evento com `OutboxRepository.registrar(...)` na mesma transação da mudança de estado. Se a transação for desfeita, a linha também some; nada é publicado no Kafka de dentro dela. A tabela `outbox` vem da `V2__outbox.sql` e segue a seção 9 do [modelo de dados](../../docs/modelo-dados-conceitual.md).
+- **Publicação.** O worker `OutboxRelay` roda a cada `outbox.relay.interval-ms` (1 s) e publica as linhas pendentes em ordem de `sequencia`, uma por vez, no tópico do agregado (`PEDIDO` → `checkout.pedidos`), com o envelope de [`docs/estrutura-mensageria-kafka.md`](../../docs/estrutura-mensageria-kafka.md) (`source` `checkout`) e o id do agregado como chave. `publicado_em` só é preenchido depois da confirmação do broker.
+- **Ordem por agregado.** O ciclo para na primeira falha, e um *advisory lock* do PostgreSQL deixa só uma instância do Checkout publicar por vez; assim nenhum evento de um pedido sai antes de um anterior do mesmo pedido.
+- **Kafka fora do ar.** As linhas ficam pendentes, o worker registra um aviso no log e tenta de novo no ciclo seguinte; quando o broker volta, elas saem na ordem. A entrega é *at-least-once* com o `eventId` igual ao `id` da linha, para o consumidor deduplicar em `EVENTO_PROCESSADO`.
+- **Produtor.** `acks=all` e `enable.idempotence=true` (`spring.kafka.producer` no `application.yaml`).
+- **Observação.** O gauge `eventflow_outbox_pending` em `/actuator/prometheus` mostra quantas linhas esperam publicação (US-44).
+
+Os testes de integração desligam o worker com `--outbox.relay.enabled=false` e chamam o relay diretamente (`OutboxRelayIT`, com PostgreSQL e Kafka via Testcontainers).

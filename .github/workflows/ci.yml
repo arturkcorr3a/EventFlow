@@ -56,6 +56,7 @@ jobs:
             emissao: 'services/emissao/**'
             telemetria: 'services/telemetria/**'
             gateway: 'services/gateway/**'
+            simulador-pagamento: 'services/simulador-pagamento/**'
             frontend: 'frontend/**'
             environment:
               - 'docker-compose.yml'
@@ -162,7 +163,9 @@ jobs:
         if: matrix.kind == 'maven'
         run: ./mvnw -B test jacoco:report
       - name: Gate de cobertura do domínio (70%)
-        if: matrix.kind == 'maven' && matrix.domain
+        # Domain services, plus the payment simulator, which has a domain package but no
+        # integration tests (coverageGate in scripts/ci-components.sh)
+        if: matrix.kind == 'maven' && (matrix.domain || matrix.coverageGate)
         # Reuses the domain-coverage execution of the POM (same include and minimum)
         run: ./mvnw -B jacoco:check@domain-coverage
 
@@ -247,7 +250,8 @@ jobs:
           for dir in reports/coverage-*; do
             [[ -d "$dir" ]] && mv "$dir" "reports/${dir#reports/coverage-}"
           done
-          mapfile -t services < <(jq -r '.[].name' <<<"$MAVEN")
+          # name:package when the Java package differs from the component name
+          mapfile -t services < <(jq -r '.[] | .name + (if .package then ":" + .package else "" end)' <<<"$MAVEN")
           scripts/coverage-report.sh reports "${services[@]}" >coverage-report.md
           cat coverage-report.md >>"$GITHUB_STEP_SUMMARY"
       - name: Comentar no PR
@@ -323,6 +327,8 @@ jobs:
             telemetria.cache-from=type=gha,scope=telemetria
             gateway.tags=eventflow-gateway
             gateway.cache-from=type=gha,scope=gateway
+            simulador-pagamento.tags=eventflow-simulador-pagamento
+            simulador-pagamento.cache-from=type=gha,scope=simulador-pagamento
             spa.tags=eventflow-spa
             spa.cache-from=type=gha,scope=frontend
       - name: Subir o ambiente

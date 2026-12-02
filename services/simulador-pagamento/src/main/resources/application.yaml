@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: simulador-pagamento
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      # Requests of the delay card sleep on their thread (design D4): virtual threads keep
+      # many slow calls from exhausting the Tomcat pool.
+      enabled: true
+
+server:
+  port: ${PORT:8086}
+
+# Initial behavior of the simulator; PUT /api/simulador-pagamento/configuracao changes the
+# first three at runtime and DELETE restores these values (README, "Configuração").
+simulator:
+  mode: ${SIMULATOR_MODE:CARTAO}
+  response-delay: ${SIMULATOR_RESPONSE_DELAY_MS:10000}ms
+  webhook-delay: ${SIMULATOR_WEBHOOK_DELAY_MS:1000}ms
+  webhook-timeout: ${SIMULATOR_WEBHOOK_TIMEOUT_MS:5000}ms
+  webhook-retry-interval: ${SIMULATOR_WEBHOOK_RETRY_INTERVAL_MS:2000}ms
+  webhook-max-attempts: ${SIMULATOR_WEBHOOK_MAX_ATTEMPTS:5}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: ecs

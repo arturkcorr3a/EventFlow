@@ -248,9 +248,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/checkout_db
       DB_USER: checkout
       DB_PASSWORD: ${CHECKOUT_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: Outbox/consumers (US-31, US-32) and reservation lookup (US-28).
+      # Outbox relay (US-31) and order creation (US-27).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       INVENTARIO_URL: http://inventario:8082
+      # Reserved: payment gateway (US-30), called directly on the internal network.
+      PAGAMENTO_GATEWAY_URL: http://simulador-pagamento:8086
     ports:
       - "8083:8083"
     depends_on:
@@ -307,6 +309,23 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+
+  # Simulated payment gateway (US-29): an external system in the C4 architecture, with no
+  # database, no JWT and no route in the API Gateway. No startup dependency either way: the
+  # Checkout must tolerate it being down. Contract in services/simulador-pagamento/README.md.
+  simulador-pagamento:
+    build: services/simulador-pagamento
+    environment:
+      PORT: 8086
+      # Initial behavior; changed at runtime with PUT /api/simulador-pagamento/configuracao.
+      SIMULATOR_MODE: CARTAO
+      SIMULATOR_RESPONSE_DELAY_MS: 10000
+      SIMULATOR_WEBHOOK_DELAY_MS: 1000
+      SIMULATOR_WEBHOOK_TIMEOUT_MS: 5000
+      SIMULATOR_WEBHOOK_RETRY_INTERVAL_MS: 2000
+      SIMULATOR_WEBHOOK_MAX_ATTEMPTS: 5
+    ports:
+      - "8086:8086"
 
   gateway:
     build: services/gateway
