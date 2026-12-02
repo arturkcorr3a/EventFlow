@@ -147,6 +147,19 @@ class RoutingTest {
     SERVICES.values().forEach(server -> assertThat(server.getAllServeEvents()).isEmpty());
   }
 
+  /** The payment webhook of the Checkout stays on the internal network (US-30, design D4). */
+  @Test
+  void internalPaymentWebhookIsNotRouted() throws Exception {
+    HttpResponse<String> response =
+        send(
+            request("/internal/webhooks/pagamentos")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}")));
+
+    assertThat(response.statusCode()).isEqualTo(404);
+    SERVICES.values().forEach(server -> assertThat(server.getAllServeEvents()).isEmpty());
+  }
+
   @Test
   void preflightFromAllowedOriginGetsCorsHeaders() throws Exception {
     HttpResponse<String> response = send(preflight(ALLOWED_ORIGIN));

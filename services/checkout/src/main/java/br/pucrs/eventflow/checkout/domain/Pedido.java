@@ -1,6 +1,7 @@
 package br.pucrs.eventflow.checkout.domain;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -71,27 +72,48 @@ public record Pedido(
   }
 
   /**
-   * Applies a reason to the order at {@code agora} (design D1). The transition is accepted when the
-   * current state is one of the origins of the reason and, for a refused payment, the deadline has
-   * not passed; otherwise it is rejected and the order stays as it is. Final states reject every
-   * reason.
+   * Whether a payment may start at {@code agora}: the order is RESERVADO and more than {@code
+   * margemInicio} is left before {@code expiraEm} (US-30, design D1.1).
    */
+  public boolean prazoParaIniciarPagamento(Instant agora, Duration margemInicio) {
+    return estado == EstadoPedido.RESERVADO && agora.isBefore(expiraEm.minus(margemInicio));
+  }
+
+  /** Applies a reason as {@link #aplicar(MotivoTransicao, Instant, Duration)} with no margin. */
   public ResultadoTransicao aplicar(MotivoTransicao motivo, Instant agora) {
+    return aplicar(motivo, agora, Duration.ZERO);
+  }
+
+  /**
+   * Applies a reason to the order at {@code agora} (design D1 of US-27). The transition is accepted
+   * when the current state is one of the origins of the reason and its deadline holds; otherwise it
+   * is rejected and the order stays as it is. Final states reject every reason. Deadlines: a
+   * refused or failed payment only before {@code expiraEm}; an approved payment only until {@code
+   * expiraEm} minus {@code margemConfirmacao} (US-30, design D1.2), so that the sale reaches the
+   * Inventário before the reservation is released.
+   */
+  public ResultadoTransicao aplicar(
+      MotivoTransicao motivo, Instant agora, Duration margemConfirmacao) {
     Objects.requireNonNull(motivo, "motivo");
     Objects.requireNonNull(agora, "agora");
-    boolean aceita = isAllowed(motivo, agora);
+    Objects.requireNonNull(margemConfirmacao, "margemConfirmacao");
+    boolean aceita = isAllowed(motivo, agora, margemConfirmacao);
     TransicaoPedido transicao =
         new TransicaoPedido(UUID.randomUUID(), id, estado, motivo.destino(), aceita, motivo, agora);
     Pedido depois = aceita ? withEstado(motivo.destino()) : this;
     return new ResultadoTransicao(depois, transicao);
   }
 
-  private boolean isAllowed(MotivoTransicao motivo, Instant agora) {
+  private boolean isAllowed(MotivoTransicao motivo, Instant agora, Duration margemConfirmacao) {
     if (estado.isFinal() || !motivo.permiteOrigem(estado)) {
       return false;
     }
-    // A refused payment only gives the places back to the customer within the deadline.
-    return motivo != MotivoTransicao.PAGAMENTO_RECUSADO || agora.isBefore(expiraEm);
+    return switch (motivo) {
+      // A refused or failed payment only gives the places back to the customer within the deadline.
+      case PAGAMENTO_RECUSADO, PAGAMENTO_FALHOU -> agora.isBefore(expiraEm);
+      case PAGAMENTO_APROVADO -> !agora.isAfter(expiraEm.minus(margemConfirmacao));
+      default -> true;
+    };
   }
 
   private Pedido withEstado(EstadoPedido novo) {

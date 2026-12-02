@@ -17,6 +17,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<archunit.version>1.5.1</archunit.version>
+		<resilience4j.version>2.3.0</resilience4j.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>1.36.1</google-java-format.version>
 		<checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
@@ -58,6 +59,13 @@
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<!-- Circuit breaker of the payment gateway client (US-30, design D11); core only, no Spring
+		     integration -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>

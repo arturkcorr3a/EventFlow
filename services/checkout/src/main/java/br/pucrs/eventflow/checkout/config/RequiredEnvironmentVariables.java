@@ -23,7 +23,8 @@ public final class RequiredEnvironmentVariables
           "DB_PASSWORD",
           "KEYCLOAK_ISSUER_URI",
           "KEYCLOAK_JWK_SET_URI",
-          "KAFKA_BOOTSTRAP_SERVERS");
+          "KAFKA_BOOTSTRAP_SERVERS",
+          "PAGAMENTO_WEBHOOK_SECRET");
 
   private Environment environment;
 

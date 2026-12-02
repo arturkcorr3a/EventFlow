@@ -359,6 +359,7 @@ class ConsistenciaPedidoIT {
             "--KEYCLOAK_ISSUER_URI=" + ISSUER,
             "--KEYCLOAK_JWK_SET_URI=http://localhost:" + JWKS.getAddress().getPort() + "/certs",
             "--KAFKA_BOOTSTRAP_SERVERS=" + KAFKA.getBootstrapServers(),
+            "--PAGAMENTO_WEBHOOK_SECRET=segredo-de-teste-com-mais-de-32-bytes",
             "--INVENTARIO_URL=http://localhost:" + INVENTARIO.getAddress().getPort(),
             // These tests read the outbox table; publishing it is US-31's OutboxRelayIT.
             "--outbox.relay.enabled=false",

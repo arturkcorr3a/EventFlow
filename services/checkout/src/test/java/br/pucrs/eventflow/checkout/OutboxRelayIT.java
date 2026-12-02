@@ -490,6 +490,7 @@ class OutboxRelayIT {
                 "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs",
                 "--KAFKA_BOOTSTRAP_SERVERS=" + bootstrap,
+                "--PAGAMENTO_WEBHOOK_SECRET=segredo-de-teste-com-mais-de-32-bytes",
                 "--outbox.relay.enabled=" + relayEnabled));
     args.addAll(List.of(extra));
     ConfigurableApplicationContext ctx =

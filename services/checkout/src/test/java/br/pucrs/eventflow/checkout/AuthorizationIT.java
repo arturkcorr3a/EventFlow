@@ -87,7 +87,8 @@ class AuthorizationIT {
                     + jwksServer.getAddress().getPort()
                     + "/certs",
                 // Only read when the outbox relay publishes, which none of these tests causes.
-                "--KAFKA_BOOTSTRAP_SERVERS=localhost:9094");
+                "--KAFKA_BOOTSTRAP_SERVERS=localhost:9094",
+                "--PAGAMENTO_WEBHOOK_SECRET=segredo-de-teste-com-mais-de-32-bytes");
   }
 
   @AfterAll
