@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { API_URL, catalogoApi } from '../../api/catalogo'
 import type { DetalheEvento } from '../../api/catalogo'
 import { erroInfo } from '../../api/eventos'
+import { telemetria } from '../../api/telemetria'
 
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -19,7 +20,13 @@ export function EventoPage() {
     }
     let active = true
     catalogoApi.detalhe(eventoId).then(
-      (ok) => active && setResult({ id: eventoId, r: { ok } }),
+      (ok) => {
+        if (!active) {
+          return
+        }
+        setResult({ id: eventoId, r: { ok } })
+        telemetria.trackVisualizacaoEvento(ok.evento.id)
+      },
       (error) =>
         active &&
         setResult({

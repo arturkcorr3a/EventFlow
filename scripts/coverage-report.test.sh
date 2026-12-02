@@ -32,9 +32,14 @@ write_csv checkout \
 # No domain package at all.
 write_csv gateway \
   "gateway,br.pucrs.eventflow.gateway,GatewayApplication,0,0,0,0,2,1,0,0,0,0"
+# Java package different from the component name (9/10 in simulador.domain).
+write_csv simulador-pagamento \
+  "simulador-pagamento,br.pucrs.eventflow.simulador.domain,Cobranca,0,0,0,0,1,9,0,0,0,0" \
+  "simulador-pagamento,br.pucrs.eventflow.simulador.api,CobrancaController,0,0,0,0,0,10,0,0,0,0"
 # emissao has no CSV: its unit tests did not finish.
 
-output="$("$root/scripts/coverage-report.sh" "$work" iam inventario checkout gateway emissao)"
+output="$("$root/scripts/coverage-report.sh" "$work" iam inventario checkout gateway \
+  simulador-pagamento:simulador emissao)"
 
 failures=0
 expect() {
@@ -48,10 +53,11 @@ expect '| `iam` | 80,0% | 40,0% | ✅ |'
 expect '| `inventario` | 70,0% | 70,0% | ✅ |'
 expect '| `checkout` | 50,0% | 75,0% | ❌ abaixo do mínimo |'
 expect '| `gateway` | — | 33,3% | — sem código de domínio |'
+expect '| `simulador-pagamento` | 90,0% | 95,0% | ✅ |'
 expect '| `emissao` | — | — | ❌ sem relatório (os testes não chegaram ao fim) |'
 expect 'Gate: mínimo de 70% das linhas do pacote `domain` de cada serviço.'
 
-if [[ "$(grep -c '^| `' <<<"$output")" -ne 5 ]]; then
+if [[ "$(grep -c '^| `' <<<"$output")" -ne 6 ]]; then
   echo "FAIL: expected one row per service" >&2
   failures=$((failures + 1))
 fi

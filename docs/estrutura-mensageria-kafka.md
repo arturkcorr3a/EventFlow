@@ -293,7 +293,10 @@ Os testes de integração de produtores e consumidores usam o Kafka real via Tes
 | Produtor do `event.published` (Inventário) | Implementado na US-18: linha na `outbox` na transação da publicação e worker `OutboxRelay`, com `acks=all`, produtor idempotente e `FOR UPDATE SKIP LOCKED`. `setores[]` sai vazio até as US-19 e US-20 |
 | Consumidor de `order.paid` e produtor de `ticket.issued` (Emissão) | Implementados na US-34: grupo `emissao`, offset confirmado depois da transação, `EVENTO_PROCESSADO`, 3 retentativas (1 s, 2 s e 4 s) e `checkout.pedidos.DLT` com o `DefaultErrorHandler` e o `DeadLetterPublishingRecoverer`, e `ticket.issued` pelo Outbox da Emissão no padrão do Inventário. Testados com mensagens no formato da seção 4, enquanto o Checkout não publica `order.paid` |
 | Consumidor de `ticket.issued` (Emissão) | Implementado na US-36: o próprio tópico `emissao.ingressos`, grupo `emissao`, com `EVENTO_PROCESSADO` e `emissao.ingressos.DLT`. Só registra a `NOTIFICACAO`; o e-mail é enviado por um worker, com retentativa própria, para que o servidor de e-mail não segure o consumo |
-| Demais produtores (Outbox) e consumidores | Não implementados (US-24, US-25, US-31, US-32, US-34, US-36, US-37, US-41, US-42) |
+| Produtores do `reservation.created`, do `reservation.expired` e do `reservation.cancelled` (Inventário) | Implementados nas US-23, US-24 e US-25, pela mesma outbox e pelo mesmo worker, no tópico `inventario.reservas` |
+| Produtor `navigation.recorded` e consumidores da Telemetria | Implementados na US-41: publicação assíncrona (`acks=1`, chave `sessaoId`, sem outbox) em `telemetria.navegacao` e consumidores idempotentes (`evento_processado`, backoff exponencial 1 s / 2 s / 4 s e `<tópico>.DLT`) nos cinco tópicos no grupo `telemetria` |
+| Worker do Outbox do Checkout | Implementado na US-31: tabela `outbox` no `checkout_db`, worker `OutboxRelay` publicando em `checkout.pedidos` (agregado `PEDIDO`) com `acks=all`, produtor idempotente, ordem de `sequencia`, parada na primeira falha e *advisory lock* para uma instância publicar por vez. Os produtores de `order.status-changed` e `order.paid` entram com as US-27 e US-30 |
+| Demais produtores (Outbox) e consumidores | Não implementados (US-32, US-37, US-42) |
 
 Este documento deve ser atualizado nos Pacotes 3 e 4 se a implementação mudar algum contrato.
 

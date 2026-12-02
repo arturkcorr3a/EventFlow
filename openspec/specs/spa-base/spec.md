@@ -7,7 +7,7 @@ Define a estrutura de navegação da SPA do EventFlow (rotas, layout comum e cli
 ## Requirements
 
 ### Requirement: Rotas iniciais
-A SPA DEVE (MUST) oferecer as rotas `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback`, `/perfil`, `/meus-ingressos`, `/organizador`, `/operador` e `/admin`, cada uma exibindo uma página identificada pelo seu título. As páginas podem ser provisórias até a história que as implementa.
+A SPA DEVE (MUST) oferecer as rotas `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback`, `/perfil`, `/reservas/:reservaId`, `/meus-ingressos`, `/organizador`, `/operador` e `/admin`, cada uma exibindo uma página identificada pelo seu título. As páginas podem ser provisórias até a história que as implementa.
 
 #### Scenario: Acesso direto a uma rota
 - **QUANDO** o usuário abre `/meus-ingressos` diretamente na barra de endereço
@@ -20,6 +20,10 @@ A SPA DEVE (MUST) oferecer as rotas `/` (catálogo), `/eventos/:eventoId`, `/log
 #### Scenario: Rota de perfil
 - **QUANDO** o usuário abre `/perfil` diretamente na barra de endereço
 - **ENTÃO** a SPA exibe a página "Meu perfil"
+
+#### Scenario: Rota da reserva
+- **QUANDO** o usuário abre `/reservas/abc` diretamente na barra de endereço
+- **ENTÃO** a SPA exibe a página "Sua reserva"
 
 ### Requirement: Rota inexistente na SPA
 A SPA DEVE (MUST) exibir uma página "Página não encontrada", dentro do layout comum e com link para o catálogo, quando o caminho não corresponder a nenhuma rota.
@@ -108,3 +112,39 @@ A página `/perfil` DEVE (MUST) buscar o perfil em `GET /api/iam/me`, enviando o
 #### Scenario: Falha ao buscar o perfil
 - **QUANDO** um usuário autenticado abre `/perfil` e a chamada a `GET /api/iam/me` falha
 - **ENTÃO** a página exibe "Não foi possível carregar o perfil."
+
+### Requirement: Contagem regressiva da reserva
+A SPA DEVE (MUST) mostrar na página `/reservas/:reservaId` os lugares, o valor total e o tempo restante da reserva em `mm:ss`, calculado a partir de `expiraEm` e atualizado a cada segundo, e mostrar "Reserva expirada. Os lugares voltaram à venda." quando o tempo chega a zero ou a reserva já está `EXPIRADA`. Sem sessão, a página convida a entrar sem chamar a API.
+
+#### Scenario: Tempo restante
+- **QUANDO** o cliente abre a página de uma reserva `ATIVA` que expira em 9 minutos e 5 segundos
+- **ENTÃO** a página mostra `09:05`
+- **E** um segundo depois mostra `09:04`
+
+#### Scenario: Prazo esgotado na tela
+- **QUANDO** o tempo restante chega a zero com a página aberta
+- **ENTÃO** a página mostra "Reserva expirada. Os lugares voltaram à venda."
+
+#### Scenario: Reserva já expirada
+- **QUANDO** o cliente abre a página de uma reserva `EXPIRADA`
+- **ENTÃO** a página mostra "Reserva expirada. Os lugares voltaram à venda." sem contagem
+
+#### Scenario: Sem sessão
+- **QUANDO** um visitante sem sessão abre a página de uma reserva
+- **ENTÃO** a página mostra o convite para entrar e não chama a API
+
+### Requirement: Desistir da reserva
+A SPA DEVE (MUST) oferecer na página `/reservas/:reservaId`, enquanto a reserva está `ATIVA` e no prazo, o botão "Desistir da reserva", que chama `POST /api/inventario/reservas/{id}/cancelamento` com o access token. Em sucesso, a página mostra "Reserva cancelada. Os lugares voltaram à venda." sem contagem nem botão; em falha, mostra "Não foi possível cancelar a reserva." e mantém a reserva na tela.
+
+#### Scenario: Cliente desiste
+- **QUANDO** o cliente clica em "Desistir da reserva" numa reserva `ATIVA`
+- **ENTÃO** a SPA chama a rota de cancelamento com `Authorization: Bearer`
+- **E** mostra "Reserva cancelada. Os lugares voltaram à venda."
+
+#### Scenario: Falha no cancelamento
+- **QUANDO** a rota de cancelamento responde com erro
+- **ENTÃO** a SPA mostra "Não foi possível cancelar a reserva."
+
+#### Scenario: Reserva encerrada não tem botão
+- **QUANDO** a reserva está `EXPIRADA` ou `CANCELADA`, ou o prazo chegou a zero na tela
+- **ENTÃO** a página não mostra o botão "Desistir da reserva"
