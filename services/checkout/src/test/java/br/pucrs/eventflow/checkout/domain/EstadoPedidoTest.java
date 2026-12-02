@@ -47,6 +47,11 @@ class EstadoPedidoTest {
         EstadoPedido.EXPIRADO,
         EstadoPedido.RESERVADO,
         EstadoPedido.AGUARDANDO);
+    assertTransition(
+        MotivoTransicao.RESERVA_CANCELADA,
+        EstadoPedido.EXPIRADO,
+        EstadoPedido.RESERVADO,
+        EstadoPedido.AGUARDANDO);
   }
 
   private static void assertTransition(

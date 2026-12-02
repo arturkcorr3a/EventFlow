@@ -168,3 +168,18 @@ Todo evento de domínio do Checkout sai pelo padrão Transactional Outbox (US-31
 - **Observação.** O gauge `eventflow_outbox_pending` em `/actuator/prometheus` mostra quantas linhas esperam publicação (US-44).
 
 Os testes de integração desligam o worker com `--outbox.relay.enabled=false` e chamam o relay diretamente (`OutboxRelayIT`, com PostgreSQL e Kafka via Testcontainers).
+
+## Consumidores
+
+O Checkout consome `inventario.reservas` no grupo `checkout` para manter o pedido coerente com a reserva (US-32, spec [`consistencia-pedido`](../../openspec/specs/consistencia-pedido/spec.md)):
+
+| Tipo | Efeito no pedido da reserva |
+|---|---|
+| `reservation.expired` | Motivo `RESERVA_EXPIRADA`: `RESERVADO` ou `AGUARDANDO` → `EXPIRADO` |
+| `reservation.cancelled` | Motivo `RESERVA_CANCELADA`: `RESERVADO` ou `AGUARDANDO` → `EXPIRADO` (não há estado `CANCELADO`) |
+| `reservation.created` e demais | Ignorados, sem gravar nada |
+
+- **Transição.** O consumidor chama `PedidoService.transicionar`, então histórico e outbox seguem a máquina de estados. Uma reserva sem pedido (o cliente não chegou ao checkout) conclui a mensagem sem efeito. Se o pedido já estiver `PAGO`, a transição é rejeitada e gravada com `aceita = false` (`PAGO`→`EXPIRADO`): é o rastro da corrida entre pagamento e expiração, cuja compensação é da US-30.
+- **Idempotência.** O `eventId` vai para `evento_processado` (`V5__evento_processado.sql`, consumidor `checkout`) na mesma transação do efeito; a mensagem repetida é descartada.
+- **Falhas.** Confirmação do offset por mensagem, depois do commit. Falha transitória: 3 retentativas com espera de 1 s, 2 s e 4 s (`consumer.retry.*` no `application.yaml`) e, depois, `inventario.reservas.DLT` na mesma partição. JSON inválido, `schemaVersion` diferente de 1 ou mensagem sem `payload.reservaId` vão direto para a DLT.
+- **Testes.** Os listeners ficam desligados por padrão nos testes (`src/test/resources/application.properties`), porque os ITs antigos apontam para `localhost:9094`, a porta do Kafka do Compose. O `ConsistenciaPedidoIT` os liga com `--spring.kafka.listener.auto-startup=true`, com PostgreSQL e Kafka via Testcontainers.

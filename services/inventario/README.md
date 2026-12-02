@@ -111,6 +111,16 @@ Erros no corpo `ErroResponse`: `400` `RESERVA_INVALIDA`, `404` `EVENTO_NAO_ENCON
 
 **Expiração (US-24).** O worker `ReservaExpirationWorker` varre, a cada `RESERVA_EXPIRATION_INTERVAL`, as reservas `ATIVA` com `expira_em` vencido (`FOR UPDATE SKIP LOCKED`, então várias instâncias podem rodar juntas) e, numa transação, as passa a `EXPIRADA`, devolve os assentos a `LIVRE` e os lugares aos lotes, grava `reservation.expired` na outbox e invalida o cache do catálogo. O prazo está no banco, então um reinício do serviço não perde nenhuma expiração. `EXPIRADA` e `CANCELADA` são finais, e uma reserva vencida não pode mais ser confirmada.
 
+## Confirmação do pagamento (US-32)
+
+O Inventário consome `checkout.pedidos` no grupo `inventario` (spec [`consistencia-pedido`](../../openspec/specs/consistencia-pedido/spec.md)). Só `order.paid` é tratado; `order.status-changed` e os demais tipos são ignorados sem gravar nada.
+
+- **Venda.** Com a reserva `ATIVA` e no prazo, numa transação: trava a reserva (espera o worker de expiração, se ele estiver com ela) e os assentos em ordem de `id`, passa os assentos de `RESERVADO` a `VENDIDO` e a reserva a `CONFIRMADA`. Os lotes não mudam, pois os lugares já saíram deles na reserva, e o catálogo também não, porque só conta assentos `LIVRE`. Nenhum evento é publicado: o contrato de mensageria não tem um tipo para a confirmação.
+- **Conflito.** Se a reserva estiver `EXPIRADA`, `CANCELADA`, `ATIVA` mas vencida ou não existir, nada é vendido de novo: o serviço escreve um `WARN` com pedido, reserva e estado, incrementa `eventflow_reserva_pagamento_conflito_total{estado=...}` (em `/actuator/prometheus`, depois do commit) e conclui a mensagem, sem retentativa nem DLT. É a detecção da corrida entre pagamento e expiração; a compensação (estorno ou confirmar a reserva antes de cobrar) fica para a US-30. Uma reserva já `CONFIRMADA` não é conflito e não muda.
+- **Idempotência.** O `eventId` vai para `evento_processado` (`V8__evento_processado.sql`, consumidor `inventario`) na mesma transação da venda ou do registro do conflito; a mensagem repetida é descartada.
+- **Falhas.** Confirmação do offset por mensagem, depois do commit. Falha transitória: 3 retentativas com espera de 1 s, 2 s e 4 s (`consumer.retry.*` no `application.yaml`) e, depois, `checkout.pedidos.DLT` na mesma partição. JSON inválido, `schemaVersion` diferente de 1 ou mensagem sem `pedidoId` e `reservaId` vão direto para a DLT.
+- **Testes.** Os listeners ficam desligados por padrão nos testes (`src/test/resources/application.properties`); o `IntegrationTestSupport` os liga contra o Kafka do Testcontainers, e o `ConfirmacaoPagamentoIT` cobre a venda, os conflitos, a idempotência e as DLTs.
+
 ## Executar localmente
 
 O [`docker-compose.yml`](../../docker-compose.yml) da raiz sobe o serviço com o banco e as demais dependências (passo a passo no [README da raiz](../../README.md#ambiente-local)):

@@ -115,6 +115,14 @@ class JdbcPedidoRepository implements PedidoRepository {
   }
 
   @Override
+  public Optional<UUID> findIdByReservaId(UUID reservaId) {
+    return jdbc.sql("SELECT id FROM pedido WHERE reserva_id = :reservaId")
+        .param("reservaId", reservaId)
+        .query(UUID.class)
+        .optional();
+  }
+
+  @Override
   public void updateEstado(Pedido pedido) {
     int changed =
         jdbc.sql(

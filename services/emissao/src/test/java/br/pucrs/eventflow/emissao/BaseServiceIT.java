@@ -149,6 +149,7 @@ class BaseServiceIT {
     // Required, but only read when a request carries a token; the health check needs none.
     args.add("--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow");
     args.add("--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs");
+    args.addAll(TicketTestSettings.args());
     args.addAll(List.of(extraArgs));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));

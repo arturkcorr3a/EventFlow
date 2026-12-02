@@ -14,6 +14,9 @@ test-reports/
 .env.*
 !.env.example
 
+# PDFs dos ingressos gerados ao rodar a Emissão fora do Docker (PDF_STORAGE_DIR do .env.example)
+services/emissao/data/
+
 # IDEs e sistema
 .idea/
 *.iml

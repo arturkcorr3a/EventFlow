@@ -35,4 +35,12 @@ public interface ReservaRepository {
    *     transaction must then roll back
    */
   void close(Reserva reserva);
+
+  /**
+   * Stores as CONFIRMADA a reservation that was active, once its payment is consumed (US-32).
+   *
+   * @throws IllegalStateException when the stored reservation is no longer active; the caller's
+   *     transaction must then roll back
+   */
+  void confirm(Reserva reserva);
 }

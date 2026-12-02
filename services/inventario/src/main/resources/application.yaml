@@ -25,6 +25,14 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+    consumer:
+      # Consumers of US-32: the offset is committed by the listener after each message, once the
+      # transaction that applied it and recorded evento_processado has committed.
+      group-id: inventario
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
   servlet:
     multipart:
       max-file-size: 2MB
@@ -37,6 +45,14 @@ spring:
           # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+consumer:
+  # Retries of a failed message before it goes to <topic>.DLT (US-32, design D7):
+  # 1 s, 2 s and 4 s.
+  retry:
+    initial-interval-ms: 1000
+    multiplier: 2.0
+    max-attempts: 3
 
 outbox:
   relay:

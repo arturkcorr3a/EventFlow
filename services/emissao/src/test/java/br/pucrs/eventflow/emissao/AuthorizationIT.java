@@ -19,6 +19,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -75,9 +76,9 @@ class AuthorizationIT {
         });
     jwksServer.start();
 
-    service =
-        new SpringApplicationBuilder(EmissaoApplication.class)
-            .run(
+    List<String> args =
+        new ArrayList<>(
+            List.of(
                 "--DB_URL=" + PG.getJdbcUrl(),
                 "--DB_USER=" + PG.getUsername(),
                 "--DB_PASSWORD=" + PG.getPassword(),
@@ -85,7 +86,10 @@ class AuthorizationIT {
                 "--KEYCLOAK_ISSUER_URI=" + ISSUER,
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:"
                     + jwksServer.getAddress().getPort()
-                    + "/certs");
+                    + "/certs"));
+    args.addAll(TicketTestSettings.args());
+    service =
+        new SpringApplicationBuilder(EmissaoApplication.class).run(args.toArray(String[]::new));
   }
 
   @AfterAll
