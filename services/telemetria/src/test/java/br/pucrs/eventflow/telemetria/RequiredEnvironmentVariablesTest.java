@@ -18,6 +18,21 @@ class RequiredEnvironmentVariablesTest {
         .satisfies(error -> assertThat(messageChain(error)).contains("DB_URL"));
   }
 
+  @Test
+  void refusesToStartWithoutKafkaBootstrapServersNamingTheVariable() {
+    assertThatThrownBy(
+            () ->
+                new SpringApplicationBuilder(TelemetriaApplication.class)
+                    .run(
+                        "--DB_URL=jdbc:postgresql://localhost:5432/telemetria_db",
+                        "--DB_USER=user",
+                        "--DB_PASSWORD=password",
+                        "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
+                        "--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs",
+                        "--PORT=0"))
+        .satisfies(error -> assertThat(messageChain(error)).contains("KAFKA_BOOTSTRAP_SERVERS"));
+  }
+
   private static String messageChain(Throwable error) {
     StringBuilder messages = new StringBuilder();
     for (Throwable current = error; current != null; current = current.getCause()) {

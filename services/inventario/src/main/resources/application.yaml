@@ -42,6 +42,12 @@ outbox:
   relay:
     interval-ms: 1000
 
+inventario:
+  reserva:
+    # Interval between two scans for overdue reservations (US-24, design D1): a reservation
+    # expires at most this long after its deadline.
+    expiration-interval: ${RESERVA_EXPIRATION_INTERVAL:1s}
+
 server:
   port: ${PORT:8082}
 
@@ -53,10 +59,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:

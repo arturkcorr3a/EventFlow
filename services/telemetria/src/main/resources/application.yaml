@@ -11,6 +11,21 @@ spring:
     hikari:
       # Keeps the health check from hanging for 30 s (the default) when the database is down.
       connection-timeout: 5000
+  kafka:
+    # Empty default: RequiredEnvironmentVariables refuses to start without KAFKA_BOOTSTRAP_SERVERS.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
+    producer:
+      # Navigation collection favors low latency over durability (docs/estrutura-mensageria-kafka.md §6.1).
+      acks: 1
+      properties:
+        enable.idempotence: false
+        max.block.ms: 1000
+    consumer:
+      group-id: telemetria
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
   security:
     oauth2:
       resourceserver:
@@ -20,6 +35,16 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
 
+eventflow:
+  telemetria:
+    prometheus:
+      url: ${PROMETHEUS_URL:http://localhost:9090}
+    kafka:
+      retry:
+        initial-interval-ms: 1000
+        multiplier: 2.0
+        max-attempts: 3
+
 server:
   port: ${PORT:8085}
 
@@ -27,10 +52,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:

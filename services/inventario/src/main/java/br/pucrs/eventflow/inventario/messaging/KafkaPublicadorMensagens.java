@@ -24,7 +24,8 @@ class KafkaPublicadorMensagens implements PublicadorMensagens {
   static final long TIMEOUT_SECONDS = 10;
 
   /** Topic of each aggregate type (modelo de mensageria, section 3). */
-  private static final Map<String, String> TOPICS = Map.of("EVENTO", "inventario.eventos");
+  private static final Map<String, String> TOPICS =
+      Map.of("EVENTO", "inventario.eventos", "RESERVA", "inventario.reservas");
 
   private final KafkaTemplate<String, String> kafka;
   private final JsonMapper json;

@@ -14,7 +14,7 @@ SPA usada por clientes, organizadores, operadores e administradores, em React co
 
 Nomes no código: só os termos de domínio ficam em português (`CatalogoPage`, `EventoPage`, `IngressosPage`); o resto do código fica em inglês. Os textos exibidos ao usuário e as URLs ficam em português.
 
-Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores`, `/admin/usuarios` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
+Rotas: `/` (catálogo), `/eventos/:eventoId`, `/login`, `/auth/callback` (retorno do Keycloak), `/perfil`, `/credenciamento`, `/reservas/:reservaId` (reserva temporária com a contagem regressiva do prazo, US-24, e o botão de desistir, US-25), `/meus-ingressos`, `/organizador`, `/operador`, `/admin`, `/admin/organizadores`, `/admin/usuarios` e `/admin/auditoria`. Qualquer outro caminho mostra "Página não encontrada".
 
 ## Autenticação
 
@@ -60,14 +60,23 @@ Para testar o login localmente, suba o Keycloak ([`infra/keycloak/README.md`](..
 
 `/` lista os eventos publicados com busca por nome e filtros de cidade, categoria e período (`src/pages/catalogo/CatalogoPage.tsx`), e `/eventos/:eventoId` mostra o evento com o lote vigente, o preço e a disponibilidade de cada setor (`EventoPage.tsx`). As duas são públicas: não exigem sessão nem enviam `Authorization`. As chamadas ficam em `src/api/catalogo.ts`.
 
+## Rastreamento de navegação (US-41)
+
+O SDK `src/api/telemetria.ts` mantém um `sessaoId` em `sessionStorage`, enfileira eventos de navegação (`trackVisualizacaoEvento`, `trackSelecaoAssento`, `trackInicioCheckout`) sem bloquear a interface e envia lotes para `POST /api/telemetria/navegacao` com `keepalive: true` quando a fila atinge 10 itens, após 2 s ou quando a aba fica oculta (`visibilitychange` / `pagehide`). O `Layout` conecta o access token da sessão quando autenticado; falhas de rede ou HTTP são ignoradas silenciosamente. A `EventoPage` já rastreia `VISUALIZACAO_EVENTO` ao carregar o evento.
+
 ## Auditoria de credenciais (US-17)
 
 `/admin/auditoria` (`src/pages/admin/AuditoriaPage.tsx`) consulta `GET /api/iam/admin/auditoria` com `authRequest` e mostra os registros numa tabela paginada (data e hora, tipo em português, usuário, IP e um resumo dos detalhes), do mais recente para o mais antigo. Os filtros são usuário (e-mail ou identificador), tipo e período; as datas são dias no fuso do navegador, e o dia final entra na busca (a SPA envia `ate` como o início do dia seguinte). A montagem da consulta e os rótulos ficam em `src/api/auditoria.ts`. A página não olha os papéis do usuário: quem não é Admin recebe `403` da API e vê "Acesso restrito a administradores." (guarda de rotas e menu por papel são da US-14).
+
+## Painel operacional (US-44)
+
+`/operador` (papel `OPERADOR`, chamando `GET /api/telemetria/operador/painel`) e `/admin/operacional` (papel `ADMIN`, linkado em `/admin`, chamando `GET /api/telemetria/admin/painel`) renderizam `src/pages/operador/OperadorDashboardPage.tsx` (cliente em `src/api/painelOperacional.ts`) com atualização automática a cada 5 s, seletor de janela (15/30/60 min), indicadores de vazão, latência p95, taxa de erros, lag Kafka, Outbox e DLQ, gráficos de barras e tabelas de saúde dos serviços e lag por consumidor.
 
 ## Telas do Organizador
 
 | Rota | Página | O que faz |
 |---|---|---|
+| `/organizador` | `src/pages/organizador/OrganizadorDashboardPage.tsx` | Painel de vendas em tempo real (US-43): seleciona entre os eventos do próprio Organizador, mostra ingressos vendidos, receita, conversão, reservas, gráfico de vendas por minuto e ocupação por setor, com assinatura WebSocket (`src/api/painelOrganizador.ts`) para atualização sem recarregar |
 | `/organizador/eventos` | `src/pages/organizador/EventosPage.tsx` | Lista paginada dos eventos do usuário, com o estado de cada um |
 | `/organizador/eventos/novo` | `EventoFormPage.tsx` | Formulário de criação (o evento nasce em rascunho) |
 | `/organizador/eventos/:eventoId` | `EventoFormPage.tsx` | Edição do rascunho, envio da imagem e ações Publicar, Encerrar e Cancelar evento |

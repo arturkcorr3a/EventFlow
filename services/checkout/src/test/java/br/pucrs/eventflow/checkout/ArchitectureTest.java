@@ -22,6 +22,7 @@ class ArchitectureTest {
   private static final String MESSAGING = BASE + ".messaging..";
   private static final String WORKERS = BASE + ".workers..";
   private static final String CONFIG = BASE + ".config..";
+  private static final String INVENTARIO = BASE + ".inventario..";
 
   @ArchTest
   static final ArchRule domainIsPlainJava =
@@ -89,5 +90,16 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(API, PERSISTENCE, MESSAGING)
+          .allowEmptyShould(true);
+
+  /** The HTTP client of the Inventário is an adapter like the others (US-27, design D8). */
+  @ArchTest
+  static final ArchRule inventarioClientDoesNotDependOnOtherAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage(INVENTARIO)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS)
           .allowEmptyShould(true);
 }
