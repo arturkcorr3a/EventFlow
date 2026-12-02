@@ -9,6 +9,10 @@
 #   maven        changed Maven projects (coverage report)
 #   integration  changed domain services, the only ones with Failsafe *IT tests
 # The "pipeline" filter selects every component.
+#
+# Catalog fields: "domain" marks the domain services (integration tests and the domain
+# coverage gate); "coverageGate" applies the gate to a non-domain component; "package"
+# is the Java package when it differs from the name (br.pucrs.eventflow.<package>).
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -23,6 +27,7 @@ catalog='[
   {"name": "emissao", "path": "services/emissao", "kind": "maven", "domain": true},
   {"name": "telemetria", "path": "services/telemetria", "kind": "maven", "domain": true},
   {"name": "gateway", "path": "services/gateway", "kind": "maven", "domain": false},
+  {"name": "simulador-pagamento", "path": "services/simulador-pagamento", "kind": "maven", "domain": false, "coverageGate": true, "package": "simulador"},
   {"name": "frontend", "path": "frontend", "kind": "node", "domain": false}
 ]'
 

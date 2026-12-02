@@ -257,7 +257,7 @@ check_keycloak() {
 # --- Services, gateway and SPA --------------------------------------------------
 
 one_shot_containers=(kafka-init)
-declare -A service_ports=([gateway]=8080 [iam]=8081 [inventario]=8082 [checkout]=8083 [emissao]=8084 [telemetria]=8085)
+declare -A service_ports=([gateway]=8080 [iam]=8081 [inventario]=8082 [checkout]=8083 [emissao]=8084 [telemetria]=8085 [simulador-pagamento]=8086)
 
 # First migration of a service database: its installed_on only changes if the
 # database is recreated.
@@ -324,7 +324,8 @@ check_dependencies() {
 check_services() {
   echo "Services, gateway and SPA"
   local name
-  for name in gateway "${services[@]}"; do
+  # The payment simulator has no database, so it is not in "services" (US-29).
+  for name in gateway "${services[@]}" simulador-pagamento; do
     if response_contains "http://localhost:${service_ports[$name]}/actuator/health" '"status":"UP"'; then
       pass "$name /actuator/health is UP"
     else
