@@ -24,10 +24,10 @@ US-29 · Simulador de gateway de pagamento. Comandos `./mvnw` em `services/simul
 
 ## 5. Pipeline, Compose e documentação
 
-- [ ] 5.1 Cadastrar `simulador-pagamento` em `scripts/ci-components.sh` (`domain: false`, `package`, `coverageGate`), no filtro do job `changes`, no gate de cobertura, no relatório de cobertura e no `bake-action` do *smoke test* do `ci.yml`, e na matriz do `release.yml`; aceitar `nome:pacote` em `scripts/coverage-report.sh` com caso novo em `scripts/coverage-report.test.sh`; verificar com `bash scripts/coverage-report.test.sh` e `scripts/ci-components.sh '["simulador-pagamento"]'`
-- [ ] 5.2 Adicionar o serviço ao `docker-compose.yml` (porta 8086, variáveis `SIMULATOR_*`, sem `depends_on`), a variável reservada `PAGAMENTO_GATEWAY_URL` no Checkout e a verificação de saúde em `scripts/check-environment.sh`; verificar com `docker compose config` e subindo só o simulador num projeto próprio (`docker compose -p us29 up -d --wait simulador-pagamento`), com os `curl` do README, e derrubando esse projeto
-- [ ] 5.3 Escrever `services/simulador-pagamento/README.md` com o contrato completo e exemplos `curl`, e atualizar `services/README.md`, `README.md` da raiz (portas), `docs/arquitetura-c4.md` (contrato resumido, conflitos do design D10 e estado atual) e `docs/pipeline-desenvolvimento.md`
-- [ ] 5.4 Rodar `./mvnw verify` no serviço, `bash -n` nos scripts alterados e `openspec validate us-29-simulador-gateway-pagamento --strict`
+- [x] 5.1 Cadastrar `simulador-pagamento` em `scripts/ci-components.sh` (`domain: false`, `package`, `coverageGate`), no filtro do job `changes`, no gate de cobertura, no relatório de cobertura e no `bake-action` do *smoke test* do `ci.yml`, e na matriz do `release.yml`; aceitar `nome:pacote` em `scripts/coverage-report.sh` com caso novo em `scripts/coverage-report.test.sh`; verificar com `bash scripts/coverage-report.test.sh` e `scripts/ci-components.sh '["simulador-pagamento"]'`
+- [x] 5.2 Adicionar o serviço ao `docker-compose.yml` (porta 8086, variáveis `SIMULATOR_*`, sem `depends_on`), a variável reservada `PAGAMENTO_GATEWAY_URL` no Checkout e a verificação de saúde em `scripts/check-environment.sh`; verificar com `docker compose config` e subindo só o simulador num projeto próprio (`docker compose -p us29 up -d --wait simulador-pagamento`), com os `curl` do README, e derrubando esse projeto
+- [x] 5.3 Escrever `services/simulador-pagamento/README.md` com o contrato completo e exemplos `curl`, e atualizar `services/README.md`, `README.md` da raiz (portas), `docs/arquitetura-c4.md` (contrato resumido, conflitos do design D10 e estado atual) e `docs/pipeline-desenvolvimento.md`
+- [x] 5.4 Rodar `./mvnw verify` no serviço, `bash -n` nos scripts alterados e `openspec validate us-29-simulador-gateway-pagamento --strict`
 
 ## Workflow follow-up
 
