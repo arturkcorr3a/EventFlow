@@ -2,6 +2,25 @@
 
 Pedidos, checkout e transações. Mantém a máquina de estados do pedido (Criado, Reservado, Aguardando, Pago, Expirado), exige `Idempotency-Key` nas requisições de compra, integra o simulador de gateway de pagamento e publica os eventos de pagamento no Kafka pelo padrão Transactional Outbox.
 
+## Pedido
+
+O pedido nasce de uma reserva ativa do Inventário e avança pela máquina de estados da US-27 (spec [`pedido-estados`](../../openspec/specs/pedido-estados/spec.md); diagrama na seção 6.1 do [modelo de dados](../../docs/modelo-dados-conceitual.md)):
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/checkout/pedidos` | Corpo `{ "reservaId": "<uuid>" }`. Lê a reserva no Inventário com o token do cliente e o evento no catálogo, cria o pedido com as cópias de cliente, evento, setores e preços e o leva de `CRIADO` a `RESERVADO`. `201` com `Location` e o pedido; `400` sem `reservaId`; `401` sem token ou com token sem e-mail; `403` reserva de outro usuário; `404` reserva inexistente; `409` `RESERVA_INDISPONIVEL` (não `ATIVA` ou vencida) ou `PEDIDO_JA_EXISTE`; `503` Inventário fora do ar |
+| `GET /api/checkout/pedidos/{pedidoId}` | O pedido com itens e transições aceitas, só para o dono (`404` para os demais) |
+
+```bash
+curl -X POST http://localhost:8080/api/checkout/pedidos \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"reservaId":"<id da reserva criada em POST /api/inventario/reservas>"}'
+```
+
+Estados: `CRIADO`, `RESERVADO`, `AGUARDANDO`, `PAGO` e `EXPIRADO`; os dois últimos são finais. As transições são pedidas pelo caso de uso `PedidoService.transicionar(pedidoId, motivo)`, que as US-30 (pagamento) e US-32 (eventos de reserva) vão chamar. Cada transição grava `historico_pedido` e, quando aceita, uma mensagem na outbox (agregado `PEDIDO`) na mesma transação: `order.paid` na chegada a `PAGO` e `order.status-changed` nas demais. Uma transição não permitida é gravada com `aceita = false` e registrada em log, sem mudar o pedido.
+
+A rota de criação ainda não exige `Idempotency-Key`; o filtro é da US-28, e a restrição única em `pedido.reserva_id` já impede dois pedidos para a mesma reserva.
+
 ## Estrutura
 
 Projeto Spring Boot gerado a partir de [`services/_template`](../_template/) com `scripts/new-service.sh`. Os pacotes em `src/main/java/br/pucrs/eventflow/checkout/` seguem as camadas da [arquitetura C4](../../docs/arquitetura-c4.md) (seção 5):
@@ -31,9 +50,9 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `KEYCLOAK_ISSUER_URI` | Sim | — | Emissor esperado no `iss` do JWT (`http://localhost:8180/realms/eventflow`) |
 | `KEYCLOAK_JWK_SET_URI` | Sim | — | Chaves públicas (JWKS) do realm, para validar a assinatura do JWT |
 | `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Kafka onde o worker do Outbox publica (`kafka:9092` no Compose, `localhost:9094` no host); também dos consumidores da US-32 |
-| `INVENTARIO_URL` | Reservada | — | Consulta da reserva no Inventário (US-28); passada pelo Compose, ainda não lida pelo código |
+| `INVENTARIO_URL` | Não | `http://localhost:8082` | Endereço interno do Inventário, lido na criação do pedido (US-27); o Compose passa `http://inventario:8082` |
 
-As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
+Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`). Valores de exemplo estão em [`.env.example`](.env.example).
 
 As migrações ficam em `src/main/resources/db/migration` e são aplicadas pelo Flyway na subida. A `V1__base.sql` não cria tabelas; as novas migrações começam em `V2`.
 

@@ -55,3 +55,9 @@ logging:
   structured:
     format:
       console: ecs
+
+eventflow:
+  inventario:
+    # Internal address of the Inventário, read when an order is created (US-27, design D9). The
+    # Compose passes INVENTARIO_URL; the default serves a service run outside the container.
+    url: ${INVENTARIO_URL:http://localhost:8082}
