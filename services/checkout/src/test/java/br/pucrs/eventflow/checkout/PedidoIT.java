@@ -2,6 +2,9 @@ package br.pucrs.eventflow.checkout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.pucrs.eventflow.checkout.application.IdempotencyKey;
+import br.pucrs.eventflow.checkout.application.IdempotencyOperation;
+import br.pucrs.eventflow.checkout.application.IdempotencyService;
 import br.pucrs.eventflow.checkout.application.PedidoService;
 import br.pucrs.eventflow.checkout.domain.MotivoTransicao;
 import br.pucrs.eventflow.checkout.domain.TransicaoPedido;
@@ -20,6 +23,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,13 +32,19 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,11 +59,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Scenarios of the pedido-estados spec (US-27) over HTTP and against a real PostgreSQL. The test
- * plays Keycloak (a JWKS with its own key) and the Inventário (an HTTP server answering the
- * reservation and catalog routes that each test registers), and owns the clock of the service.
- * Transitions that later stories trigger (payment, expiration) go through the {@link PedidoService}
- * bean, as those stories will.
+ * Scenarios of the pedido-estados (US-27) and idempotencia-checkout (US-28) specs over HTTP and
+ * against a real PostgreSQL. The test plays Keycloak (a JWKS with its own key) and the Inventário
+ * (an HTTP server answering the reservation and catalog routes that each test registers), and owns
+ * the clock of the service. Transitions that later stories trigger (payment, expiration) go through
+ * the {@link PedidoService} bean, as those stories will.
  */
 @ExtendWith(OutputCaptureExtension.class)
 @SuppressWarnings("checkstyle:AbbreviationAsWordInName") // IT suffix required by Failsafe
@@ -67,6 +77,8 @@ class PedidoIT {
   static final MutableClock CLOCK = new MutableClock(Instant.now().truncatedTo(ChronoUnit.MICROS));
   static final Map<String, FakeResponse> INVENTARIO_ROUTES = new ConcurrentHashMap<>();
   static final Map<String, String> INVENTARIO_AUTHORIZATION = new ConcurrentHashMap<>();
+  static final Map<String, AtomicInteger> INVENTARIO_CALLS = new ConcurrentHashMap<>();
+  static final Map<String, Gate> INVENTARIO_GATES = new ConcurrentHashMap<>();
 
   static final RSAKey REALM_KEY;
   static final HttpServer JWKS;
@@ -74,6 +86,7 @@ class PedidoIT {
   static final ConfigurableApplicationContext SERVICE;
   static final JdbcClient JDBC;
   static final PedidoService PEDIDO_SERVICE;
+  static final IdempotencyService IDEMPOTENCY_SERVICE;
 
   static final HttpClient HTTP = HttpClient.newHttpClient();
   static final JsonMapper JSON = JsonMapper.builder().build();
@@ -103,6 +116,7 @@ class PedidoIT {
                   "--INVENTARIO_URL=http://localhost:" + INVENTARIO.getAddress().getPort());
       JDBC = SERVICE.getBean(JdbcClient.class);
       PEDIDO_SERVICE = SERVICE.getBean(PedidoService.class);
+      IDEMPOTENCY_SERVICE = SERVICE.getBean(IdempotencyService.class);
     } catch (Exception e) {
       throw new ExceptionInInitializerError(e);
     }
@@ -484,6 +498,353 @@ class PedidoIT {
     assertThat(versions).contains("2", "3");
   }
 
+  // ---------------------------------------------------------------- idempotency (US-28)
+
+  @Test
+  void creationWithoutKeyIsBadRequest() throws Exception {
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> response =
+        post(PEDIDOS, body(reserva.id()), token(UUID.randomUUID()), null);
+
+    assertThat(response.statusCode()).isEqualTo(400);
+    assertThat(json(response).path("codigo").asString()).isEqualTo("IDEMPOTENCY_KEY_AUSENTE");
+    assertThat(pedidosDaReserva(reserva.id())).isZero();
+    assertThat(chamadasDaReserva(reserva)).isZero();
+  }
+
+  @Test
+  void blankKeyIsMissing() throws Exception {
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> response =
+        post(PEDIDOS, body(reserva.id()), token(UUID.randomUUID()), "   ");
+
+    assertThat(response.statusCode()).isEqualTo(400);
+    assertThat(json(response).path("codigo").asString()).isEqualTo("IDEMPOTENCY_KEY_AUSENTE");
+  }
+
+  @Test
+  void keyLongerThan255IsInvalid() throws Exception {
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> response =
+        post(PEDIDOS, body(reserva.id()), token(UUID.randomUUID()), "k".repeat(256));
+
+    assertThat(response.statusCode()).isEqualTo(400);
+    assertThat(json(response).path("codigo").asString()).isEqualTo("IDEMPOTENCY_KEY_INVALIDA");
+    assertThat(pedidosDaReserva(reserva.id())).isZero();
+  }
+
+  @Test
+  void firstRequestIsCompletedWithItsResponseForTwentyFourHours() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+
+    HttpResponse<String> response = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    assertThat(response.statusCode()).isEqualTo(201);
+    assertThat(response.headers().firstValue("Idempotent-Replayed")).isEmpty();
+    Chave chave = chave(cliente, key).orElseThrow();
+    assertThat(chave.estado()).isEqualTo("CONCLUIDA");
+    assertThat(chave.status()).isEqualTo(201);
+    assertThat(chave.corpo()).isEqualTo(json(response));
+    assertThat(chave.expiraEm()).isEqualTo(chave.criadaEm().plus(Duration.ofHours(24)));
+  }
+
+  @Test
+  void sameKeyForDifferentCustomersIsIndependent() throws Exception {
+    String key = UUID.randomUUID().toString();
+    Reserva primeira = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Reserva segunda = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> um = post(PEDIDOS, body(primeira.id()), token(UUID.randomUUID()), key);
+    HttpResponse<String> outro = post(PEDIDOS, body(segunda.id()), token(UUID.randomUUID()), key);
+
+    assertThat(um.statusCode()).isEqualTo(201);
+    assertThat(outro.statusCode()).isEqualTo(201);
+    assertThat(outro.headers().firstValue("Idempotent-Replayed")).isEmpty();
+    assertThat(pedidosDaReserva(segunda.id())).isEqualTo(1);
+  }
+
+  @Test
+  void sameKeyInAnotherOperationIsANewKey() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String key = UUID.randomUUID().toString();
+    criar(cliente, reservaNoInventario("ATIVA", Duration.ofMinutes(10)), key);
+
+    IdempotencyService.Claim claim =
+        IDEMPOTENCY_SERVICE.claim(
+            new IdempotencyKey(cliente, IdempotencyOperation.PAGAR_PEDIDO, key), "payment");
+
+    assertThat(claim).isInstanceOf(IdempotencyService.Started.class);
+    IDEMPOTENCY_SERVICE.release(((IdempotencyService.Started) claim).claim());
+  }
+
+  @Test
+  void doubleClickReplaysTheOriginalResponse() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+    HttpResponse<String> original = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    HttpResponse<String> repeticao = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    assertThat(repeticao.statusCode()).isEqualTo(201);
+    assertThat(repeticao.headers().firstValue("Idempotent-Replayed")).hasValue("true");
+    assertThat(repeticao.headers().firstValue("Content-Type"))
+        .hasValueSatisfying(type -> assertThat(type).startsWith("application/json"));
+    assertThat(json(repeticao)).isEqualTo(json(original));
+    assertThat(repeticao.headers().firstValue("Location"))
+        .isEqualTo(original.headers().firstValue("Location"));
+    UUID pedidoId = UUID.fromString(json(original).path("id").asString());
+    assertThat(pedidosDaReserva(reserva.id())).isEqualTo(1);
+    assertThat(outbox(pedidoId)).hasSize(1);
+    assertThat(chamadasDaReserva(reserva)).isEqualTo(1);
+  }
+
+  @Test
+  void replayReturnsTheOriginalResponseAfterTheOrderChanged() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+    UUID pedidoId = criar(cliente, reserva, key);
+    transicionar(pedidoId, MotivoTransicao.PAGAMENTO_INICIADO);
+
+    HttpResponse<String> repeticao = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    assertThat(repeticao.statusCode()).isEqualTo(201);
+    assertThat(json(repeticao).path("estado").asString()).isEqualTo("RESERVADO");
+    assertThat(estado(pedidoId)).isEqualTo("AGUARDANDO");
+  }
+
+  @Test
+  void otherFormattingOfTheSameBodyIsAReplay() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+    criar(cliente, reserva, key);
+    String outraFormatacao =
+        "{\n  \"reservaId\" :  \"" + reserva.id().toString().toUpperCase() + "\"\n}";
+
+    HttpResponse<String> repeticao = post(PEDIDOS, outraFormatacao, token(cliente), key);
+
+    assertThat(repeticao.statusCode()).isEqualTo(201);
+    assertThat(repeticao.headers().firstValue("Idempotent-Replayed")).hasValue("true");
+  }
+
+  @Test
+  void sameKeyForAnotherReservationIsUnprocessable() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String key = UUID.randomUUID().toString();
+    criar(cliente, reservaNoInventario("ATIVA", Duration.ofMinutes(10)), key);
+    Reserva outra = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> response = post(PEDIDOS, body(outra.id()), token(cliente), key);
+
+    assertThat(response.statusCode()).isEqualTo(422);
+    assertThat(json(response).path("codigo").asString()).isEqualTo("IDEMPOTENCY_KEY_REUSADA");
+    assertThat(pedidosDaReserva(outra.id())).isZero();
+    assertThat(chamadasDaReserva(outra)).isZero();
+  }
+
+  @Test
+  void anotherBodyWhileTheKeyIsInProcessingIsUnprocessable() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String token = token(cliente);
+    String key = UUID.randomUUID().toString();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Reserva outra = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Gate gate = gate(reserva);
+    try {
+      final CompletableFuture<HttpResponse<String>> primeira =
+          postAsync(PEDIDOS, body(reserva.id()), token, key);
+      gate.awaitArrivals(1);
+
+      HttpResponse<String> segunda = post(PEDIDOS, body(outra.id()), token, key);
+
+      assertThat(segunda.statusCode()).isEqualTo(422);
+      assertThat(json(segunda).path("codigo").asString()).isEqualTo("IDEMPOTENCY_KEY_REUSADA");
+      gate.openAll();
+      assertThat(primeira.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(201);
+    } finally {
+      closeGate(reserva, gate);
+    }
+  }
+
+  @Test
+  void repetitionDuringTheFirstExecutionIsInProgress() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String token = token(cliente);
+    String key = UUID.randomUUID().toString();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Gate gate = gate(reserva);
+    try {
+      final CompletableFuture<HttpResponse<String>> primeira =
+          postAsync(PEDIDOS, body(reserva.id()), token, key);
+      gate.awaitArrivals(1);
+      // Committed before the use case runs, so that this request sees it.
+      assertThat(chave(cliente, key).orElseThrow().estado()).isEqualTo("EM_PROCESSAMENTO");
+
+      HttpResponse<String> segunda = post(PEDIDOS, body(reserva.id()), token, key);
+
+      assertThat(segunda.statusCode()).isEqualTo(409);
+      assertThat(json(segunda).path("codigo").asString())
+          .isEqualTo("IDEMPOTENCY_KEY_EM_PROCESSAMENTO");
+      gate.openAll();
+      assertThat(primeira.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(201);
+      assertThat(pedidosDaReserva(reserva.id())).isEqualTo(1);
+    } finally {
+      closeGate(reserva, gate);
+    }
+  }
+
+  @Test
+  void simultaneousRequestsWithTheSameKeyExecuteOnce() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String token = token(cliente);
+    String key = UUID.randomUUID().toString();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Gate gate = gate(reserva);
+    try {
+      List<CompletableFuture<HttpResponse<String>>> respostas =
+          List.of(
+              postAsync(PEDIDOS, body(reserva.id()), token, key),
+              postAsync(PEDIDOS, body(reserva.id()), token, key));
+      // The one that lost the claim answers without reaching the Inventário.
+      CompletableFuture.anyOf(respostas.toArray(CompletableFuture[]::new))
+          .get(10, TimeUnit.SECONDS);
+      gate.openAll();
+
+      List<Integer> status = new ArrayList<>();
+      for (CompletableFuture<HttpResponse<String>> resposta : respostas) {
+        status.add(resposta.get(10, TimeUnit.SECONDS).statusCode());
+      }
+      assertThat(status).containsExactlyInAnyOrder(201, 409);
+      assertThat(chamadasDaReserva(reserva)).isEqualTo(1);
+      assertThat(pedidosDaReserva(reserva.id())).isEqualTo(1);
+    } finally {
+      closeGate(reserva, gate);
+    }
+  }
+
+  @Test
+  void retryAfterTheInventarioFailedRunsAgain() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+    String path = "/api/inventario/reservas/" + reserva.id();
+    FakeResponse ativa = INVENTARIO_ROUTES.put(path, new FakeResponse(500, "{}"));
+
+    HttpResponse<String> falha = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+    assertThat(falha.statusCode()).isEqualTo(503);
+    assertThat(chave(cliente, key)).isEmpty();
+    INVENTARIO_ROUTES.put(path, ativa);
+
+    HttpResponse<String> novaTentativa = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    assertThat(novaTentativa.statusCode()).isEqualTo(201);
+    assertThat(novaTentativa.headers().firstValue("Idempotent-Replayed")).isEmpty();
+    assertThat(pedidosDaReserva(reserva.id())).isEqualTo(1);
+  }
+
+  @Test
+  void businessErrorIsNotStored() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    UUID reservaId = UUID.randomUUID();
+    String key = UUID.randomUUID().toString();
+    INVENTARIO_ROUTES.put(
+        "/api/inventario/reservas/" + reservaId,
+        new FakeResponse(404, "{\"codigo\":\"RESERVA_NAO_ENCONTRADA\"}"));
+
+    HttpResponse<String> response = post(PEDIDOS, body(reservaId), token(cliente), key);
+
+    assertThat(response.statusCode()).isEqualTo(404);
+    assertThat(chave(cliente, key)).isEmpty();
+  }
+
+  @Test
+  void lostCompletionRollsTheOrderBack() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String token = token(cliente);
+    String key = UUID.randomUUID().toString();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    Gate gate = gate(reserva);
+    try {
+      final CompletableFuture<HttpResponse<String>> original =
+          postAsync(PEDIDOS, body(reserva.id()), token, key);
+      gate.awaitArrivals(1);
+      // The original looks stuck: a repetition takes the key over and waits at the Inventário.
+      CLOCK.advance(Duration.ofSeconds(61));
+      final CompletableFuture<HttpResponse<String>> retomada =
+          postAsync(PEDIDOS, body(reserva.id()), token, key);
+      gate.awaitArrivals(1);
+
+      gate.open(0);
+      HttpResponse<String> perdida = original.get(10, TimeUnit.SECONDS);
+
+      assertThat(perdida.statusCode()).isEqualTo(500);
+      assertThat(pedidosDaReserva(reserva.id())).isZero();
+      gate.open(1);
+      HttpResponse<String> vencedora = retomada.get(10, TimeUnit.SECONDS);
+      assertThat(vencedora.statusCode()).isEqualTo(201);
+      assertThat(pedidosDaReserva(reserva.id())).isEqualTo(1);
+      assertThat(chave(cliente, key).orElseThrow().corpo()).isEqualTo(json(vencedora));
+    } finally {
+      closeGate(reserva, gate);
+    }
+  }
+
+  @Test
+  void keyStuckPastTheProcessingTimeoutIsTakenOver() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    Reserva reserva = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+    String key = UUID.randomUUID().toString();
+    // An instance claimed the key for this request and died before completing it.
+    IDEMPOTENCY_SERVICE.claim(
+        new IdempotencyKey(cliente, IdempotencyOperation.CRIAR_PEDIDO, key),
+        IdempotencyService.hash(body(reserva.id())));
+    assertThat(post(PEDIDOS, body(reserva.id()), token(cliente), key).statusCode()).isEqualTo(409);
+    CLOCK.advance(Duration.ofSeconds(61));
+
+    HttpResponse<String> response = post(PEDIDOS, body(reserva.id()), token(cliente), key);
+
+    assertThat(response.statusCode()).isEqualTo(201);
+    assertThat(chave(cliente, key).orElseThrow().estado()).isEqualTo("CONCLUIDA");
+  }
+
+  @Test
+  void keyReusedAfterTwentyFourHoursRunsAsNew() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String key = UUID.randomUUID().toString();
+    criar(cliente, reservaNoInventario("ATIVA", Duration.ofMinutes(10)), key);
+    CLOCK.advance(Duration.ofHours(24).plusSeconds(1));
+    Reserva outra = reservaNoInventario("ATIVA", Duration.ofMinutes(10));
+
+    HttpResponse<String> response = post(PEDIDOS, body(outra.id()), token(cliente), key);
+
+    assertThat(response.statusCode()).isEqualTo(201);
+    assertThat(response.headers().firstValue("Idempotent-Replayed")).isEmpty();
+    assertThat(pedidosDaReserva(outra.id())).isEqualTo(1);
+  }
+
+  @Test
+  void cleanupRemovesOnlyTheExpiredKeys() throws Exception {
+    UUID cliente = UUID.randomUUID();
+    String vencida = UUID.randomUUID().toString();
+    String valida = UUID.randomUUID().toString();
+    criar(cliente, reservaNoInventario("ATIVA", Duration.ofMinutes(10)), vencida);
+    CLOCK.advance(Duration.ofHours(24).plusSeconds(1));
+    criar(cliente, reservaNoInventario("ATIVA", Duration.ofMinutes(10)), valida);
+
+    int removidas = IDEMPOTENCY_SERVICE.purgeExpired();
+
+    assertThat(removidas).isPositive();
+    assertThat(chave(cliente, vencida)).isEmpty();
+    assertThat(chave(cliente, valida)).isPresent();
+  }
+
   // ---------------------------------------------------------------- fixtures
 
   /** A reservation known to the fake Inventário, with its event in the catalog. */
@@ -494,6 +855,80 @@ class PedidoIT {
   record Linha(String origem, String destino, boolean aceita, String motivo) {}
 
   record Mensagem(String agregadoTipo, String tipo, JsonNode payload) {}
+
+  record Chave(String estado, Integer status, JsonNode corpo, Instant criadaEm, Instant expiraEm) {}
+
+  /**
+   * Holds the requests that reach a route of the fake Inventário until the test opens them, each
+   * arrival on its own, in the order they arrived. Every wait is bounded, below the read timeout of
+   * the Inventário client (5 s).
+   */
+  static final class Gate {
+
+    private final List<CountDownLatch> waiting = new CopyOnWriteArrayList<>();
+    private final Semaphore arrivals = new Semaphore(0);
+
+    void pass() {
+      CountDownLatch released = new CountDownLatch(1);
+      waiting.add(released);
+      arrivals.release();
+      try {
+        released.await(4, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+
+    void awaitArrivals(int count) throws InterruptedException {
+      assertThat(arrivals.tryAcquire(count, 5, TimeUnit.SECONDS)).as("arrivals").isTrue();
+    }
+
+    void open(int arrival) {
+      waiting.get(arrival).countDown();
+    }
+
+    void openAll() {
+      waiting.forEach(CountDownLatch::countDown);
+    }
+  }
+
+  static Gate gate(Reserva reserva) {
+    Gate gate = new Gate();
+    INVENTARIO_GATES.put("/api/inventario/reservas/" + reserva.id(), gate);
+    return gate;
+  }
+
+  static void closeGate(Reserva reserva, Gate gate) {
+    INVENTARIO_GATES.remove("/api/inventario/reservas/" + reserva.id());
+    gate.openAll();
+  }
+
+  /** How many times the reservation was read in the fake Inventário. */
+  static int chamadasDaReserva(Reserva reserva) {
+    AtomicInteger calls = INVENTARIO_CALLS.get("/api/inventario/reservas/" + reserva.id());
+    return calls == null ? 0 : calls.get();
+  }
+
+  /** The stored idempotency key of the creation of an order, if any. */
+  static Optional<Chave> chave(UUID cliente, String key) {
+    return JDBC.sql(
+            """
+            SELECT estado, status_http, corpo_resposta::text AS corpo, criada_em, expira_em
+            FROM chave_idempotencia
+            WHERE cliente_id = :cliente AND operacao = 'CRIAR_PEDIDO' AND chave = :chave
+            """)
+        .param("cliente", cliente)
+        .param("chave", key)
+        .query(
+            (row, rowNumber) ->
+                new Chave(
+                    row.getString("estado"),
+                    (Integer) row.getObject("status_http"),
+                    row.getString("corpo") == null ? null : JSON.readTree(row.getString("corpo")),
+                    row.getObject("criada_em", java.time.OffsetDateTime.class).toInstant(),
+                    row.getObject("expira_em", java.time.OffsetDateTime.class).toInstant()))
+        .optional();
+  }
 
   /**
    * Registers in the fake Inventário a reservation with a numbered seat (250.00) and a standing
@@ -557,7 +992,12 @@ class PedidoIT {
 
   /** Creates the order of the reservation through the API and returns its id. */
   static UUID criar(UUID cliente, Reserva reserva) throws Exception {
-    HttpResponse<String> response = post(PEDIDOS, body(reserva.id()), token(cliente));
+    return criar(cliente, reserva, UUID.randomUUID().toString());
+  }
+
+  /** Creates the order of the reservation with the given key and returns its id. */
+  static UUID criar(UUID cliente, Reserva reserva, String key) throws Exception {
+    HttpResponse<String> response = post(PEDIDOS, body(reserva.id()), token(cliente), key);
     assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
     return UUID.fromString(json(response).path("id").asString());
   }
@@ -633,11 +1073,31 @@ class PedidoIT {
 
   // ---------------------------------------------------------------- HTTP and tokens
 
+  /** A POST with a new random {@code Idempotency-Key}, as every purchase must carry (US-28). */
   static HttpResponse<String> post(String path, String body, String token) throws Exception {
-    return send(
+    return post(path, body, token, UUID.randomUUID().toString());
+  }
+
+  /** A POST with the given {@code Idempotency-Key}; none when {@code key} is null. */
+  static HttpResponse<String> post(String path, String body, String token, String key)
+      throws Exception {
+    return send(postRequest(path, body, token, key));
+  }
+
+  static CompletableFuture<HttpResponse<String>> postAsync(
+      String path, String body, String token, String key) {
+    return HTTP.sendAsync(postRequest(path, body, token, key).build(), BodyHandlers.ofString());
+  }
+
+  static HttpRequest.Builder postRequest(String path, String body, String token, String key) {
+    HttpRequest.Builder request =
         request(path, token)
             .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body)));
+            .POST(HttpRequest.BodyPublishers.ofString(body));
+    if (key != null) {
+      request.header("Idempotency-Key", key);
+    }
+    return request;
   }
 
   static HttpResponse<String> get(String path, String token) throws Exception {
@@ -711,6 +1171,11 @@ class PedidoIT {
           String authorization = exchange.getRequestHeaders().getFirst("Authorization");
           if (authorization != null) {
             INVENTARIO_AUTHORIZATION.put(path, authorization);
+          }
+          INVENTARIO_CALLS.computeIfAbsent(path, key -> new AtomicInteger()).incrementAndGet();
+          Gate gate = INVENTARIO_GATES.get(path);
+          if (gate != null) {
+            gate.pass();
           }
           FakeResponse response = INVENTARIO_ROUTES.getOrDefault(path, new FakeResponse(404, "{}"));
           byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);

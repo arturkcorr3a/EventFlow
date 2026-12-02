@@ -537,6 +537,13 @@ Implementa o cabeçalho `Idempotency-Key` nas rotas de criação de pedido e de 
 
 Passado `expira_em`, a chave é ignorada e removida por uma rotina de limpeza.
 
+Decisões da implementação no Checkout (US-28):
+
+- **Escopo:** a chave vale por cliente (`sub` do token) e operação; o mesmo valor em outro cliente ou na outra operação é outra chave. `hash_corpo` é o SHA-256 da requisição já interpretada (corpo e, na US-30, o `pedidoId` do caminho), não dos bytes enviados.
+- **O que é gravado:** só respostas de sucesso. `corpo_resposta` é o JSON devolvido na primeira resposta; a `Location` não é gravada e é refeita a partir do `id` do corpo.
+- **Falha da execução:** a linha `EM_PROCESSAMENTO` é apagada, para que a nova tentativa execute de novo; nada do efeito ficou gravado, porque a conclusão está na transação do pedido.
+- **Instância que caiu:** uma linha `EM_PROCESSAMENTO` há mais de 60 segundos (configurável) pode ser retomada por uma repetição com o mesmo corpo. `criada_em` serve de marca da reserva: a conclusão e a liberação só valem enquanto a linha mantém a marca de quem a reservou.
+
 ## 10. Dados em Redis
 
 O Redis guarda dados de vida curta. Cada serviço só usa as chaves com o seu prefixo, mantendo no Redis a mesma regra de dono único dos bancos.
@@ -593,6 +600,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Ingestão na Telemetria (`EVENTO_REF`, `SETOR_REF`, `EVENTO_NAVEGACAO`, `EVENTO_PROCESSADO`) | Implementada na Telemetria (US-41): `V2__ingestao_telemetria.sql`, incluindo `setor_id` anulável em `evento_navegacao` e sem FK física para `evento_ref` devido à independência de ordem entre os tópicos Kafka |
 | Agregação na Telemetria (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) | Implementada na Telemetria (US-42): `V3__metricas_telemetria.sql`, com upsert atômico por janela de 1 minuto na mesma transação de `evento_processado` e `evento_id` em `metrica_setor_janela` (sem FK física para suportar eventos fora de ordem entre tópicos) |
 | `PEDIDO`, `ITEM_PEDIDO` e `HISTORICO_PEDIDO` | Implementados no Checkout (US-27): `V3__pedido.sql`, com `reserva_id` único, `versao` e a máquina de estados da seção 6.1. `assento_rotulo` ainda sem fonte no Inventário |
+| `CHAVE_IDEMPOTENCIA` | Implementada no Checkout (US-28): `V4__chave_idempotencia.sql`, com chave `(cliente_id, operacao, chave)`, índice em `expira_em` e as decisões da seção 9.3; aplicada à criação de pedido, pronta para o pagamento (US-30) |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pontos 1 e 2 decididos na US-32 (corrida só detectada, compensação na US-30; cancelamento leva o pedido a `EXPIRADO` com `RESERVA_CANCELADA`). Pontos 3 a 5 pendentes |
 

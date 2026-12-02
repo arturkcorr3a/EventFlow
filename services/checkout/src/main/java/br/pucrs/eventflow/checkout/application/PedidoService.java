@@ -61,6 +61,22 @@ public class PedidoService {
    * @throws InventarioIndisponivelException when the Inventário cannot answer
    */
   public PedidoDetalhado criar(DadosCliente cliente, UUID reservaId, String accessToken) {
+    return criar(cliente, reservaId, accessToken, IdempotentCompletion.none());
+  }
+
+  /**
+   * Creates the order as {@link #criar(DadosCliente, UUID, String)} does and, inside the same
+   * transaction, completes the {@code Idempotency-Key} of the request with it (US-28, design D5):
+   * the key is completed if, and only if, the order is committed.
+   *
+   * @throws IllegalStateException when the completion fails because another request took the key
+   *     over; nothing is stored
+   */
+  public PedidoDetalhado criar(
+      DadosCliente cliente,
+      UUID reservaId,
+      String accessToken,
+      IdempotentCompletion<PedidoDetalhado> completion) {
     if (pedidos.existsByReservaId(reservaId)) {
       throw new PedidoJaExisteException(reservaId);
     }
@@ -88,7 +104,10 @@ public class PedidoService {
           ResultadoTransicao resultado = criado.aplicar(MotivoTransicao.RESERVA_CONFIRMADA, agora);
           pedidos.insert(resultado.pedido());
           record(resultado);
-          return new PedidoDetalhado(resultado.pedido(), List.of(resultado.transicao()));
+          PedidoDetalhado detalhado =
+              new PedidoDetalhado(resultado.pedido(), List.of(resultado.transicao()));
+          completion.complete(detalhado);
+          return detalhado;
         });
   }
 
