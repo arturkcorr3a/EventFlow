@@ -14,12 +14,12 @@
 
 ## 3. Documentação
 
-- [ ] 3.1 Acrescentar a seção da outbox ao fim de `services/checkout/README.md` e marcar `KAFKA_BOOTSTRAP_SERVERS` como obrigatória na tabela de configuração
-- [ ] 3.2 Atualizar as tabelas de estado de `docs/estrutura-mensageria-kafka.md` (seção 9) e `docs/modelo-dados-conceitual.md` (linha "Tabelas técnicas")
+- [x] 3.1 Acrescentar a seção da outbox ao fim de `services/checkout/README.md` e marcar `KAFKA_BOOTSTRAP_SERVERS` como obrigatória na tabela de configuração
+- [x] 3.2 Atualizar as tabelas de estado de `docs/estrutura-mensageria-kafka.md` (seção 9) e `docs/modelo-dados-conceitual.md` (linha "Tabelas técnicas")
 
 ## 4. Verificação final
 
-- [ ] 4.1 Rodar `./mvnw verify` em `services/checkout` (Spotless, Checkstyle, unitários, ITs e JaCoCo) e `openspec validate us-31-outbox-checkout --strict`, ambos sem erro
+- [x] 4.1 Rodar `./mvnw verify` em `services/checkout` (Spotless, Checkstyle, unitários, ITs e JaCoCo) e `openspec validate us-31-outbox-checkout --strict`, ambos sem erro
 
 ## Workflow follow-up
 
