@@ -17,7 +17,14 @@ public final class RequiredEnvironmentVariables
     implements BeanFactoryPostProcessor, EnvironmentAware {
 
   static final List<String> NAMES =
-      List.of("DB_URL", "DB_USER", "DB_PASSWORD", "KEYCLOAK_ISSUER_URI", "KEYCLOAK_JWK_SET_URI");
+      List.of(
+          "DB_URL",
+          "DB_USER",
+          "DB_PASSWORD",
+          "KEYCLOAK_ISSUER_URI",
+          "KEYCLOAK_JWK_SET_URI",
+          "INGRESSO_TOKEN_SECRET",
+          "PDF_STORAGE_DIR");
 
   private Environment environment;
 
