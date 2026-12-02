@@ -56,6 +56,7 @@ abstract class IntegrationTestSupport {
 
   static final String ISSUER = "http://localhost:8180/realms/eventflow";
   static final String TOPIC = "inventario.reservas";
+  static final String PEDIDOS_TOPIC = "checkout.pedidos";
 
   static final PostgreSQLContainer PG =
       new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
@@ -106,6 +107,10 @@ abstract class IntegrationTestSupport {
             "--REDIS_PORT=1",
             "--outbox.relay.interval-ms=100",
             "--RESERVA_EXPIRATION_INTERVAL=100ms",
+            // The consumer of order.paid (US-32) runs against the broker of the tests, with short
+            // retries; it is off by default in the tests (src/test/resources).
+            "--spring.kafka.listener.auto-startup=true",
+            "--consumer.retry.initial-interval-ms=50",
             // The service waits at most 5 s for a connection, so that the health check does not
             // hang with the database down. Hundreds of requests released at once can queue longer
             // than that for the 10 connections of the pool; these tests check correctness under
@@ -363,7 +368,14 @@ abstract class IntegrationTestSupport {
     try (Admin admin =
         Admin.create(
             Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
-      admin.createTopics(List.of(new NewTopic(TOPIC, 6, (short) 1))).all().get();
+      admin
+          .createTopics(
+              List.of(
+                  new NewTopic(TOPIC, 6, (short) 1),
+                  new NewTopic(PEDIDOS_TOPIC, 6, (short) 1),
+                  new NewTopic(PEDIDOS_TOPIC + ".DLT", 6, (short) 1)))
+          .all()
+          .get();
     }
   }
 

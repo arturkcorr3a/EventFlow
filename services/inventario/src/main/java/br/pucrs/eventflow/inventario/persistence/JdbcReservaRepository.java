@@ -118,6 +118,20 @@ class JdbcReservaRepository implements ReservaRepository {
     }
   }
 
+  @Override
+  public void confirm(Reserva reserva) {
+    if (reserva.estado() != EstadoReserva.CONFIRMADA) {
+      throw new IllegalArgumentException("only a confirmed reservation is stored as confirmed");
+    }
+    int changed =
+        jdbc.sql("UPDATE reserva SET estado = 'CONFIRMADA' WHERE id = :id AND estado = 'ATIVA'")
+            .param("id", reserva.id())
+            .update();
+    if (changed != 1) {
+      throw new IllegalStateException("reservation " + reserva.id() + " is no longer active");
+    }
+  }
+
   private List<ReservaItem> items(UUID reservaId) {
     return jdbc.sql(
             """

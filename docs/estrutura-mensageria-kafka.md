@@ -61,13 +61,13 @@ O grupo de consumo tem o nome do serviço. Várias instâncias de um mesmo servi
 
 | Consumidor | Tópico | Tipos tratados | Efeito | História |
 |---|---|---|---|---|
-| Checkout | `inventario.reservas` | `reservation.expired`, `reservation.cancelled` | Leva o pedido da reserva a `EXPIRADO` | US-32 |
+| Checkout | `inventario.reservas` | `reservation.expired`, `reservation.cancelled` | Leva o pedido da reserva a `EXPIRADO`, com o motivo `RESERVA_EXPIRADA` ou `RESERVA_CANCELADA`; reserva sem pedido não tem efeito | US-32 |
 | Telemetria | `inventario.eventos` | `event.published` | Preenche `EVENTO_REF` e `SETOR_REF` | US-42 |
 | Telemetria | `inventario.reservas` | Todos | Conta reservas criadas, expiradas e canceladas por janela | US-42 |
 | Telemetria | `checkout.pedidos` | `order.paid` | Conta pedidos pagos, receita e lugares vendidos por setor | US-42, US-43 |
 | Telemetria | `emissao.ingressos` | `ticket.issued` | Conta ingressos vendidos | US-42 |
 | Telemetria | `telemetria.navegacao` | `navigation.recorded` | Grava `EVENTO_NAVEGACAO` e conta visitas | US-41, US-42 |
-| Inventário | `checkout.pedidos` | `order.paid` | Confirma a reserva e marca os assentos como `VENDIDO` | US-32 |
+| Inventário | `checkout.pedidos` | `order.paid` | Confirma a reserva e marca os assentos como `VENDIDO`, só se a reserva estiver `ATIVA` e no prazo; senão registra o conflito (seção 6.2) | US-32 |
 | Emissão | `checkout.pedidos` | `order.paid` | Emite um ingresso por item do pedido | US-34 |
 | Emissão | `checkout.pedidos` | `order.status-changed` | Repassa a mudança de estado ao comprador por WebSocket | US-37 |
 | Emissão | `emissao.ingressos` | `ticket.issued` | Envia o comprovante por e-mail e avisa o comprador por WebSocket | US-36, US-37 |
@@ -201,7 +201,7 @@ Publicado a cada transição aceita da máquina de estados do pedido, inclusive 
 | `clienteId` | UUID | Usado pela Emissão para entregar o aviso só ao dono do pedido (US-37) |
 | `estadoOrigem` | `CRIADO`, `RESERVADO`, `AGUARDANDO` | |
 | `estadoDestino` | `RESERVADO`, `AGUARDANDO`, `EXPIRADO` | |
-| `motivo` | texto ou nulo | Por exemplo, `PAGAMENTO_RECUSADO` ou `RESERVA_EXPIRADA` |
+| `motivo` | texto ou nulo | Por exemplo, `PAGAMENTO_RECUSADO`, `RESERVA_EXPIRADA` ou `RESERVA_CANCELADA` (cancelamento da reserva, que também leva a `EXPIRADO`) |
 
 ### 5.4 `order.paid` (`checkout.pedidos`)
 
@@ -258,6 +258,7 @@ O *worker* pode publicar a mesma linha duas vezes se cair entre publicar e marca
 - **Retentativa com *backoff* exponencial.** Uma falha transitória (banco indisponível, *timeout*, conflito de versão) é retentada no próprio consumidor 3 vezes, com espera de 1 s, 2 s e 4 s.
 - **Tópico de mensagens mortas.** Esgotadas as tentativas, a mensagem vai para `<tópico>.DLT` (por exemplo, `checkout.pedidos.DLT`), na mesma partição de origem, e o consumidor segue para a próxima mensagem. A mensagem morta leva nos cabeçalhos o tópico, a partição e o offset de origem, o grupo de consumo que falhou e a exceção.
 - **Falhas que não adiantam retentar.** JSON inválido, `eventType` ou `schemaVersion` desconhecidos para um tipo tratado e violação de regra de negócio vão direto para a DLT, sem retentativa.
+- **Exceção: pagamento de reserva encerrada (US-32).** Um `order.paid` cuja reserva já expirou, foi cancelada, venceu ou não existe não vai para a DLT: o Inventário não vende de novo, registra o conflito (log `WARN` e a métrica `eventflow_reserva_pagamento_conflito_total`), grava a `EVENTO_PROCESSADO` e conclui a mensagem. O conflito é um fato a compensar (US-30), não uma mensagem a reprocessar ([modelo de dados](modelo-dados-conceitual.md), seção 12, ponto 1).
 - **Reprocessamento.** Depois de corrigida a causa, a mensagem é republicada no tópico de origem. Os grupos que já a tinham processado a descartam pela `EVENTO_PROCESSADO`.
 - **Monitoramento.** O volume de mensagens nas DLTs e o *consumer lag* de cada grupo aparecem no painel operacional (US-44) e na Kafka UI.
 
@@ -293,7 +294,8 @@ Os testes de integração de produtores e consumidores usam o Kafka real via Tes
 | Produtores do `reservation.created`, do `reservation.expired` e do `reservation.cancelled` (Inventário) | Implementados nas US-23, US-24 e US-25, pela mesma outbox e pelo mesmo worker, no tópico `inventario.reservas` |
 | Produtor `navigation.recorded` e consumidores da Telemetria | Implementados na US-41: publicação assíncrona (`acks=1`, chave `sessaoId`, sem outbox) em `telemetria.navegacao` e consumidores idempotentes (`evento_processado`, backoff exponencial 1 s / 2 s / 4 s e `<tópico>.DLT`) nos cinco tópicos no grupo `telemetria` |
 | Worker do Outbox do Checkout | Implementado na US-31: tabela `outbox` no `checkout_db`, worker `OutboxRelay` publicando em `checkout.pedidos` (agregado `PEDIDO`) com `acks=all`, produtor idempotente, ordem de `sequencia`, parada na primeira falha e *advisory lock* para uma instância publicar por vez. Os produtores de `order.status-changed` e `order.paid` entram com as US-27 e US-30 |
-| Demais produtores (Outbox) e consumidores | Não implementados (US-32, US-34, US-36, US-37, US-42) |
+| Consumidores do Checkout (`inventario.reservas`) e do Inventário (`checkout.pedidos`) | Implementados na US-32, no padrão da Telemetria: grupos `checkout` e `inventario`, `EVENTO_PROCESSADO` na transação do efeito, confirmação do offset por mensagem, *backoff* 1 s / 2 s / 4 s e `<tópico>.DLT` na mesma partição, com a exceção do conflito de pagamento da seção 6.2 |
+| Demais produtores (Outbox) e consumidores | Não implementados (US-34, US-36, US-37) |
 
 Este documento deve ser atualizado nos Pacotes 3 e 4 se a implementação mudar algum contrato.
 

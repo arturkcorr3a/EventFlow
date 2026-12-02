@@ -17,7 +17,7 @@ O Checkout DEVE (MUST) manter cada pedido em exatamente um dos estados `CRIADO`,
 - **ENTÃO** a transição é rejeitada e o pedido continua `EXPIRADO`
 
 ### Requirement: Transições permitidas
-O Checkout DEVE (MUST) mudar o estado de um pedido só por um motivo de transição, que define o destino, e só a partir das origens permitidas: `RESERVA_CONFIRMADA` (`CRIADO`→`RESERVADO`), `PAGAMENTO_INICIADO` (`RESERVADO`→`AGUARDANDO`), `PAGAMENTO_APROVADO` (`AGUARDANDO`→`PAGO`), `RESERVA_EXPIRADA` (`RESERVADO` ou `AGUARDANDO`→`EXPIRADO`) e `PAGAMENTO_RECUSADO` (`AGUARDANDO`→`RESERVADO`).
+O Checkout DEVE (MUST) mudar o estado de um pedido só por um motivo de transição, que define o destino, e só a partir das origens permitidas: `RESERVA_CONFIRMADA` (`CRIADO`→`RESERVADO`), `PAGAMENTO_INICIADO` (`RESERVADO`→`AGUARDANDO`), `PAGAMENTO_APROVADO` (`AGUARDANDO`→`PAGO`), `RESERVA_EXPIRADA` (`RESERVADO` ou `AGUARDANDO`→`EXPIRADO`), `RESERVA_CANCELADA` (`RESERVADO` ou `AGUARDANDO`→`EXPIRADO`) e `PAGAMENTO_RECUSADO` (`AGUARDANDO`→`RESERVADO`).
 
 #### Scenario: Reserva confirmada
 - **QUANDO** o motivo `RESERVA_CONFIRMADA` é aplicado a um pedido `CRIADO`
@@ -37,6 +37,14 @@ O Checkout DEVE (MUST) mudar o estado de um pedido só por um motivo de transiç
 
 #### Scenario: Prazo vencido com o pagamento em andamento
 - **QUANDO** o motivo `RESERVA_EXPIRADA` é aplicado a um pedido `AGUARDANDO`
+- **ENTÃO** o pedido passa a `EXPIRADO`
+
+#### Scenario: Reserva cancelada com o pedido reservado
+- **QUANDO** o motivo `RESERVA_CANCELADA` é aplicado a um pedido `RESERVADO`
+- **ENTÃO** o pedido passa a `EXPIRADO`
+
+#### Scenario: Reserva cancelada com o pagamento em andamento
+- **QUANDO** o motivo `RESERVA_CANCELADA` é aplicado a um pedido `AGUARDANDO`
 - **ENTÃO** o pedido passa a `EXPIRADO`
 
 #### Scenario: Pagamento recusado dentro do prazo
@@ -81,6 +89,10 @@ O Checkout DEVE (MUST) gravar na outbox, na mesma transação de cada transiçã
 #### Scenario: Expiração publica mudança de estado
 - **QUANDO** um pedido `RESERVADO` expira
 - **ENTÃO** a outbox ganha uma mensagem `order.status-changed` com `estadoDestino` `EXPIRADO` e `motivo` `RESERVA_EXPIRADA`
+
+#### Scenario: Cancelamento da reserva publica mudança de estado
+- **QUANDO** a reserva de um pedido `RESERVADO` é cancelada
+- **ENTÃO** a outbox ganha uma mensagem `order.status-changed` com `estadoDestino` `EXPIRADO` e `motivo` `RESERVA_CANCELADA`
 
 ### Requirement: Pedido pago na outbox
 O Checkout DEVE (MUST) gravar na outbox, na mesma transação da transição para `PAGO` e no lugar de `order.status-changed`, uma mensagem `order.paid` com agregado `PEDIDO` e o payload da seção 5.4: ids do pedido, reserva, evento e cliente, cópias do evento e do cliente, `valorTotal`, `pagoEm` e os itens com setor, assento e preço.

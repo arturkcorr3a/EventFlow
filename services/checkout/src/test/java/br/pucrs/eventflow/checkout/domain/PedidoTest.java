@@ -108,6 +108,10 @@ class PedidoTest {
         Arguments.of(
             EstadoPedido.AGUARDANDO, MotivoTransicao.RESERVA_EXPIRADA, EstadoPedido.EXPIRADO),
         Arguments.of(
+            EstadoPedido.RESERVADO, MotivoTransicao.RESERVA_CANCELADA, EstadoPedido.EXPIRADO),
+        Arguments.of(
+            EstadoPedido.AGUARDANDO, MotivoTransicao.RESERVA_CANCELADA, EstadoPedido.EXPIRADO),
+        Arguments.of(
             EstadoPedido.AGUARDANDO, MotivoTransicao.PAGAMENTO_RECUSADO, EstadoPedido.RESERVADO));
   }
 

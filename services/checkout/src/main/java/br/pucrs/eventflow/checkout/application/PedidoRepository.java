@@ -28,6 +28,9 @@ public interface PedidoRepository {
   /** Whether the reservation already has an order. */
   boolean existsByReservaId(UUID reservaId);
 
+  /** The id of the order of the reservation, if it has one (US-32). */
+  Optional<UUID> findIdByReservaId(UUID reservaId);
+
   /**
    * Stores the new state of an order and increments its version, provided the stored version is
    * still {@code pedido.versao()} (design D6).
