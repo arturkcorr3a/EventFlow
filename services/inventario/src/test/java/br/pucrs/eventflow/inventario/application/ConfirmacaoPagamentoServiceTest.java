@@ -112,9 +112,16 @@ class ConfirmacaoPagamentoServiceTest {
 
     assertNothingSold();
     assertThat(conflitos("EXPIRADA")).isEqualTo(1.0);
-    assertThat(output.getOut())
-        .contains("Payment of order " + pedido + " not applied: reservation " + expirada.id())
-        .contains("\"WARN\"");
+    // The log line is plain text or ECS JSON depending on whether a Spring context configured
+    // logging earlier in the same JVM, so only the level and the message are checked.
+    String warning =
+        output
+            .getOut()
+            .lines()
+            .filter(line -> line.contains("Payment of order " + pedido + " not applied"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(warning).contains("WARN").contains("reservation " + expirada.id() + " is EXPIRADA");
   }
 
   @Test
