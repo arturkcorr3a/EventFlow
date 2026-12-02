@@ -84,6 +84,46 @@ O script confere o ambiente contra a spec [`ambiente-local`](openspec/specs/ambi
 
 Detalhes de cada componente de infraestrutura (bancos, tópicos, realm e emissor dos tokens) estão em [`infra/README.md`](infra/README.md).
 
+### Dados de teste
+
+O ambiente sobe vazio. Com ele de pé, `scripts/seed.sh` cria usuários e eventos pelas APIs (Keycloak, IAM e Inventário), passando pelas mesmas regras, outbox e eventos de um usuário real. Ele precisa de `curl` e `jq`, e pode rodar de novo: mantém o que já existe e redefine as senhas. As datas são relativas ao dia em que roda.
+
+```bash
+scripts/seed.sh
+```
+
+Todos os usuários entram na SPA com a senha `Eventflow@2026` (ou a de `SEED_SENHA`):
+
+| E-mail | Papéis | Para testar |
+|---|---|---|
+| `admin@example.com` | `ADMIN` | Usuários, organizadores, auditoria e painel operacional (`/admin`) |
+| `operador@example.com` | `OPERADOR` | Painel operacional (`/operador`) |
+| `organizador@example.com` | `ORGANIZADOR` | Eventos, mapas, lotes e painel de vendas (`/organizador`); credenciamento aprovado |
+| `organizador.pendente@example.com` | `CLIENTE` | Credenciamento `PENDENTE`, para o Admin aprovar em `/admin/organizadores` |
+| `cliente@example.com`, `cliente2@example.com` | `CLIENTE` | Catálogo, reservas e pedidos |
+
+Os eventos ficam em [`scripts/seed/eventos.json`](scripts/seed/eventos.json), todos do `organizador@example.com`:
+
+| Evento | Situação |
+|---|---|
+| Festival Aurora | Pista e dois setores numerados; o 1º lote da pista vira o 2º em 5 dias |
+| Noite de Stand-up | 12 lugares de pista, para esgotar rápido |
+| Conferência Dev Sul | Lote promocional de 10 lugares; esgotado, libera o regular |
+| Orquestra ao Ar Livre | Um setor de pista com 1000 lugares |
+| Turnê Horizonte | Publicado com a venda ainda fechada: aparece no catálogo e recusa reservas |
+| Show Acústico (rascunho) | Rascunho sem imagem, mapa nem lote: só na área do Organizador |
+
+A SPA ainda não reserva nem paga. `scripts/compra-teste.sh` faz a compra pelas APIs: reserva de lugares de pista, pedido com `Idempotency-Key` e pagamento no simulador. Depois espera o webhook e a confirmação no Inventário e imprime os ids e os links para acompanhar (a reserva na SPA, a Kafka UI e o Grafana):
+
+```bash
+scripts/compra-teste.sh                                   # 2 lugares do Festival Aurora, pagamento aprovado
+scripts/compra-teste.sh --cartao 4000000000000002         # pagamento recusado: o pedido volta a RESERVADO
+scripts/compra-teste.sh --ate reserva                     # só a reserva, para ver o prazo e cancelar na SPA
+scripts/compra-teste.sh --evento 'Noite de Stand-up' --quantidade 10 --cliente cliente2@example.com
+```
+
+As opções estão no cabeçalho do script, e os cartões de teste, no [README do simulador](services/simulador-pagamento/README.md#cartões-de-teste). Para recomeçar do zero, `docker compose down -v`, subir de novo e rodar o seed. O smoke test do CI roda o seed duas vezes e uma compra, então os scripts acompanham as APIs.
+
 ### Desenvolver um serviço fora do contêiner
 
 Suba o serviço pelo Compose, que traz junto as dependências dele, e pare só o contêiner do serviço, que usa a mesma porta. Depois rode o serviço pela IDE ou pelo Maven, como no README de cada serviço:
