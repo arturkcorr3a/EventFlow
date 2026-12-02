@@ -1,5 +1,6 @@
 package br.pucrs.eventflow.checkout.api;
 
+import br.pucrs.eventflow.checkout.application.IdempotencyKeyException;
 import br.pucrs.eventflow.checkout.application.InventarioIndisponivelException;
 import br.pucrs.eventflow.checkout.application.PedidoJaExisteException;
 import br.pucrs.eventflow.checkout.application.PedidoNaoEncontradoException;
@@ -48,6 +49,33 @@ class ApiExceptionHandler {
         HttpStatus.CONFLICT,
         "RESERVA_INDISPONIVEL",
         "A reserva não está mais disponível para compra.");
+  }
+
+  /** Same codes as the payment simulator (US-28, design D10). */
+  @ExceptionHandler(IdempotencyKeyException.class)
+  ResponseEntity<ErroResponse> idempotencyKey(IdempotencyKeyException e) {
+    return switch (e.reason()) {
+      case MISSING ->
+          erro(
+              HttpStatus.BAD_REQUEST,
+              "IDEMPOTENCY_KEY_AUSENTE",
+              "Envie o cabeçalho Idempotency-Key.");
+      case INVALID ->
+          erro(
+              HttpStatus.BAD_REQUEST,
+              "IDEMPOTENCY_KEY_INVALIDA",
+              "O cabeçalho Idempotency-Key deve ter até 255 caracteres.");
+      case REUSED ->
+          erro(
+              HttpStatus.UNPROCESSABLE_CONTENT,
+              "IDEMPOTENCY_KEY_REUSADA",
+              "Esta Idempotency-Key já foi usada com outro corpo.");
+      case IN_PROGRESS ->
+          erro(
+              HttpStatus.CONFLICT,
+              "IDEMPOTENCY_KEY_EM_PROCESSAMENTO",
+              "Uma requisição com esta Idempotency-Key ainda está em processamento.");
+    };
   }
 
   @ExceptionHandler(InventarioIndisponivelException.class)

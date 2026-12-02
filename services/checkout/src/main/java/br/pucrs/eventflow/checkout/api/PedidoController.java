@@ -1,7 +1,10 @@
 package br.pucrs.eventflow.checkout.api;
 
+import br.pucrs.eventflow.checkout.application.IdempotencyKey;
+import br.pucrs.eventflow.checkout.application.IdempotencyOperation;
 import br.pucrs.eventflow.checkout.application.PedidoDetalhado;
 import br.pucrs.eventflow.checkout.application.PedidoService;
+import br.pucrs.eventflow.checkout.domain.DadosCliente;
 import br.pucrs.eventflow.checkout.domain.ItemPedido;
 import br.pucrs.eventflow.checkout.domain.Pedido;
 import br.pucrs.eventflow.checkout.domain.TransicaoPedido;
@@ -17,12 +20,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Orders of the customer (US-27, design D10). The creation route is the one the {@code
- * Idempotency-Key} filter of US-28 will guard; its response is a complete, replayable body.
+ * Orders of the customer (US-27, design D10). The creation route requires an {@code
+ * Idempotency-Key} (US-28): a repetition receives the original response, a complete JSON body.
  */
 @RestController
 @RequestMapping(PedidoController.PATH)
@@ -32,22 +36,41 @@ class PedidoController {
   static final String PATH = "/api/checkout/pedidos";
 
   private final PedidoService service;
+  private final IdempotentRequests idempotentRequests;
 
-  PedidoController(PedidoService service) {
+  PedidoController(PedidoService service, IdempotentRequests idempotentRequests) {
     this.service = service;
+    this.idempotentRequests = idempotentRequests;
   }
 
-  /** Creates the order of a reservation of the customer, already confirmed (RESERVADO). */
+  /**
+   * Creates the order of a reservation of the customer, already confirmed (RESERVADO), once per
+   * {@code Idempotency-Key} (US-28). The order is checked in this sequence: token (401), key (400),
+   * body (400), then the key is claimed.
+   */
   @PostMapping
-  ResponseEntity<PedidoResponse> criar(
-      @AuthenticationPrincipal Jwt token, @RequestBody PedidoRequest request) {
+  ResponseEntity<?> criar(
+      @AuthenticationPrincipal Jwt token,
+      @RequestHeader(name = IdempotentRequests.HEADER, required = false) String idempotencyKey,
+      @RequestBody PedidoRequest request) {
+    DadosCliente cliente = Tokens.cliente(token);
+    IdempotencyKey key =
+        IdempotencyKey.of(cliente.id(), IdempotencyOperation.CRIAR_PEDIDO, idempotencyKey);
     if (request == null || request.reservaId() == null) {
       throw new IllegalArgumentException("reservaId is required");
     }
-    PedidoDetalhado pedido =
-        service.criar(Tokens.cliente(token), request.reservaId(), token.getTokenValue());
-    return ResponseEntity.created(URI.create(PATH + "/" + pedido.pedido().id()))
-        .body(PedidoResponse.of(pedido));
+    return idempotentRequests.<PedidoDetalhado>execute(
+        key,
+        request,
+        completion ->
+            service.criar(cliente, request.reservaId(), token.getTokenValue(), completion),
+        pedido ->
+            ResponseEntity.created(location(pedido.pedido().id())).body(PedidoResponse.of(pedido)),
+        body -> location(UUID.fromString(body.path("id").asString())));
+  }
+
+  private static URI location(UUID pedidoId) {
+    return URI.create(PATH + "/" + pedidoId);
   }
 
   /** The order with its accepted transitions, for its customer only. */

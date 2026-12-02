@@ -61,3 +61,10 @@ eventflow:
     # Internal address of the Inventário, read when an order is created (US-27, design D9). The
     # Compose passes INVENTARIO_URL; the default serves a service run outside the container.
     url: ${INVENTARIO_URL:http://localhost:8082}
+  idempotencia:
+    # Idempotency-Key of the purchase routes (US-28, docs/modelo-dados-conceitual.md section 9.3).
+    # A key expires 24 h after it is claimed; one stuck in processing for longer than
+    # processing-timeout (the instance died) may be taken over by a repetition of the request.
+    ttl: 24h
+    processing-timeout: 60s
+    cleanup-interval-ms: 3600000
