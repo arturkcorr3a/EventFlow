@@ -16,6 +16,11 @@ public enum MotivoTransicao {
   PAGAMENTO_APROVADO(EstadoPedido.PAGO, EnumSet.of(EstadoPedido.AGUARDANDO)),
   /** The payment gateway refused the payment; only within the deadline (US-30). */
   PAGAMENTO_RECUSADO(EstadoPedido.RESERVADO, EnumSet.of(EstadoPedido.AGUARDANDO)),
+  /**
+   * The payment gateway failed (error answer or unreachable), so nothing was charged and the
+   * customer may try again; only within the deadline (US-30, design D8).
+   */
+  PAGAMENTO_FALHOU(EstadoPedido.RESERVADO, EnumSet.of(EstadoPedido.AGUARDANDO)),
   /** The reservation expired in the Inventário before the order was paid (US-32). */
   RESERVA_EXPIRADA(
       EstadoPedido.EXPIRADO, EnumSet.of(EstadoPedido.RESERVADO, EstadoPedido.AGUARDANDO)),

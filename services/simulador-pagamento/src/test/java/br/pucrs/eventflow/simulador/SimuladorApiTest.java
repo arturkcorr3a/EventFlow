@@ -33,7 +33,8 @@ import tools.jackson.databind.JsonNode;
       "simulator.webhook-delay=50ms",
       "simulator.webhook-retry-interval=50ms",
       "simulator.webhook-max-attempts=3",
-      "simulator.webhook-timeout=1s"
+      "simulator.webhook-timeout=1s",
+      "PAGAMENTO_WEBHOOK_SECRET=segredo-de-teste-com-mais-de-32-bytes"
     })
 class SimuladorApiTest {
 
@@ -263,6 +264,7 @@ class SimuladorApiTest {
       assertThat(body.path("ocorridoEm").asString()).isNotBlank();
       assertThat(received.webhookId()).isEqualTo(body.path("webhookId").asString());
       assertThat(received.attempt()).isEqualTo("1");
+      assertThat(received.signature()).startsWith("sha256=").hasSize("sha256=".length() + 64);
     }
 
     @Test
@@ -334,6 +336,7 @@ class SimuladorApiTest {
           .isEqualTo(received.get(0).webhookId())
           .isEqualTo(entrega.path("webhookId").asString());
       assertThat(received.get(1).attempt()).isEqualTo("2");
+      assertThat(received.get(1).signature()).isEqualTo(received.get(0).signature());
     }
 
     @Test
@@ -479,6 +482,101 @@ class SimuladorApiTest {
     @Test
     void malformedIdentifierIsBadRequest() {
       assertThat(client.get(COBRANCAS + "/nao-e-uuid").statusCode()).isEqualTo(400);
+    }
+  }
+
+  @Nested
+  class Refund {
+
+    @Test
+    void approvedChargeIsRefunded() {
+      URI endpoint = RECEIVER.newEndpoint();
+      String transacaoId = transacaoId(criar(key(), "pag-1", APROVADO, endpoint));
+      await().until(() -> "APROVADO".equals(consulta(transacaoId).path("estado").asString()));
+
+      HttpResponse<String> response = estornar(transacaoId, key());
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      JsonNode body = client.json(response);
+      assertThat(body.path("transacaoId").asString()).isEqualTo(transacaoId);
+      assertThat(body.path("estado").asString()).isEqualTo("ESTORNADO");
+      assertThat(body.path("estornadaEm").asString()).isNotBlank();
+      assertThat(response.headers().firstValue("Idempotent-Replayed")).isEmpty();
+      JsonNode cobranca = consulta(transacaoId);
+      assertThat(cobranca.path("estado").asString()).isEqualTo("ESTORNADO");
+      assertThat(cobranca.path("estornadaEm").asString())
+          .isEqualTo(body.path("estornadaEm").asString());
+      await().during(QUIET).until(() -> RECEIVER.receivedBy(endpoint).size() == 1);
+    }
+
+    @Test
+    void repeatedRefundIsReplayed() {
+      String transacaoId = aprovada();
+      String key = key();
+
+      JsonNode first = client.json(estornar(transacaoId, key));
+      HttpResponse<String> second = estornar(transacaoId, key);
+
+      assertThat(second.statusCode()).isEqualTo(200);
+      assertThat(second.headers().firstValue("Idempotent-Replayed")).contains("true");
+      assertThat(client.json(second).path("estornadaEm").asString())
+          .isEqualTo(first.path("estornadaEm").asString());
+    }
+
+    @Test
+    void sameKeyForAnotherChargeIsRejected() {
+      String key = key();
+      assertThat(estornar(aprovada(), key).statusCode()).isEqualTo(200);
+
+      HttpResponse<String> response = estornar(aprovada(), key);
+
+      assertThat(response.statusCode()).isEqualTo(422);
+      assertThat(client.json(response).path("codigo").asString())
+          .isEqualTo("IDEMPOTENCY_KEY_REUSADA");
+    }
+
+    @Test
+    void declinedChargeIsNotRefundable() {
+      URI endpoint = RECEIVER.newEndpoint();
+      String transacaoId = transacaoId(criar(key(), "pag-1", RECUSADO, endpoint));
+      await().until(() -> "RECUSADO".equals(consulta(transacaoId).path("estado").asString()));
+      String key = key();
+
+      HttpResponse<String> response = estornar(transacaoId, key);
+
+      assertThat(response.statusCode()).isEqualTo(409);
+      assertThat(client.json(response).path("codigo").asString())
+          .isEqualTo("COBRANCA_NAO_ESTORNAVEL");
+      // The error is not kept under the key.
+      assertThat(estornar(transacaoId, key).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void unknownChargeIsNotFound() {
+      HttpResponse<String> response = estornar(UUID.randomUUID().toString(), key());
+
+      assertThat(response.statusCode()).isEqualTo(404);
+      assertThat(client.json(response).path("codigo").asString())
+          .isEqualTo("COBRANCA_NAO_ENCONTRADA");
+    }
+
+    @Test
+    void missingKeyIsRejected() {
+      HttpResponse<String> response = estornar(aprovada(), null);
+
+      assertThat(response.statusCode()).isEqualTo(400);
+      assertThat(client.json(response).path("codigo").asString())
+          .isEqualTo("IDEMPOTENCY_KEY_AUSENTE");
+    }
+
+    private String aprovada() {
+      String transacaoId = transacaoId(criar(key(), "pag-1", APROVADO, RECEIVER.newEndpoint()));
+      await().until(() -> "APROVADO".equals(consulta(transacaoId).path("estado").asString()));
+      return transacaoId;
+    }
+
+    private HttpResponse<String> estornar(String transacaoId, String key) {
+      return client.postWithKey(COBRANCAS + "/" + transacaoId + "/estornos", key);
     }
   }
 

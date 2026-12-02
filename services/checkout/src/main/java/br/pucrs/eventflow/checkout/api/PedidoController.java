@@ -2,6 +2,7 @@ package br.pucrs.eventflow.checkout.api;
 
 import br.pucrs.eventflow.checkout.application.IdempotencyKey;
 import br.pucrs.eventflow.checkout.application.IdempotencyOperation;
+import br.pucrs.eventflow.checkout.application.PagamentoService;
 import br.pucrs.eventflow.checkout.application.PedidoDetalhado;
 import br.pucrs.eventflow.checkout.application.PedidoService;
 import br.pucrs.eventflow.checkout.domain.DadosCliente;
@@ -36,10 +37,13 @@ class PedidoController {
   static final String PATH = "/api/checkout/pedidos";
 
   private final PedidoService service;
+  private final PagamentoService pagamentos;
   private final IdempotentRequests idempotentRequests;
 
-  PedidoController(PedidoService service, IdempotentRequests idempotentRequests) {
+  PedidoController(
+      PedidoService service, PagamentoService pagamentos, IdempotentRequests idempotentRequests) {
     this.service = service;
+    this.pagamentos = pagamentos;
     this.idempotentRequests = idempotentRequests;
   }
 
@@ -65,7 +69,8 @@ class PedidoController {
         completion ->
             service.criar(cliente, request.reservaId(), token.getTokenValue(), completion),
         pedido ->
-            ResponseEntity.created(location(pedido.pedido().id())).body(PedidoResponse.of(pedido)),
+            ResponseEntity.created(location(pedido.pedido().id()))
+                .body(PedidoResponse.of(pedido, List.of())),
         body -> location(UUID.fromString(body.path("id").asString())));
   }
 
@@ -73,10 +78,15 @@ class PedidoController {
     return URI.create(PATH + "/" + pedidoId);
   }
 
-  /** The order with its accepted transitions, for its customer only. */
+  /**
+   * The order with its accepted transitions and its payment attempts (US-30), for its customer
+   * only.
+   */
   @GetMapping("/{pedidoId}")
   PedidoResponse find(@AuthenticationPrincipal Jwt token, @PathVariable UUID pedidoId) {
-    return PedidoResponse.of(service.find(pedidoId, Tokens.userId(token)));
+    PedidoDetalhado pedido = service.find(pedidoId, Tokens.userId(token));
+    return PedidoResponse.of(
+        pedido, pagamentos.listar(pedidoId).stream().map(PagamentoResponse::of).toList());
   }
 
   /** Body of {@code POST /api/checkout/pedidos}. */
@@ -92,9 +102,10 @@ class PedidoController {
       Instant criadoEm,
       EventoResponse evento,
       List<ItemResponse> itens,
-      List<TransicaoResponse> historico) {
+      List<TransicaoResponse> historico,
+      List<PagamentoResponse> pagamentos) {
 
-    static PedidoResponse of(PedidoDetalhado detalhado) {
+    static PedidoResponse of(PedidoDetalhado detalhado, List<PagamentoResponse> pagamentos) {
       Pedido pedido = detalhado.pedido();
       return new PedidoResponse(
           pedido.id(),
@@ -109,7 +120,8 @@ class PedidoController {
               pedido.evento().dataHora(),
               pedido.evento().local()),
           pedido.itens().stream().map(ItemResponse::of).toList(),
-          detalhado.transicoesAceitas().stream().map(TransicaoResponse::of).toList());
+          detalhado.transicoesAceitas().stream().map(TransicaoResponse::of).toList(),
+          pagamentos);
     }
   }
 

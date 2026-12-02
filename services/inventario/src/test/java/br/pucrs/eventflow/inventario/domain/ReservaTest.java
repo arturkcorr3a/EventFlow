@@ -93,6 +93,20 @@ class ReservaTest {
   }
 
   @Test
+  void paymentMadeInTimeIsConfirmedEvenAfterTheDeadline() {
+    Reserva reserva = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW);
+
+    Reserva confirmada = reserva.confirmPaidAt(reserva.expiraEm().minusSeconds(10));
+
+    assertThat(confirmada.estado()).isEqualTo(EstadoReserva.CONFIRMADA);
+    assertThatThrownBy(() -> reserva.confirmPaidAt(reserva.expiraEm()))
+        .isInstanceOf(ReservaEncerradaException.class);
+    Reserva expirada = reserva.expire(reserva.expiraEm());
+    assertThatThrownBy(() -> expirada.confirmPaidAt(NOW))
+        .isInstanceOf(ReservaEncerradaException.class);
+  }
+
+  @Test
   void confirmedReservationCannotExpire() {
     Reserva confirmada = Reserva.create(EVENTO, CLIENTE, List.of(item("1.00")), NOW).confirm(NOW);
 

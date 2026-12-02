@@ -21,6 +21,9 @@ simulator:
   webhook-timeout: ${SIMULATOR_WEBHOOK_TIMEOUT_MS:5000}ms
   webhook-retry-interval: ${SIMULATOR_WEBHOOK_RETRY_INTERVAL_MS:2000}ms
   webhook-max-attempts: ${SIMULATOR_WEBHOOK_MAX_ATTEMPTS:5}
+  # HMAC-SHA256 key of the webhook signature, shared with the Checkout (US-30). Required, at
+  # least 32 bytes: the empty default makes the startup fail with the name of the variable.
+  webhook-secret: ${PAGAMENTO_WEBHOOK_SECRET:}
 
 management:
   endpoints:

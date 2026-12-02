@@ -43,6 +43,8 @@ class EstadoPedidoTest {
     assertTransition(
         MotivoTransicao.PAGAMENTO_RECUSADO, EstadoPedido.RESERVADO, EstadoPedido.AGUARDANDO);
     assertTransition(
+        MotivoTransicao.PAGAMENTO_FALHOU, EstadoPedido.RESERVADO, EstadoPedido.AGUARDANDO);
+    assertTransition(
         MotivoTransicao.RESERVA_EXPIRADA,
         EstadoPedido.EXPIRADO,
         EstadoPedido.RESERVADO,

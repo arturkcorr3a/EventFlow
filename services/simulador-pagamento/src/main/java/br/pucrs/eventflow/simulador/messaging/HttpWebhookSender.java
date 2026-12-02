@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Posts the webhook as JSON. The body depends only on the frozen notification, so every delivery of
- * a charge sends the same bytes; the attempt number goes only in a header.
+ * a charge sends the same bytes and the same signature; the attempt number goes only in a header.
  */
 @Component
 public class HttpWebhookSender implements WebhookSender {
@@ -32,23 +33,28 @@ public class HttpWebhookSender implements WebhookSender {
   private final HttpClient http;
   private final JsonMapper json;
   private final WebhookSettings settings;
+  private final WebhookSigner signer;
 
-  /** Creates the sender with the HTTP client, the JSON mapper and the timeout. */
-  public HttpWebhookSender(HttpClient http, JsonMapper json, WebhookSettings settings) {
+  /** Creates the sender with the HTTP client, the JSON mapper, the timeout and the signer. */
+  public HttpWebhookSender(
+      HttpClient http, JsonMapper json, WebhookSettings settings, WebhookSigner signer) {
     this.http = http;
     this.json = json;
     this.settings = settings;
+    this.signer = signer;
   }
 
   @Override
   public DeliveryResult send(URI url, NotificacaoPagamento notificacao, int attempt) {
+    byte[] body = body(notificacao).getBytes(StandardCharsets.UTF_8);
     HttpRequest request =
         HttpRequest.newBuilder(url)
             .timeout(settings.timeout())
             .header("Content-Type", "application/json")
             .header(WEBHOOK_ID_HEADER, notificacao.webhookId().toString())
             .header(ATTEMPT_HEADER, Integer.toString(attempt))
-            .POST(HttpRequest.BodyPublishers.ofString(body(notificacao)))
+            .header(WebhookSigner.HEADER, signer.sign(body))
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build();
     try {
       int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();

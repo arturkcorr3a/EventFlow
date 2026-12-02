@@ -4,6 +4,7 @@ import static br.pucrs.eventflow.simulador.SimulatorClient.COBRANCAS;
 import static br.pucrs.eventflow.simulador.SimulatorClient.CONFIGURACAO;
 import static br.pucrs.eventflow.simulador.SimulatorClient.cobranca;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.net.URI;
@@ -27,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 class SimuladorStartupTest {
 
   private static final String CARD = "4111111111111111";
+  private static final String SECRET = "segredo-de-teste-com-mais-de-32-bytes";
 
   private final List<ConfigurableApplicationContext> contexts = new ArrayList<>();
   private final WebhookReceiver receiver;
@@ -42,7 +44,7 @@ class SimuladorStartupTest {
   }
 
   @Test
-  void startsWithoutEnvironmentVariables() {
+  void startsWithOnlyTheWebhookSecret() {
     SimulatorClient client = start();
 
     HttpResponse<String> health = client.get("/actuator/health");
@@ -56,6 +58,25 @@ class SimuladorStartupTest {
     assertThat(config.path("modo").asString()).isEqualTo("CARTAO");
     assertThat(config.path("atrasoRespostaMs").asLong()).isEqualTo(10_000);
     assertThat(config.path("atrasoWebhookMs").asLong()).isEqualTo(1_000);
+  }
+
+  @Test
+  void refusesToStartWithoutTheWebhookSecret() {
+    assertThatThrownBy(() -> startWithout())
+        .satisfies(
+            e ->
+                assertThat(causes(e))
+                    .anyMatch(message -> message.contains("PAGAMENTO_WEBHOOK_SECRET")));
+  }
+
+  @Test
+  void refusesToStartWithTooShortWebhookSecret() {
+    assertThatThrownBy(() -> startWithout("--PAGAMENTO_WEBHOOK_SECRET=curto"))
+        .satisfies(
+            e ->
+                assertThat(causes(e))
+                    .anyMatch(message -> message.contains("PAGAMENTO_WEBHOOK_SECRET"))
+                    .noneMatch(message -> message.contains("curto")));
   }
 
   @Test
@@ -110,11 +131,27 @@ class SimuladorStartupTest {
 
   private SimulatorClient start(String... args) {
     List<String> all = new ArrayList<>(List.of(args));
+    all.add("--PAGAMENTO_WEBHOOK_SECRET=" + SECRET);
+    return startWithout(all.toArray(String[]::new));
+  }
+
+  /** Starts with only the given arguments, without the webhook secret. */
+  private SimulatorClient startWithout(String... args) {
+    List<String> all = new ArrayList<>(List.of(args));
     all.add("--PORT=0");
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(SimuladorApplication.class).run(all.toArray(String[]::new));
     contexts.add(context);
     return new SimulatorClient(
         Integer.parseInt(context.getEnvironment().getProperty("local.server.port")));
+  }
+
+  /** Messages of an exception and of its causes. */
+  private static List<String> causes(Throwable error) {
+    List<String> messages = new ArrayList<>();
+    for (Throwable e = error; e != null; e = e.getCause()) {
+      messages.add(String.valueOf(e.getMessage()));
+    }
+    return messages;
   }
 }

@@ -81,7 +81,19 @@ public record Reserva(
    * @throws ReservaEncerradaException when the reservation is not open
    */
   public Reserva confirm(Instant now) {
-    if (!isOpen(now)) {
+    return confirmPaidAt(now);
+  }
+
+  /**
+   * The reservation confirmed by a payment made at {@code pagoEm} (US-30, design D2): the deadline
+   * is judged by the instant of the payment, not by when its confirmation arrives. A reservation
+   * still ACTIVE, paid before {@code expiraEm}, is confirmed even if the confirmation comes after
+   * the deadline, as long as the expiration worker has not closed it yet.
+   *
+   * @throws ReservaEncerradaException when the reservation was not open at {@code pagoEm}
+   */
+  public Reserva confirmPaidAt(Instant pagoEm) {
+    if (!isOpen(pagoEm)) {
       throw new ReservaEncerradaException(id, estado);
     }
     return new Reserva(

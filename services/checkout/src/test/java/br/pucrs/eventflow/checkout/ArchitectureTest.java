@@ -23,6 +23,7 @@ class ArchitectureTest {
   private static final String WORKERS = BASE + ".workers..";
   private static final String CONFIG = BASE + ".config..";
   private static final String INVENTARIO = BASE + ".inventario..";
+  private static final String GATEWAY_PAGAMENTO = BASE + ".gatewaypagamento..";
 
   @ArchTest
   static final ArchRule domainIsPlainJava =
@@ -101,5 +102,16 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS)
+          .allowEmptyShould(true);
+
+  /** The HTTP client of the payment gateway is an adapter like the others (US-30, design D12). */
+  @ArchTest
+  static final ArchRule gatewayPagamentoClientDoesNotDependOnOtherAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage(GATEWAY_PAGAMENTO)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS, INVENTARIO)
           .allowEmptyShould(true);
 }

@@ -251,8 +251,12 @@ services:
       # Outbox relay (US-31) and order creation (US-27).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       INVENTARIO_URL: http://inventario:8082
-      # Reserved: payment gateway (US-30), called directly on the internal network.
+      # Payment (US-30): the simulated gateway is called on the internal network and posts its
+      # webhook back to a route outside /api/**, which the API Gateway does not route. The HMAC
+      # key of the webhook signature is shared with the simulator (at least 32 bytes).
       PAGAMENTO_GATEWAY_URL: http://simulador-pagamento:8086
+      PAGAMENTO_WEBHOOK_URL: http://checkout:8083/internal/webhooks/pagamentos
+      PAGAMENTO_WEBHOOK_SECRET: ${PAGAMENTO_WEBHOOK_SECRET:?set it in .env (cp .env.example .env)}
     ports:
       - "8083:8083"
     depends_on:
@@ -326,6 +330,8 @@ services:
       SIMULATOR_WEBHOOK_TIMEOUT_MS: 5000
       SIMULATOR_WEBHOOK_RETRY_INTERVAL_MS: 2000
       SIMULATOR_WEBHOOK_MAX_ATTEMPTS: 5
+      # Signs the webhook with HMAC-SHA256 (US-30); the same key as the Checkout.
+      PAGAMENTO_WEBHOOK_SECRET: ${PAGAMENTO_WEBHOOK_SECRET:?set it in .env (cp .env.example .env)}
     ports:
       - "8086:8086"
 

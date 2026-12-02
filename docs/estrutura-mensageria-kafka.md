@@ -201,7 +201,7 @@ Publicado a cada transição aceita da máquina de estados do pedido, inclusive 
 | `clienteId` | UUID | Usado pela Emissão para entregar o aviso só ao dono do pedido (US-37) |
 | `estadoOrigem` | `CRIADO`, `RESERVADO`, `AGUARDANDO` | |
 | `estadoDestino` | `RESERVADO`, `AGUARDANDO`, `EXPIRADO` | |
-| `motivo` | texto ou nulo | Por exemplo, `PAGAMENTO_RECUSADO`, `RESERVA_EXPIRADA` ou `RESERVA_CANCELADA` (cancelamento da reserva, que também leva a `EXPIRADO`) |
+| `motivo` | texto ou nulo | Por exemplo, `PAGAMENTO_INICIADO`, `PAGAMENTO_RECUSADO`, `PAGAMENTO_FALHOU` (erro do gateway, que devolve o pedido a `RESERVADO`; US-30), `RESERVA_EXPIRADA` ou `RESERVA_CANCELADA` (cancelamento da reserva, que também leva a `EXPIRADO`) |
 
 ### 5.4 `order.paid` (`checkout.pedidos`)
 

@@ -8,6 +8,7 @@ import br.pucrs.eventflow.checkout.domain.Pedido;
 import br.pucrs.eventflow.checkout.domain.ResultadoTransicao;
 import br.pucrs.eventflow.checkout.domain.TransicaoPedido;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -138,9 +139,20 @@ public class PedidoService {
    */
   @Transactional
   public TransicaoPedido transicionar(UUID pedidoId, MotivoTransicao motivo) {
+    return transicionar(pedidoId, motivo, Duration.ZERO);
+  }
+
+  /**
+   * Applies a reason as {@link #transicionar(UUID, MotivoTransicao)} does, with the confirmation
+   * margin of an approved payment (US-30, design D1.2): {@code PAGAMENTO_APROVADO} is only accepted
+   * until {@code expiraEm} minus {@code margemConfirmacao}.
+   */
+  @Transactional
+  public TransicaoPedido transicionar(
+      UUID pedidoId, MotivoTransicao motivo, Duration margemConfirmacao) {
     Pedido pedido =
         pedidos.lockById(pedidoId).orElseThrow(() -> new PedidoNaoEncontradoException(pedidoId));
-    ResultadoTransicao resultado = pedido.aplicar(motivo, now());
+    ResultadoTransicao resultado = pedido.aplicar(motivo, now(), margemConfirmacao);
     if (resultado.aceita()) {
       pedidos.updateEstado(resultado.pedido());
     }

@@ -19,6 +19,7 @@ record CobrancaResponse(
     URI urlRetorno,
     Instant criadaEm,
     Instant concluidaEm,
+    Instant estornadaEm,
     Webhook webhook) {
 
   /** Delivery status of the webhook of the charge. */
@@ -35,6 +36,7 @@ record CobrancaResponse(
         cobranca.urlRetorno(),
         cobranca.criadaEm(),
         cobranca.concluidaEm().orElse(null),
+        cobranca.estornadaEm().orElse(null),
         new Webhook(
             cobranca.webhookId(),
             cobranca.tentativas(),

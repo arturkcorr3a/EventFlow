@@ -1,9 +1,14 @@
 package br.pucrs.eventflow.checkout.api;
 
+import br.pucrs.eventflow.checkout.application.GatewayPagamentoIndisponivelException;
 import br.pucrs.eventflow.checkout.application.IdempotencyKeyException;
 import br.pucrs.eventflow.checkout.application.InventarioIndisponivelException;
+import br.pucrs.eventflow.checkout.application.PagamentoEmAndamentoException;
+import br.pucrs.eventflow.checkout.application.PagamentoFalhouException;
+import br.pucrs.eventflow.checkout.application.PedidoEncerradoException;
 import br.pucrs.eventflow.checkout.application.PedidoJaExisteException;
 import br.pucrs.eventflow.checkout.application.PedidoNaoEncontradoException;
+import br.pucrs.eventflow.checkout.application.PrazoPagamentoEncerradoException;
 import br.pucrs.eventflow.checkout.application.ReservaDeOutroUsuarioException;
 import br.pucrs.eventflow.checkout.application.ReservaIndisponivelException;
 import br.pucrs.eventflow.checkout.application.ReservaNaoEncontradaException;
@@ -85,6 +90,47 @@ class ApiExceptionHandler {
         HttpStatus.SERVICE_UNAVAILABLE,
         "INVENTARIO_INDISPONIVEL",
         "Não foi possível consultar a reserva agora. Tente de novo em instantes.");
+  }
+
+  @ExceptionHandler(PagamentoEmAndamentoException.class)
+  ResponseEntity<ErroResponse> pagamentoEmAndamento() {
+    return erro(
+        HttpStatus.CONFLICT,
+        "PAGAMENTO_EM_ANDAMENTO",
+        "Já existe um pagamento em andamento para este pedido.");
+  }
+
+  @ExceptionHandler(PedidoEncerradoException.class)
+  ResponseEntity<ErroResponse> pedidoEncerrado() {
+    return erro(HttpStatus.CONFLICT, "PEDIDO_ENCERRADO", "Este pedido já foi pago ou expirou.");
+  }
+
+  @ExceptionHandler(PrazoPagamentoEncerradoException.class)
+  ResponseEntity<ErroResponse> prazoPagamentoEncerrado() {
+    return erro(
+        HttpStatus.CONFLICT,
+        "PRAZO_PAGAMENTO_ENCERRADO",
+        "O prazo da reserva está no fim e não dá mais para iniciar o pagamento.");
+  }
+
+  /** Circuit open, or the charge did not reach the gateway (US-30, design D8). */
+  @ExceptionHandler(GatewayPagamentoIndisponivelException.class)
+  ResponseEntity<ErroResponse> gatewayIndisponivel(GatewayPagamentoIndisponivelException e) {
+    LOG.warn("Payment not started: {}", e.getMessage());
+    return erro(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "GATEWAY_PAGAMENTO_INDISPONIVEL",
+        "O pagamento está indisponível agora. Tente de novo em instantes.");
+  }
+
+  /** The gateway answered an error: nothing was charged and the order is RESERVADO again. */
+  @ExceptionHandler(PagamentoFalhouException.class)
+  ResponseEntity<ErroResponse> pagamentoFalhou(PagamentoFalhouException e) {
+    LOG.warn("Payment failed: {}", e.getMessage());
+    return erro(
+        HttpStatus.BAD_GATEWAY,
+        "PAGAMENTO_FALHOU",
+        "O pagamento não foi processado e nada foi cobrado. Tente de novo.");
   }
 
   @ExceptionHandler({

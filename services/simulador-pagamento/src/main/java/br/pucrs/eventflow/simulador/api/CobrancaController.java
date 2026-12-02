@@ -2,6 +2,8 @@ package br.pucrs.eventflow.simulador.api;
 
 import br.pucrs.eventflow.simulador.application.CobrancaService;
 import br.pucrs.eventflow.simulador.application.EntregaWebhook;
+import br.pucrs.eventflow.simulador.application.EstornoConcluido;
+import br.pucrs.eventflow.simulador.application.EstornoService;
 import br.pucrs.eventflow.simulador.domain.DadosCobranca;
 import java.net.URI;
 import java.util.UUID;
@@ -25,9 +27,11 @@ class CobrancaController {
   static final String REPLAYED = "Idempotent-Replayed";
 
   private final CobrancaService service;
+  private final EstornoService estornos;
 
-  CobrancaController(CobrancaService service) {
+  CobrancaController(CobrancaService service, EstornoService estornos) {
     this.service = service;
+    this.estornos = estornos;
   }
 
   @PostMapping
@@ -52,6 +56,19 @@ class CobrancaController {
   @GetMapping("/{transacaoId}")
   CobrancaResponse buscar(@PathVariable UUID transacaoId) {
     return CobrancaResponse.de(service.buscar(transacaoId));
+  }
+
+  /** Refunds an approved charge, once per {@code Idempotency-Key} (US-30). No webhook is sent. */
+  @PostMapping("/{transacaoId}/estornos")
+  ResponseEntity<EstornoConcluido> estornar(
+      @PathVariable UUID transacaoId,
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
+    EstornoService.Resultado resultado = estornos.estornar(idempotencyKey, transacaoId);
+    ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+    if (resultado.replayed()) {
+      builder.header(REPLAYED, "true");
+    }
+    return builder.body(resultado.estorno());
   }
 
   @PostMapping("/{transacaoId}/webhook/reenvios")

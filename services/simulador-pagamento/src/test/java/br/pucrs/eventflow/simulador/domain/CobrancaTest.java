@@ -40,6 +40,37 @@ class CobrancaTest {
   }
 
   @Test
+  void approvedChargeIsRefundedOnce() {
+    Cobranca cobranca = cobranca(Cenario.APROVADO);
+    cobranca.concluir(CONCLUIDA);
+    Instant estorno = CONCLUIDA.plusSeconds(30);
+
+    assertThat(cobranca.estornar(estorno)).isEqualTo(estorno);
+
+    assertThat(cobranca.estado()).isEqualTo(EstadoCobranca.ESTORNADO);
+    assertThat(cobranca.estornadaEm()).contains(estorno);
+    // The webhook keeps announcing the approval.
+    assertThat(cobranca.notificacaoConcluida().estado()).isEqualTo(EstadoCobranca.APROVADO);
+    assertThatThrownBy(() -> cobranca.estornar(estorno.plusSeconds(1)))
+        .isInstanceOf(CobrancaNaoEstornavelException.class);
+  }
+
+  @Test
+  void onlyAnApprovedChargeIsRefundable() {
+    Cobranca pendente = cobranca(Cenario.APROVADO);
+    Cobranca recusada = cobranca(Cenario.RECUSADO_CARTAO);
+    recusada.concluir(CONCLUIDA);
+
+    assertThatThrownBy(() -> pendente.estornar(CONCLUIDA))
+        .isInstanceOf(CobrancaNaoEstornavelException.class)
+        .hasMessageContaining("PENDENTE");
+    assertThatThrownBy(() -> recusada.estornar(CONCLUIDA))
+        .isInstanceOf(CobrancaNaoEstornavelException.class)
+        .hasMessageContaining("RECUSADO");
+    assertThat(recusada.estornadaEm()).isEmpty();
+  }
+
+  @Test
   void concludingFreezesTheNotification() {
     Cobranca cobranca = cobranca(Cenario.RECUSADO_CARTAO);
 

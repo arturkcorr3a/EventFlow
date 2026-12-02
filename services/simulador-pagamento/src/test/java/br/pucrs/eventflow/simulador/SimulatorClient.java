@@ -51,6 +51,16 @@ final class SimulatorClient {
             .build());
   }
 
+  /** A POST without body and with the given {@code Idempotency-Key}; none when null. */
+  HttpResponse<String> postWithKey(String path, String idempotencyKey) {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create(base + path)).POST(HttpRequest.BodyPublishers.noBody());
+    if (idempotencyKey != null) {
+      request.header("Idempotency-Key", idempotencyKey);
+    }
+    return send(request.build());
+  }
+
   HttpResponse<String> put(String path, String body) {
     return send(
         HttpRequest.newBuilder(URI.create(base + path))

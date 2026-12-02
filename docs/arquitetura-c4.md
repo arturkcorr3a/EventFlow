@@ -97,7 +97,7 @@ flowchart TB
 | Sistema externo | Natureza no projeto | Protocolo de integração | Responsabilidade e fronteira |
 |---|---|---|---|
 | **Provedor de Identidade (Keycloak)** | Contêiner de infraestrutura dedicado no `docker-compose.yml` | REST / OIDC / OAuth 2.0 (JWKS) | Armazena credenciais (hashes de senha) e papéis RBAC; emite tokens JWT assinados criptograficamente. O EventFlow nunca armazena senhas em `iam_db` |
-| **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29): serviço `services/simulador-pagamento/` no Docker Compose, porta 8086, sem banco e sem rota no API Gateway | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança do Checkout, simula latência/aprovação/recusa/erro de transações financeiras e dispara callbacks de confirmação com identificador único de transação (`gateway_transacao_id`). Contrato na seção 3.3 |
+| **Gateway Bancário / Financeiro** | Simulador de gateway de pagamento (US-29): serviço `services/simulador-pagamento/` no Docker Compose, porta 8086, sem banco e sem rota no API Gateway | HTTP REST (envio) e Webhook HTTP (retorno) | Recebe requisições de cobrança e de estorno do Checkout, simula latência/aprovação/recusa/erro de transações financeiras e dispara callbacks de confirmação, assinados com HMAC-SHA256, com identificador único de transação (`gateway_transacao_id`) para a rota interna do Checkout (US-30). Contrato na seção 3.3 |
 | **Serviço de Disparo de E-mails** | Servidor SMTP simulado em ambiente de desenvolvimento: Mailpit no Docker Compose, com interface web na porta 8025 | SMTP | Recebe do serviço de Emissão as mensagens transacionais contendo o comprovante da compra e o ingresso gerado em PDF para entrega ao comprador |
 
 ### 3.3 Contrato do Gateway Bancário simulado (US-29)
@@ -111,11 +111,15 @@ Resumo do contrato que o **Adaptador do Gateway de Pagamento** e o **Controlador
 | Webhook | `POST` na `urlRetorno` informada na cobrança, com `{webhookId, transacaoId, referencia, estado, motivo, valor, ocorridoEm}` e os cabeçalhos `X-Webhook-Id` e `X-Webhook-Tentativa`. `estado` é `APROVADO` ou `RECUSADO`; a falha é a resposta `500` ou o timeout da criação, e o `PAGAMENTO` em `FALHA` é decidido pelo Checkout |
 | Repetição | O `webhookId` e o corpo são iguais em todas as entregas, e o `webhookId` é o identificador gravado em `EVENTO_PROCESSADO`. O simulador repete enquanto o destino não responde `2xx` (até 5 entregas, a cada 2 s, por padrão) e reenvia sob demanda em `POST .../cobrancas/{transacaoId}/webhook/reenvios` |
 | Idempotência | Mesma chave e mesmo corpo devolvem a resposta original com `Idempotent-Replayed: true`, sem nova cobrança nem novo webhook; corpo diferente dá `422`; chave ainda em processamento dá `409`; o erro simulado não fica gravado na chave |
+| Assinatura (US-30) | Toda entrega do webhook leva `X-Webhook-Assinatura: sha256=<hex>`, o HMAC-SHA256 dos bytes do corpo com o segredo compartilhado `PAGAMENTO_WEBHOOK_SECRET` (obrigatório no simulador e no Checkout). O Checkout responde `401` a assinatura ausente ou diferente |
+| Estorno (US-30) | `POST .../cobrancas/{transacaoId}/estornos` com `Idempotency-Key` (mesma semântica da criação): cobrança `APROVADO` vai a `ESTORNADO`, resposta `200` síncrona, sem webhook; outro estado dá `409` `COBRANCA_NAO_ESTORNAVEL` |
 
-Divergências com os diagramas deste documento, a resolver na US-30 (design D10 da US-29):
+As divergências que a US-29 deixou para a US-30 (design D10 da US-29) foram resolvidas no [`design.md` da US-30](../openspec/changes/archive/2026-12-02-us-30-pagar-pedido/design.md):
 
-- Os diagramas das seções 4 e 6.2 mostram o webhook entrando pelo API Gateway (`POST /api/checkout/webhooks/pagamentos`). O simulador posta na `urlRetorno` que recebe, sem rota própria no gateway, então os dois caminhos funcionam. Pela rede interna (`http://checkout:8083/...`), nada muda na borda; pelo gateway, a rota de webhook do Checkout teria de aceitar requisição sem JWT, o que hoje a spec [`autorizacao-rbac`](../openspec/specs/autorizacao-rbac/spec.md) não prevê, e precisaria de outra forma de autenticação (por exemplo, assinatura do corpo), que o simulador ainda não oferece.
-- A decisão 5 da seção 8 prevê estorno junto ao gateway financeiro. A US-29 não pede estorno, e o simulador não o implementa; a história que definir a compensação acrescenta a rota.
+- **Caminho do webhook (D4).** O simulador chama o Checkout direto pela rede interna, em `POST http://checkout:8083/internal/webhooks/pagamentos` (`urlRetorno`, variável `PAGAMENTO_WEBHOOK_URL`). A rota fica fora de `/api/**`, e o API Gateway, que só roteia `/api/**` e `/ws/**`, não a expõe. Os diagramas das seções 4, 5.3 e 6.2 foram atualizados.
+- **Autenticação do webhook (D5).** Sem JWT: a rota é aberta no `SecurityConfig` e autenticada pela assinatura HMAC-SHA256 do corpo. A spec [`autorizacao-rbac`](../openspec/specs/autorizacao-rbac/spec.md) lista a rota entre as que aceitam chamada sem token.
+- **Estorno (D3).** O simulador ganhou a rota de estorno, e o Checkout a usa para a compensação da decisão 5 da seção 8.
+- **`FALHA` (D8).** O Checkout grava `PAGAMENTO` em `FALHA` quando o gateway responde erro ou não pode ser contatado, e devolve o pedido a `RESERVADO` com o motivo `PAGAMENTO_FALHOU`.
 
 ---
 
@@ -181,8 +185,8 @@ flowchart TB
 
     CHK -->|"Consulta/valida reserva ativa<br/>[HTTP REST]"| INV
     CHK -->|"Lê/grava pedido e outbox<br/>[JDBC]"| PG_CHK
-    CHK -->|"Inicia cobrança<br/>[HTTP REST]"| FIN
-    FIN -->|"Webhook de pagamento<br/>[HTTP POST]"| APIGW
+    CHK -->|"Inicia cobrança e estorno<br/>(timeout e circuit breaker)<br/>[HTTP REST]"| FIN
+    FIN -->|"Webhook de pagamento assinado (HMAC)<br/>rede interna, /internal/webhooks/pagamentos<br/>[HTTP POST]"| CHK
     CHK <-->|"Publica order.* (order.paid)<br/>Consome reservation.*<br/>[Kafka Protocol]"| KAFKA
 
     EMI <-->|"Consome order.*, reservation.*<br/>e ticket.issued<br/>Publica ticket.issued<br/>[Kafka Protocol]"| KAFKA
@@ -202,7 +206,7 @@ flowchart TB
 | **API Gateway** | Spring Cloud Gateway (variante reativa, que faz proxy de WebSocket) | `services/gateway/` | Ponto único de entrada da SPA; faz roteamento por prefixo de rota (`/api/iam`, `/api/inventario`, `/api/checkout`, `/api/emissao`, `/api/telemetria`) sem reescrever o caminho, encaminha conexões WebSocket (`/ws/**`), aplica a política de CORS e valida assinaturas JWT na borda |
 | **Serviço de IAM** | Java 21 + Spring Boot | `services/iam/` | Mantém o perfil local do usuário (`USUARIO`) a partir do JWT, emite e revoga *refresh tokens* armazenados no Redis (`iam:refresh:<hash>`, US-13), mantém o cadastro e aprovação de organizadores (`ORGANIZADOR`) e grava registros imutáveis em `AUDITORIA_CREDENCIAL` |
 | **Serviço de Inventário** | Java 21 + Spring Boot | `services/inventario/` | Gerencia eventos, setores (numerados e pista), filas, assentos e lotes. Serve o catálogo com cache em Redis (`inventario:catalogo:*`), executa a alocação atômica de reservas com validade de 10 minutos, roda o *worker* de expiração e confirma a venda definitiva (`VENDIDO`) ao consumir `order.paid` |
-| **Serviço de Checkout** | Java 21 + Spring Boot | `services/checkout/` | Controla a máquina de estados finitos do pedido (`CRIADO`, `RESERVADO`, `AGUARDANDO`, `PAGO`, `EXPIRADO`), valida `Idempotency-Key` via `CHAVE_IDEMPOTENCIA`, integra o simulador de gateway financeiro (envio e webhook) e publica eventos de pedido/pagamento via *Transactional Outbox* |
+| **Serviço de Checkout** | Java 21 + Spring Boot | `services/checkout/` | Controla a máquina de estados finitos do pedido (`CRIADO`, `RESERVADO`, `AGUARDANDO`, `PAGO`, `EXPIRADO`), valida `Idempotency-Key` via `CHAVE_IDEMPOTENCIA`, integra o simulador de gateway financeiro (cobrança com timeout e circuit breaker, webhook assinado recebido pela rede interna e estorno da aprovação tardia, US-30) e publica eventos de pedido/pagamento via *Transactional Outbox* |
 | **Serviço de Emissão e Notificações** | Java 21 + Spring Boot + Spring WebSocket | `services/emissao/` | Consome de forma idempotente os eventos de pagamento confirmado (`order.paid`), gera o ingresso com carimbo de tempo e `qr_token` assinado, renderiza o arquivo PDF no volume de armazenamento, envia o comprovante por SMTP, valida leituras de QR Code na portaria e empurra notificações em tempo real para a SPA via **Servidor WebSocket** embutido |
 | **Serviço de Telemetria** | Java 21 + Spring Boot | `services/telemetria/` | Recebe eventos de navegação da SPA (`VISUALIZACAO_EVENTO`, `SELECAO_ASSENTO`, `INICIO_CHECKOUT`) publicando-os diretamente no Kafka, consome todos os tópicos de domínio e de navegação de forma idempotente, agrega métricas em janelas de 1 minuto (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) e expõe APIs analíticas e operacionais |
 | **Bancos Relacionais (`*_db`)** | PostgreSQL | `infra/` (`docker-compose.yml`) | Cinco bancos de dados lógicos isolados (`iam_db`, `inventario_db`, `checkout_db`, `emissao_db`, `telemetria_db`), cada um com usuário e credenciais restritos ao seu serviço dono, conforme [`modelo-dados-conceitual.md`](modelo-dados-conceitual.md) |
@@ -219,6 +223,7 @@ A arquitetura combina chamadas síncronas (onde o usuário precisa de confirmaç
 | SPA | Keycloak | Síncrono (`HTTPS / OIDC`) | Cadastro e login nas páginas do Keycloak, pelo fluxo de código de autorização com PKCE (S256) do cliente público `eventflow-spa`. A senha não passa pela SPA nem pelos serviços (US-12) |
 | SPA | API Gateway → Microsserviços | Síncrono (`HTTPS / REST`) | Operações iniciadas pelo usuário (consulta ao catálogo, reserva de assento, criação/pagamento de pedido, download de PDF e leitura de painéis) |
 | Checkout | Inventário | Síncrono (`HTTP / REST`) ou validação de estado da Reserva | Ao criar o pedido a partir de um `reserva_id`, o Checkout valida/obtém os dados da reserva ativa (assentos, lote, valor e `expira_em`) para copiá-los ao `PEDIDO` (seção 8.1) |
+| Checkout | Gateway Financeiro (simulador) → Checkout | Síncrono (`HTTP / REST`, timeout e circuit breaker) e retorno assíncrono (webhook HTTP assinado, rede interna) | O pagamento só espera a aceitação da cobrança, no máximo 3 s; o resultado (aprovado ou recusado) chega pelo webhook em `/internal/webhooks/pagamentos`, que não passa pelo API Gateway. A aprovação tardia é estornada pelo mesmo canal síncrono (US-30) |
 | Inventário | Kafka → Checkout, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox de eventos de ciclo de vida do evento e da reserva (`event.published` no tópico `inventario.eventos`; `reservation.created`, `reservation.expired` e `reservation.cancelled` no tópico `inventario.reservas`) |
 | Checkout | Kafka → Inventário, Emissão, Telemetria | Assíncrono (`Kafka`) | Publicação via Outbox das transições do pedido e do pagamento no tópico `checkout.pedidos` (`order.status-changed`, inclusive a recusa de pagamento, e `order.paid`), disparando a emissão de ingressos e a confirmação definitiva dos assentos sem bloquear a thread HTTP do pagamento |
 | Emissão | Kafka → Telemetria e a própria Emissão | Assíncrono (`Kafka`) | Publicação via Outbox de `ticket.issued` no tópico `emissao.ingressos` após geração do PDF e do QR Code |
@@ -382,16 +387,17 @@ flowchart TB
         SEC_CHK["<b>Filtro de Segurança JWT</b><br/><i>[Spring Security]</i><br/>Autentica o comprador (sub do JWT)."]
         IDEMP_FLT["<b>Filtro / Interceptor de Idempotência HTTP</b><br/><i>[Web Filter / Interceptor]</i><br/>Exige cabeçalho Idempotency-Key, calcula<br/>hash do corpo e controla CHAVE_IDEMPOTENCIA."]
         ORD_CTRL["<b>Controlador de Pedidos e Pagamentos</b><br/><i>[REST Controller]</i><br/>Criação de pedido, submissão de pagamento<br/>e consulta de status do pedido."]
-        WH_CTRL["<b>Controlador de Webhook de Pagamento</b><br/><i>[REST Controller]</i><br/>Recebe callback assíncrono do gateway<br/>financeiro (aprovado / recusado)."]
+        WH_CTRL["<b>Controlador de Webhook de Pagamento</b><br/><i>[REST Controller, /internal/webhooks]</i><br/>Confere a assinatura HMAC e recebe o callback<br/>do gateway financeiro (aprovado / recusado)."]
 
         ORD_SM["<b>Máquina de Estados do Pedido</b><br/><i>[Componente de Domínio Puro]</i><br/>Governa transições CRIADO -> RESERVADO -><br/>AGUARDANDO -> PAGO | EXPIRADO e grava histórico."]
         CHK_UC["<b>Caso de Uso de Checkout e Pagamento</b><br/><i>[Serviço de Domínio]</i><br/>Cria pedido vinculado à reserva, aciona<br/>cobrança no gateway e processa resultado."]
 
         RES_CONS["<b>Consumidor de Eventos de Reserva</b><br/><i>[Kafka Listener]</i><br/>Consome reservation.created, reservation.expired<br/>e reservation.cancelled com idempotência."]
         OUT_WRK_CHK["<b>Worker do Outbox (Checkout)</b><br/><i>[Scheduled / Polling Publisher]</i><br/>Publica eventos da tabela OUTBOX no Kafka<br/>(incluindo order.paid) com garantia at-least-once."]
+        EST_WRK["<b>Worker de Estorno</b><br/><i>[Scheduled]</i><br/>Pede ao gateway o estorno das aprovações<br/>que o pedido não pôde aceitar (US-30)."]
 
         INV_CLI["<b>Cliente HTTP do Inventário</b><br/><i>[REST Client]</i><br/>Obtém detalhes da reserva ativa ao iniciar<br/>o pedido."]
-        GW_CLI["<b>Adaptador do Gateway de Pagamento</b><br/><i>[REST Client / Simulador]</i><br/>Envia transação financeira e recebe<br/>identificador da cobrança."]
+        GW_CLI["<b>Adaptador do Gateway de Pagamento</b><br/><i>[REST Client + Circuit Breaker]</i><br/>Envia cobrança e estorno com timeout<br/>e circuit breaker (Resilience4j)."]
         ORD_REPO["<b>Repositório de Pedidos e Pagamentos</b><br/><i>[Spring Data JPA]</i><br/>Persiste PEDIDO, ITEM_PEDIDO, HISTORICO_PEDIDO<br/>e PAGAMENTO com bloqueio otimista (versao)."]
         TECH_REPO_CHK["<b>Repositório Técnico (Outbox / Idempotência)</b><br/><i>[JDBC / JPA Repository]</i><br/>Gerencia OUTBOX, EVENTO_PROCESSADO e<br/>CHAVE_IDEMPOTENCIA em transação ACID."]
     end
@@ -399,7 +405,7 @@ flowchart TB
     APIGW -->|"HTTPS (Rotas de compra)"| SEC_CHK
     SEC_CHK --> IDEMP_FLT
     IDEMP_FLT --> ORD_CTRL
-    APIGW -->|"HTTPS (Webhook)"| WH_CTRL
+    GW_FIN -->|"HTTP interno (Webhook assinado)"| WH_CTRL
 
     IDEMP_FLT --> TECH_REPO_CHK
     ORD_CTRL --> CHK_UC
@@ -415,6 +421,7 @@ flowchart TB
     RES_CONS --> TECH_REPO_CHK
 
     OUT_WRK_CHK --> TECH_REPO_CHK
+    EST_WRK --> CHK_UC
     OUT_WRK_CHK -->|"Publica order.paid e<br/>eventos de pedido"| KAFKA
     KAFKA -->|"Entrega reservation.*"| RES_CONS
 
@@ -426,11 +433,13 @@ flowchart TB
 
 | Componente | Responsabilidade interna | Histórias |
 |---|---|---|
-| **Filtro / Interceptor de Idempotência HTTP** | Intercepta `POST` de criação de pedido e de pagamento; consulta `CHAVE_IDEMPOTENCIA` (`cliente_id`, `operacao`, `chave`). Se concluída com mesmo `hash_corpo`, devolve a resposta original sem reexecutar; se corpo divergente, retorna `422`; se em processamento concorrente, retorna `409` | US-28 |
+| **Filtro / Interceptor de Idempotência HTTP** | Intercepta `POST` de criação de pedido e de pagamento; consulta `CHAVE_IDEMPOTENCIA` (`cliente_id`, `operacao`, `chave`). Se concluída com mesmo `hash_corpo`, devolve a resposta original sem reexecutar; se corpo divergente, retorna `422`; se em processamento concorrente, retorna `409`. No pagamento, a chave é concluída na transação que grava a resposta síncrona do gateway, sem esperar o webhook (design D7 da US-30) | US-28, US-30 |
 | **Controlador de Pedidos e Pagamentos** | Expõe endpoints para criar pedido a partir de uma reserva, iniciar pagamento e consultar o estado atual e histórico do pedido | US-27, US-28, US-30 |
-| **Controlador de Webhook de Pagamento** | Recebe notificações do simulador de gateway financeiro e garante que callbacks repetidos tenham efeito único via `EVENTO_PROCESSADO` | US-29, US-30 |
+| **Controlador de Webhook de Pagamento** | Recebe em `POST /internal/webhooks/pagamentos`, pela rede interna e sem JWT, as notificações do simulador de gateway financeiro; recusa com `401` assinatura HMAC-SHA256 ausente ou inválida e garante que callbacks repetidos tenham efeito único via `EVENTO_PROCESSADO` (`webhookId`) | US-29, US-30 |
 | **Máquina de Estados do Pedido** | Componente central de domínio que valida estritamente as transições permitidas (`CRIADO` → `RESERVADO` → `AGUARDANDO` → `PAGO` ou `EXPIRADO`), impedindo que um pedido `EXPIRADO` ou `PAGO` mude de estado, e gera registros em `HISTORICO_PEDIDO` (inclusive para tentativas rejeitadas, com `aceita = false`) | US-27, US-32 |
-| **Caso de Uso de Checkout e Pagamento** | Coordena a criação do pedido (copiando dados de evento, setor, assento e preço para independência da Emissão), registra tentativas na entidade `PAGAMENTO` e, na aprovação, atualiza `PEDIDO` para `PAGO` e insere o evento `order.paid` na tabela `OUTBOX` na mesma transação ACID | US-27, US-30, US-31 |
+| **Caso de Uso de Checkout e Pagamento** | Coordena a criação do pedido (copiando dados de evento, setor, assento e preço para independência da Emissão), registra tentativas na entidade `PAGAMENTO` (só com o pedido `RESERVADO` e mais de 60 s antes do prazo), chama o gateway fora da transação e, na aprovação até 10 s antes do prazo, atualiza `PEDIDO` para `PAGO` e insere o evento `order.paid` na tabela `OUTBOX` na mesma transação ACID; a aprovação tardia vai a estorno | US-27, US-30, US-31 |
+| **Adaptador do Gateway de Pagamento** | Cliente HTTP do simulador com connect timeout de 1 s, read timeout de 3 s e circuit breaker (abre com 50% de falhas nas últimas 10 chamadas; circuito aberto recusa o pagamento com `503` antes de qualquer transição) | US-30 |
+| **Worker de Estorno** | Varre os `PAGAMENTO` em `ESTORNO_PENDENTE`, pede o estorno ao gateway com uma `Idempotency-Key` estável e grava `ESTORNADO`; uma falha fica para o ciclo seguinte (métrica `eventflow_pagamento_estorno_total`) | US-30 |
 | **Consumidor de Eventos de Reserva** | Consome `reservation.created`, `reservation.expired` e `reservation.cancelled` do Kafka, registrando o consumo em `EVENTO_PROCESSADO` e transicionando o pedido para `EXPIRADO` caso a reserva vença ou seja cancelada antes do pagamento | US-32 |
 | **Worker do Outbox (Checkout)** | Varre registros com `publicado_em IS NULL` na tabela `OUTBOX` de `checkout_db`, publica no Kafka usando `pedido_id` como chave de partição e marca `publicado_em` | US-31 |
 
@@ -632,24 +641,27 @@ sequenceDiagram
     CLI->>GW: POST /api/checkout/pedidos/{id}/pagamentos<br/>Header: Idempotency-Key: <uuid>
     GW->>CHK: Encaminha requisição autenticada
     CHK->>DB_CHK: Registra CHAVE_IDEMPOTENCIA (EM_PROCESSAMENTO)
-    CHK->>DB_CHK: Transiciona PEDIDO -> AGUARDANDO e cria PAGAMENTO (PENDENTE)
-    CHK->>FIN: Submete cobrança financeira (Idempotency-Key)
+    CHK->>CHK: Pedido RESERVADO, mais de 60 s antes do prazo e circuito fechado?
+    CHK->>DB_CHK: Transação 1: cria PAGAMENTO (PENDENTE) e PEDIDO -> AGUARDANDO (+ outbox)
+    CHK->>FIN: Submete cobrança (Idempotency-Key = id do PAGAMENTO, timeout 3 s)
     FIN-->>CHK: 202 Accepted (gateway_transacao_id)
-    CHK->>DB_CHK: Conclui CHAVE_IDEMPOTENCIA com resposta HTTP
+    CHK->>DB_CHK: Transação 2: grava o gateway_transacao_id e conclui CHAVE_IDEMPOTENCIA
     CHK-->>CLI: 202 Accepted (Pedido AGUARDANDO confirmação)
+    Note over CHK,FIN: Timeout: 202 com o PAGAMENTO PENDENTE, resultado pelo webhook.<br/>Erro 5xx: PAGAMENTO FALHA, PEDIDO -> RESERVADO (PAGAMENTO_FALHOU), 502 e chave liberada.<br/>Circuito aberto: 503 antes da transação 1.
 
     CLI->>GW: Conecta canal WebSocket (/ws/pedidos/{id})
     GW->>EMI: Estabelece sessão WebSocket autenticada
 
-    FIN->>GW: POST /api/checkout/webhooks/pagamentos (APROVADO)
-    GW->>CHK: Entrega webhook
+    FIN->>CHK: POST /internal/webhooks/pagamentos (APROVADO)<br/>rede interna, X-Webhook-Assinatura: sha256=...
+    CHK->>CHK: Confere a assinatura HMAC (senão 401)
     CHK->>DB_CHK: BEGIN TRANSACTION
     CHK->>DB_CHK: INSERT INTO evento_processado (webhookId)
+    CHK->>DB_CHK: UPDATE pedido SET estado='PAGO' + INSERT historico_pedido (só até 10 s antes do prazo)
     CHK->>DB_CHK: UPDATE pagamento SET estado='APROVADO'
-    CHK->>DB_CHK: UPDATE pedido SET estado='PAGO' + INSERT historico_pedido
     CHK->>DB_CHK: INSERT INTO outbox (tipo_evento='order.paid', payload completo)
     CHK->>DB_CHK: COMMIT
     CHK-->>FIN: 200 OK
+    Note over CHK,FIN: Aprovação tardia ou de pedido EXPIRADO: transição rejeitada (aceita = false),<br/>PAGAMENTO -> ESTORNO_PENDENTE e o Worker de Estorno pede o estorno ao gateway.
 
     CHK->>DB_CHK: [Worker Outbox] Lê registro pendente da OUTBOX
     CHK->>KFK: Publica order.paid (chave = pedido_id)
@@ -657,7 +669,7 @@ sequenceDiagram
 
     par Confirmação definitiva no Inventário
         KFK->>INV: Entrega order.paid (Consumer Group: inventario)
-        INV->>INV: Em transação ACID: grava EVENTO_PROCESSADO,<br/>RESERVA -> CONFIRMADA e ASSENTO -> VENDIDO
+        INV->>INV: Em transação ACID: grava EVENTO_PROCESSADO,<br/>RESERVA -> CONFIRMADA e ASSENTO -> VENDIDO<br/>(se ATIVA e pagoEm antes de expira_em)
     and Emissão de Ingressos, E-mail e Push WebSocket
         KFK->>EMI: Entrega order.paid (Consumer Group: emissao)
         EMI->>EMI: Gera qr_token assinado e renderiza PDF com carimbo de tempo
@@ -704,7 +716,7 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | 2 | **Armazenamento dos arquivos PDF de ingressos** (ponto 5 da seção 12 de `modelo-dados-conceitual.md`) | Os arquivos PDF gerados pelo Serviço de Emissão são armazenados em um **volume dedicado / Object Storage local** montado no contêiner do serviço (`PDFSTORE` no Nível 2), e o banco `emissao_db` guarda apenas o caminho/identificador lógico em `INGRESSO.pdf_ref`. O download pelo comprador passa pelo endpoint autenticado do Serviço de Emissão (`GET /api/emissao/ingressos/{id}/pdf`). |
 | 3 | **Localização do Servidor WebSocket** | O servidor WebSocket é executado dentro do **Serviço de Emissão e Notificações (`services/emissao`)**, roteado pelo API Gateway (`/ws/**`). Como a Emissão é o serviço que conclui o fluxo assíncrono pós-pagamento (geração do ingresso e envio de comprovante), manter o WebSocket nesse contêiner evita um microsserviço adicional apenas para repasse de mensagens. |
 | 4 | **Defesa em profundidade na autenticação JWT** | O **API Gateway** valida a assinatura e expiração do JWT na borda para rejeitar tráfego não autenticado cedo, e cada microsserviço atua como *OAuth2 Resource Server* validando localmente as *claims* (`sub` e papéis RBAC) via chaves públicas JWKS do Keycloak em cache, sem acoplamento síncrono com o Serviço de IAM. |
-| 5 | **Corrida entre pagamento tardio e expiração da reserva** (ponto 1 da seção 12 de `modelo-dados-conceitual.md`) | Se um webhook de aprovação de pagamento chegar após a reserva já ter expirado e transicionado o pedido para `EXPIRADO`, a Máquina de Estados do Pedido rejeita a transição para `PAGO` (registrando a rejeição em `HISTORICO_PEDIDO` com `aceita = false`) e aciona o fluxo compensatório de estorno junto ao gateway financeiro, preservando a garantia de zero sobre-venda. |
+| 5 | **Corrida entre pagamento tardio e expiração da reserva** (ponto 1 da seção 12 de `modelo-dados-conceitual.md`) | Se um webhook de aprovação de pagamento chegar após a reserva já ter expirado e transicionado o pedido para `EXPIRADO`, a Máquina de Estados do Pedido rejeita a transição para `PAGO` (registrando a rejeição em `HISTORICO_PEDIDO` com `aceita = false`) e aciona o fluxo compensatório de estorno junto ao gateway financeiro, preservando a garantia de zero sobre-venda. Implementado na US-30 em três camadas ([design D1](../openspec/changes/archive/2026-12-02-us-30-pagar-pedido/design.md)): o pagamento só começa até 60 s antes do prazo; a aprovação só leva a `PAGO` até 10 s antes do prazo, e a tardia vai a estorno pelo Worker de Estorno; e o Inventário julga o prazo pelo `pagoEm` do `order.paid` (D2), deixando só um conflito residual (Kafka parado por mais que a margem), detectado por log e métrica e estornado à mão. |
 | 6 | **Nomenclatura de eventos e tópicos Kafka** | Nas especificações e no modelo de dados (`US-05`), os tipos de evento (`eventType`) seguem a convenção canônica do backlog (`event.published`, `reservation.created`, `reservation.expired`, `reservation.cancelled`, `order.paid`, `ticket.issued`), transportados nos tópicos de domínio descritos no documento de mensageria Kafka (`US-06`), um tópico por agregado (`inventario.eventos`, `inventario.reservas`, `checkout.pedidos`, `emissao.ingressos`), utilizando o identificador do agregado (`evento_id`, `reserva_id` ou `pedido_id`) como chave de partição para preservar a ordem causal. |
 
 ---
@@ -722,7 +734,8 @@ Esta seção registra as decisões tomadas na arquitetura C4 (US-04) para respon
 | Ingestão de eventos de navegação e compra na Telemetria (US-41) | Implementada: `POST /api/telemetria/navegacao` pública (JWT opcional, `202 Accepted`, publicação direta com `acks=1` sem outbox), SDK em lote na SPA (`frontend/src/api/telemetria.ts`) e consumidores Kafka idempotentes (`evento_processado`, retry exponencial e DLT) para os cinco tópicos em `services/telemetria/`. Specs: [`ingestao-telemetria`](../openspec/specs/ingestao-telemetria/spec.md) e [`spa-telemetria`](../openspec/specs/spa-telemetria/spec.md) |
 | Agregação contínua de métricas na Telemetria (US-42) | Implementada: `AgregadorMetricasService` na mesma transação ACID de `evento_processado`, janelas de 1 minuto por *event time* (`metrica_janela` e `metrica_setor_janela`), cálculo de acumulado, conversão visita→compra e ocupação por setor, e broadcast pós-commit via WebSocket em `/api/telemetria/organizador/eventos/{eventoId}/ws`. Spec: [`agregacao-metricas`](../openspec/specs/agregacao-metricas/spec.md) |
 | Painel de vendas do Organizador (US-43) | Implementado: `OrganizadorMetricasController` (`GET /api/telemetria/organizador/eventos` e `GET /api/telemetria/organizador/eventos/{eventoId}/metricas`) restrito ao `organizador_usuario_id` dono (`404` para evento alheio), WebSocket com `?access_token=` e validação de propriedade (`POLICY_VIOLATION`), e tela `/organizador` na SPA (`OrganizadorDashboardPage.tsx` + `src/api/painelOrganizador.ts`) atualizada em tempo real sem recarregar. Spec: [`painel-organizador`](../openspec/specs/painel-organizador/spec.md) |
-| Simulador de gateway de pagamento (US-29) | Implementado em `services/simulador-pagamento/` (porta 8086, estado em memória, sem JWT e sem rota no API Gateway), com o contrato da seção 3.3: cobrança com `Idempotency-Key`, resultado por cartão de teste ou por configuração (aprovado, recusado, atraso, erro) e webhook assíncrono com `webhookId` estável, novas tentativas e reenvio manual. No Compose, sem dependências de subida; o Checkout recebe `PAGAMENTO_GATEWAY_URL`, reservada para a US-30. Spec: [`simulador-pagamento`](../openspec/specs/simulador-pagamento/spec.md) |
+| Simulador de gateway de pagamento (US-29) | Implementado em `services/simulador-pagamento/` (porta 8086, estado em memória, sem JWT e sem rota no API Gateway), com o contrato da seção 3.3: cobrança com `Idempotency-Key`, resultado por cartão de teste ou por configuração (aprovado, recusado, atraso, erro) e webhook assíncrono com `webhookId` estável, novas tentativas e reenvio manual. No Compose, sem dependências de subida; o Checkout o chama por `PAGAMENTO_GATEWAY_URL` (US-30). A US-30 acrescentou o estorno e a assinatura HMAC do webhook. Spec: [`simulador-pagamento`](../openspec/specs/simulador-pagamento/spec.md) |
+| Pagamento do pedido (US-30) | Implementado no Checkout: `POST /api/checkout/pedidos/{id}/pagamentos` com `Idempotency-Key`, chamada ao simulador com timeout e circuit breaker (Resilience4j), webhook interno `POST /internal/webhooks/pagamentos` autenticado por HMAC-SHA256 e idempotente por `webhookId`, prazos de início (60 s) e de aprovação (10 s) e estorno da aprovação tardia por um worker; tabela `pagamento` (`V6__pagamento.sql`). O Inventário passou a julgar o prazo pelo `pagoEm`. Decisões no [`design.md`](../openspec/changes/archive/2026-12-02-us-30-pagar-pedido/design.md). Spec: [`pagamento-pedido`](../openspec/specs/pagamento-pedido/spec.md) |
 | Painel operacional da plataforma (US-44) | Implementado: `/actuator/prometheus` com histogramas HTTP nos 5 serviços e no gateway, gauge `eventflow_outbox_pending` nos produtores de Outbox, `kafka-exporter`, `prometheus` (`:9090`) e `grafana` (`:3001`, datasource e dashboard pré-configurados) no `docker-compose.yml`, API operacional na Telemetria (`GET /api/telemetria/operador/painel` e `/admin/painel`) e tela na SPA (`/operador` e `/admin/operacional`). Spec: [`painel-operacional`](../openspec/specs/painel-operacional/spec.md) |
 | Implementação dos demais componentes de domínio, Outbox, consumidores Kafka e WebSocket | Em andamento (previsto nas Releases R1 e R2 — Épicos E2 a E8) |
 

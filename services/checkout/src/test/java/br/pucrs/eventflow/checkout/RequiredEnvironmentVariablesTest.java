@@ -39,6 +39,25 @@ class RequiredEnvironmentVariablesTest {
                     .contains("Missing required environment variables: KAFKA_BOOTSTRAP_SERVERS"));
   }
 
+  @Test
+  void refusesToStartWithoutTheWebhookSecretNamingTheVariable() {
+    assertThatThrownBy(
+            () ->
+                new SpringApplicationBuilder(CheckoutApplication.class)
+                    .run(
+                        "--DB_URL=jdbc:postgresql://localhost:1/checkout_db",
+                        "--DB_USER=user",
+                        "--DB_PASSWORD=password",
+                        "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
+                        "--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs",
+                        "--KAFKA_BOOTSTRAP_SERVERS=localhost:9094",
+                        "--PORT=0"))
+        .satisfies(
+            error ->
+                assertThat(messageChain(error))
+                    .contains("Missing required environment variables: PAGAMENTO_WEBHOOK_SECRET"));
+  }
+
   private static String messageChain(Throwable error) {
     StringBuilder messages = new StringBuilder();
     for (Throwable current = error; current != null; current = current.getCause()) {

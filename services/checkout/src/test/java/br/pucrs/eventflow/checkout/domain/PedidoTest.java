@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +21,7 @@ class PedidoTest {
 
   static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
   static final Instant DEADLINE = NOW.plusSeconds(600);
+  static final Duration MARGEM_CONFIRMACAO = Duration.ofSeconds(10);
   static final UUID CLIENTE = UUID.randomUUID();
 
   // ---------------------------------------------------------------- creation
@@ -112,7 +114,9 @@ class PedidoTest {
         Arguments.of(
             EstadoPedido.AGUARDANDO, MotivoTransicao.RESERVA_CANCELADA, EstadoPedido.EXPIRADO),
         Arguments.of(
-            EstadoPedido.AGUARDANDO, MotivoTransicao.PAGAMENTO_RECUSADO, EstadoPedido.RESERVADO));
+            EstadoPedido.AGUARDANDO, MotivoTransicao.PAGAMENTO_RECUSADO, EstadoPedido.RESERVADO),
+        Arguments.of(
+            EstadoPedido.AGUARDANDO, MotivoTransicao.PAGAMENTO_FALHOU, EstadoPedido.RESERVADO));
   }
 
   @ParameterizedTest(name = "{0} --{1}--> {2}")
@@ -216,6 +220,70 @@ class PedidoTest {
             .aplicar(MotivoTransicao.PAGAMENTO_RECUSADO, DEADLINE.minusNanos(1000));
 
     assertThat(resultado.aceita()).isTrue();
+  }
+
+  @Test
+  void failureAtTheDeadlineIsRejected() {
+    ResultadoTransicao resultado =
+        em(EstadoPedido.AGUARDANDO).aplicar(MotivoTransicao.PAGAMENTO_FALHOU, DEADLINE);
+
+    assertThat(resultado.aceita()).isFalse();
+    assertThat(resultado.pedido().estado()).isEqualTo(EstadoPedido.AGUARDANDO);
+  }
+
+  // ---------------------------------------------------------------- payment deadlines (US-30)
+
+  @Test
+  void approvalAtTheConfirmationMarginIsAccepted() {
+    ResultadoTransicao resultado =
+        em(EstadoPedido.AGUARDANDO)
+            .aplicar(
+                MotivoTransicao.PAGAMENTO_APROVADO, DEADLINE.minusSeconds(10), MARGEM_CONFIRMACAO);
+
+    assertThat(resultado.aceita()).isTrue();
+    assertThat(resultado.pedido().estado()).isEqualTo(EstadoPedido.PAGO);
+  }
+
+  @Test
+  void approvalPastTheConfirmationMarginIsRejected() {
+    ResultadoTransicao resultado =
+        em(EstadoPedido.AGUARDANDO)
+            .aplicar(
+                MotivoTransicao.PAGAMENTO_APROVADO, DEADLINE.minusSeconds(9), MARGEM_CONFIRMACAO);
+
+    assertThat(resultado.aceita()).isFalse();
+    assertThat(resultado.pedido().estado()).isEqualTo(EstadoPedido.AGUARDANDO);
+    assertThat(resultado.transicao().destino()).isEqualTo(EstadoPedido.PAGO);
+  }
+
+  @Test
+  void approvalWithoutMarginIsRejectedAfterTheDeadline() {
+    Pedido pedido = em(EstadoPedido.AGUARDANDO);
+
+    assertThat(pedido.aplicar(MotivoTransicao.PAGAMENTO_APROVADO, DEADLINE).aceita()).isTrue();
+    assertThat(
+            pedido.aplicar(MotivoTransicao.PAGAMENTO_APROVADO, DEADLINE.plusNanos(1000)).aceita())
+        .isFalse();
+  }
+
+  @Test
+  void marginDoesNotChangeOtherReasons() {
+    ResultadoTransicao resultado =
+        em(EstadoPedido.AGUARDANDO)
+            .aplicar(MotivoTransicao.RESERVA_EXPIRADA, DEADLINE, MARGEM_CONFIRMACAO);
+
+    assertThat(resultado.aceita()).isTrue();
+  }
+
+  @Test
+  void paymentStartsOnlyWhenReservedAndBeforeTheStartMargin() {
+    Duration margem = Duration.ofSeconds(60);
+    Pedido reservado = em(EstadoPedido.RESERVADO);
+
+    assertThat(reservado.prazoParaIniciarPagamento(DEADLINE.minusSeconds(61), margem)).isTrue();
+    assertThat(reservado.prazoParaIniciarPagamento(DEADLINE.minusSeconds(60), margem)).isFalse();
+    assertThat(reservado.prazoParaIniciarPagamento(DEADLINE.minusSeconds(30), margem)).isFalse();
+    assertThat(em(EstadoPedido.AGUARDANDO).prazoParaIniciarPagamento(NOW, margem)).isFalse();
   }
 
   @Test

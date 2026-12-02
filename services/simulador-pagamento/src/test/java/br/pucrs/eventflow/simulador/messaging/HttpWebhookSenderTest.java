@@ -11,9 +11,13 @@ import br.pucrs.eventflow.simulador.domain.NotificacaoPagamento;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -22,12 +26,17 @@ import tools.jackson.databind.json.JsonMapper;
 /** Delivery of one webhook over HTTP. */
 class HttpWebhookSenderTest {
 
+  static final String SECRET = "segredo-de-teste-com-mais-de-32-bytes";
+
   private final JsonMapper json = JsonMapper.builder().build();
   private final WebhookSettings settings =
       new WebhookSettings(Duration.ofMillis(500), Duration.ZERO, 1);
   private final HttpWebhookSender sender =
       new HttpWebhookSender(
-          HttpClient.newBuilder().connectTimeout(settings.timeout()).build(), json, settings);
+          HttpClient.newBuilder().connectTimeout(settings.timeout()).build(),
+          json,
+          settings,
+          new WebhookSigner(SECRET));
   private final WebhookReceiver receiver;
   private final NotificacaoPagamento notificacao =
       new NotificacaoPagamento(
@@ -69,6 +78,22 @@ class HttpWebhookSenderTest {
   }
 
   @Test
+  void signatureIsTheHmacOfTheBodyReceived() throws Exception {
+    URI endpoint = receiver.newEndpoint();
+
+    sender.send(endpoint, notificacao, 1);
+
+    WebhookReceiver.Received received = receiver.receivedBy(endpoint).getFirst();
+    Mac mac = Mac.getInstance("HmacSHA256");
+    mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+    String expected =
+        "sha256="
+            + HexFormat.of()
+                .formatHex(mac.doFinal(received.body().getBytes(StandardCharsets.UTF_8)));
+    assertThat(received.signature()).isEqualTo(expected);
+  }
+
+  @Test
   void everyDeliveryHasTheSameBody() {
     URI endpoint = receiver.newEndpoint();
 
@@ -79,6 +104,10 @@ class HttpWebhookSenderTest {
         .extracting(WebhookReceiver.Received::body)
         .containsOnly(sender.body(notificacao))
         .hasSize(2);
+    assertThat(receiver.receivedBy(endpoint))
+        .extracting(WebhookReceiver.Received::signature)
+        .doesNotContainNull()
+        .containsOnly(receiver.receivedBy(endpoint).getFirst().signature());
   }
 
   @Test

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /** States of an idempotency key (design D6). */
 class InMemoryIdempotencyStoreTest {
 
-  private final InMemoryIdempotencyStore store = new InMemoryIdempotencyStore();
+  private final InMemoryIdempotencyStore<CobrancaAceita> store = new InMemoryIdempotencyStore<>();
   private final CobrancaAceita aceita =
       new CobrancaAceita(UUID.randomUUID(), "pag-1", BigDecimal.TEN, "1111", Instant.now());
 
@@ -42,7 +42,7 @@ class InMemoryIdempotencyStoreTest {
     store.claim("k", "h1");
     store.complete("k", aceita);
 
-    assertThat(store.claim("k", "h1")).isEqualTo(new IdempotencyStore.Replay(aceita));
+    assertThat(store.claim("k", "h1")).isEqualTo(new IdempotencyStore.Replay<>(aceita));
   }
 
   @Test

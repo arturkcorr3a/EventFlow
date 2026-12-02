@@ -36,7 +36,8 @@ class CobrancaServiceTest {
 
   private final FakeSender sender = new FakeSender();
   private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-  private final InMemoryIdempotencyStore idempotency = new InMemoryIdempotencyStore();
+  private final InMemoryIdempotencyStore<CobrancaAceita> idempotency =
+      new InMemoryIdempotencyStore<>();
   private final ConfiguracaoService configuracao =
       new ConfiguracaoService(
           new ConfiguracaoSimulador(

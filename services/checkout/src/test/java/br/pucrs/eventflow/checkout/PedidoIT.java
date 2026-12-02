@@ -112,6 +112,7 @@ class PedidoIT {
                   // For the outbox relay of US-31, which these tests keep off: they read the
                   // outbox table itself.
                   "--KAFKA_BOOTSTRAP_SERVERS=localhost:9094",
+                  "--PAGAMENTO_WEBHOOK_SECRET=segredo-de-teste-com-mais-de-32-bytes",
                   "--outbox.relay.enabled=false",
                   "--INVENTARIO_URL=http://localhost:" + INVENTARIO.getAddress().getPort());
       JDBC = SERVICE.getBean(JdbcClient.class);

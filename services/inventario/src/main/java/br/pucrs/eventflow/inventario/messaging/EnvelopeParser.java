@@ -1,5 +1,7 @@
 package br.pucrs.eventflow.inventario.messaging;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -57,7 +59,10 @@ class EnvelopeParser {
   PedidoPago pedidoPago(Envelope envelope) {
     requireSupportedVersion(envelope);
     JsonNode payload = envelope.payload();
-    return new PedidoPago(requiredUuid(payload, "pedidoId"), requiredUuid(payload, "reservaId"));
+    return new PedidoPago(
+        requiredUuid(payload, "pedidoId"),
+        requiredUuid(payload, "reservaId"),
+        requiredInstant(payload, "pagoEm"));
   }
 
   private static void requireSupportedVersion(Envelope envelope) {
@@ -75,6 +80,15 @@ class EnvelopeParser {
     return value.asString();
   }
 
+  private static Instant requiredInstant(JsonNode node, String field) {
+    String raw = requiredText(node, field);
+    try {
+      return Instant.parse(raw);
+    } catch (DateTimeParseException e) {
+      throw new MensagemInvalidaException("Invalid instant for field " + field + ": " + raw, e);
+    }
+  }
+
   private static UUID requiredUuid(JsonNode node, String field) {
     String raw = requiredText(node, field);
     try {
@@ -87,6 +101,9 @@ class EnvelopeParser {
   /** The common envelope (section 4). */
   record Envelope(UUID eventId, String eventType, int schemaVersion, JsonNode payload) {}
 
-  /** The fields of {@code order.paid} the Inventário uses. */
-  record PedidoPago(UUID pedidoId, UUID reservaId) {}
+  /**
+   * The fields of {@code order.paid} the Inventário uses; {@code pagoEm} judges the deadline of the
+   * reservation (US-30, design D2).
+   */
+  record PedidoPago(UUID pedidoId, UUID reservaId, Instant pagoEm) {}
 }
