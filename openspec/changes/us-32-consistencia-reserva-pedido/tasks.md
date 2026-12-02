@@ -31,7 +31,7 @@
 
 ## 5. Verificação integrada
 
-- [ ] 5.1 Rodar `./mvnw verify` em `services/checkout` e `services/inventario` e `openspec validate consistencia-pedido pedido-estados --type spec --strict` depois do arquivamento (antes dele, `openspec validate us-32-consistencia-reserva-pedido --strict`)
+- [x] 5.1 Rodar `./mvnw verify` em `services/checkout` e `services/inventario` e `openspec validate consistencia-pedido pedido-estados --type spec --strict` depois do arquivamento (antes dele, `openspec validate us-32-consistencia-reserva-pedido --strict`)
 
 ## Workflow follow-up
 
