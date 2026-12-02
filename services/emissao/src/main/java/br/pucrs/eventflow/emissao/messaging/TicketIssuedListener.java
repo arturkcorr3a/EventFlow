@@ -35,7 +35,9 @@ class TicketIssuedListener {
     this.json = json;
   }
 
-  @KafkaListener(id = "ticket-issued", topics = TOPIC)
+  // idIsGroup = false: the consumer group is spring.kafka.consumer.group-id ("emissao"), not the
+  // id.
+  @KafkaListener(id = "ticket-issued", idIsGroup = false, topics = TOPIC)
   void onMessage(ConsumerRecord<String, String> record) {
     JsonNode envelope = parse(record.value());
     String eventType = OrderPaidListener.text(envelope, "eventType");
