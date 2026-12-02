@@ -4,23 +4,23 @@ US-29 · Simulador de gateway de pagamento. Comandos `./mvnw` em `services/simul
 
 ## 1. Esqueleto do serviço
 
-- [ ] 1.1 Gerar o serviço com `scripts/new-service.sh simulador 8086` num diretório temporário, movê-lo para `services/simulador-pagamento/` e ajustar `artifactId`, `name`, `spring.application.name`, Dockerfile e `.env.example`; remover banco, Flyway, Testcontainers, Failsafe, `RequiredEnvironmentVariables`, `BaseServiceIT` e pacotes sem uso; ligar *virtual threads*; verificar com `./mvnw -q spotless:check checkstyle:check test-compile`
-- [ ] 1.2 Testar a subida sem variáveis, `/actuator/health` `UP`, `/actuator/env` `404` e os logs JSON com `service.name` `simulador-pagamento` (cenário "Subida sem variáveis") e manter o `ArchitectureTest`; verificar com `./mvnw test`
+- [x] 1.1 Gerar o serviço com `scripts/new-service.sh simulador 8086` num diretório temporário, movê-lo para `services/simulador-pagamento/` e ajustar `artifactId`, `name`, `spring.application.name`, Dockerfile e `.env.example`; remover banco, Flyway, Testcontainers, Failsafe, `RequiredEnvironmentVariables`, `BaseServiceIT` e pacotes sem uso; ligar *virtual threads*; verificar com `./mvnw -q spotless:check checkstyle:check test-compile`
+- [x] 1.2 Testar a subida sem variáveis, `/actuator/health` `UP`, `/actuator/env` `404` e os logs JSON com `service.name` `simulador-pagamento` (cenário "Subida sem variáveis") e manter o `ArchitectureTest`; verificar com `./mvnw test`
 
 ## 2. Domínio da simulação
 
-- [ ] 2.1 Implementar `Cenario`, `MotivoRecusa`, `ModoSimulacao`, `CartoesTeste` e `ConfiguracaoSimulador` (resolução do cenário pelo cartão ou pelo modo, limites dos atrasos) com testes unitários dos cenários de cartão e de modo forçado
-- [ ] 2.2 Implementar `DadosCobranca` (validação de `referencia`, `valor`, `numeroCartao`, `urlRetorno`, *hash* normalizado e final do cartão), `Cobranca`, `EstadoCobranca` e `NotificacaoPagamento` (conclusão única, notificação congelada, contagem de tentativas) com testes unitários; verificar `./mvnw verify` com o gate de 70% do `domain`
+- [x] 2.1 Implementar `Cenario`, `MotivoRecusa`, `ModoSimulacao`, `CartoesTeste` e `ConfiguracaoSimulador` (resolução do cenário pelo cartão ou pelo modo, limites dos atrasos) com testes unitários dos cenários de cartão e de modo forçado
+- [x] 2.2 Implementar `DadosCobranca` (validação de `referencia`, `valor`, `numeroCartao`, `urlRetorno`, *hash* normalizado e final do cartão), `Cobranca`, `EstadoCobranca` e `NotificacaoPagamento` (conclusão única, notificação congelada, contagem de tentativas) com testes unitários; verificar `./mvnw verify` com o gate de 70% do `domain`
 
 ## 3. Casos de uso, idempotência e webhook
 
-- [ ] 3.1 Implementar as portas `CobrancaRepository`, `IdempotencyStore` e `WebhookSender`, os repositórios em memória e o `HttpWebhookSender` (timeout, `X-Webhook-Id`, `X-Webhook-Tentativa`, falha de conexão como não entregue) com testes unitários do armazenamento de idempotência e do envio contra um servidor HTTP local
-- [ ] 3.2 Implementar `ConfiguracaoService` (padrões do ambiente, `PUT` com campos omitidos, restauração) e `CobrancaService` + `WebhookDeliveryService` (idempotência com liberação da chave em erro, atraso síncrono, agendamento do webhook, novas tentativas, reenvio manual) com testes unitários
+- [x] 3.1 Implementar as portas `CobrancaRepository`, `IdempotencyStore` e `WebhookSender`, os repositórios em memória e o `HttpWebhookSender` (timeout, `X-Webhook-Id`, `X-Webhook-Tentativa`, falha de conexão como não entregue) com testes unitários do armazenamento de idempotência e do envio contra um servidor HTTP local
+- [x] 3.2 Implementar `ConfiguracaoService` (padrões do ambiente, `PUT` com campos omitidos, restauração) e `CobrancaService` + `WebhookDeliveryService` (idempotência com liberação da chave em erro, atraso síncrono, agendamento do webhook, novas tentativas, reenvio manual) com testes unitários
 
 ## 4. API HTTP
 
-- [ ] 4.1 Implementar `CobrancaController`, `ConfiguracaoController`, DTOs e `ApiExceptionHandler` (`400`, `404`, `409`, `422`, `500` com `codigo`)
-- [ ] 4.2 Cobrir com testes de ponta a ponta (aplicação em porta aleatória e um receptor de webhook HTTP local) todos os cenários da spec `simulador-pagamento`: criação, cartões, configuração, webhook, novas tentativas, reenvio, idempotência, consulta, reinício e logs sem o número do cartão; verificar `./mvnw verify`
+- [x] 4.1 Implementar `CobrancaController`, `ConfiguracaoController`, DTOs e `ApiExceptionHandler` (`400`, `404`, `409`, `422`, `500` com `codigo`)
+- [x] 4.2 Cobrir com testes de ponta a ponta (aplicação em porta aleatória e um receptor de webhook HTTP local) todos os cenários da spec `simulador-pagamento`: criação, cartões, configuração, webhook, novas tentativas, reenvio, idempotência, consulta, reinício e logs sem o número do cartão; verificar `./mvnw verify`
 
 ## 5. Pipeline, Compose e documentação
 
