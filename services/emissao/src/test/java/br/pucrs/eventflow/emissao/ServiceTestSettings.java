@@ -33,12 +33,15 @@ final class ServiceTestSettings {
     return List.of("--INGRESSO_TOKEN_SECRET=" + tokenSecret, "--PDF_STORAGE_DIR=" + pdfDirectory);
   }
 
-  /** Kafka arguments of a test that does not use it. */
+  /** Kafka and e-mail arguments of a test that uses neither. */
   static List<String> withoutKafka() {
     return List.of(
         "--KAFKA_BOOTSTRAP_SERVERS=localhost:1",
         "--spring.kafka.listener.auto-startup=false",
-        "--outbox.relay.enabled=false");
+        "--outbox.relay.enabled=false",
+        "--SMTP_HOST=localhost",
+        "--SMTP_PORT=1",
+        "--emissao.notificacao.envio.enabled=false");
   }
 
   /** A new empty directory for the PDFs of one test. */

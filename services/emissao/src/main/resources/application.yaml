@@ -35,6 +35,16 @@ spring:
     listener:
       # One offset commit per record, once the listener method returned.
       ack-mode: record
+  mail:
+    # Receipt e-mail (US-36). Empty defaults: see RequiredEnvironmentVariables. Mailpit in Compose
+    # takes no authentication nor TLS; the timeouts keep a stuck server from holding a send.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:25}
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
 
 emissao:
   ingresso:
@@ -45,6 +55,15 @@ emissao:
   consumidor:
     # First wait of the retries of a failed order.paid: 1 s, then 2 s and 4 s (US-34, D2).
     backoff-inicial: 1s
+  notificacao:
+    # Receipt e-mail (US-36, design D4 and D7): sender, attempts and the wait before the second
+    # one, doubled after each failure (1, 2, 4 and 8 minutes), and the cycle of the worker.
+    remetente: ${EMISSAO_EMAIL_REMETENTE:EventFlow <ingressos@eventflow.local>}
+    max-tentativas: 5
+    espera-inicial: 1m
+    intervalo: 5s
+    envio:
+      enabled: true
 
 outbox:
   relay:
@@ -54,6 +73,10 @@ server:
   port: ${PORT:8084}
 
 management:
+  health:
+    mail:
+      # An e-mail server that is down never affects the service: receipts are retried (US-36).
+      enabled: false
   endpoints:
     web:
       exposure:

@@ -87,6 +87,9 @@ class EmissaoIngressosIT {
                   "--KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/eventflow",
                   "--KEYCLOAK_JWK_SET_URI=http://localhost:1/certs",
                   "--KAFKA_BOOTSTRAP_SERVERS=" + KAFKA.getBootstrapServers(),
+                  "--SMTP_HOST=localhost",
+                  "--SMTP_PORT=1",
+                  "--emissao.notificacao.envio.enabled=false",
                   "--emissao.consumidor.backoff-inicial=100ms",
                   "--outbox.relay.interval-ms=200"));
       args.addAll(ServiceTestSettings.ticketArgs(ServiceTestSettings.TOKEN_SECRET, PDF_DIRECTORY));

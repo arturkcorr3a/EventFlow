@@ -37,6 +37,8 @@ class RequiredEnvironmentVariablesTest {
                     .contains("INGRESSO_TOKEN_SECRET")
                     .contains("PDF_STORAGE_DIR")
                     .contains("KAFKA_BOOTSTRAP_SERVERS")
+                    .contains("SMTP_HOST")
+                    .contains("SMTP_PORT")
                     .doesNotContain("DB_URL"));
   }
 

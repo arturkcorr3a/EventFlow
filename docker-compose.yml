@@ -274,7 +274,7 @@ services:
       PDF_STORAGE_DIR: /data/ingressos
       # order.paid consumer and ticket.issued outbox (US-34).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      # Reserved: e-mail (US-36).
+      # Receipt e-mail (US-36), received by Mailpit.
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
     volumes:

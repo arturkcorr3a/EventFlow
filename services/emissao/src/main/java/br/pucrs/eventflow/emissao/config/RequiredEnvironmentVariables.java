@@ -25,7 +25,9 @@ public final class RequiredEnvironmentVariables
           "KEYCLOAK_JWK_SET_URI",
           "INGRESSO_TOKEN_SECRET",
           "PDF_STORAGE_DIR",
-          "KAFKA_BOOTSTRAP_SERVERS");
+          "KAFKA_BOOTSTRAP_SERVERS",
+          "SMTP_HOST",
+          "SMTP_PORT");
 
   private Environment environment;
 

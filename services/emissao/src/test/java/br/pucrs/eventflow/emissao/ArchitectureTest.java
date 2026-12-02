@@ -23,6 +23,7 @@ class ArchitectureTest {
   private static final String WORKERS = BASE + ".workers..";
   private static final String CONFIG = BASE + ".config..";
   private static final String DOCUMENT = BASE + ".document..";
+  private static final String MAIL = BASE + ".mail..";
 
   @ArchTest
   static final ArchRule domainIsPlainJava =
@@ -40,7 +41,8 @@ class ArchitectureTest {
               MESSAGING,
               WORKERS,
               CONFIG,
-              DOCUMENT)
+              DOCUMENT,
+              MAIL)
           .allowEmptyShould(true);
 
   @ArchTest
@@ -57,6 +59,8 @@ class ArchitectureTest {
               WORKERS,
               CONFIG,
               DOCUMENT,
+              MAIL,
+              "jakarta.mail..",
               "org.apache.pdfbox..",
               "com.google.zxing..",
               "com.nimbusds..")
@@ -111,5 +115,16 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS)
+          .allowEmptyShould(true);
+
+  /** The e-mail adapter of US-36 stands apart from the other adapters. */
+  @ArchTest
+  static final ArchRule mailDoesNotDependOnOtherAdapters =
+      noClasses()
+          .that()
+          .resideInAPackage(MAIL)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(API, PERSISTENCE, MESSAGING, WORKERS, DOCUMENT)
           .allowEmptyShould(true);
 }

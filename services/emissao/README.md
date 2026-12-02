@@ -34,7 +34,8 @@ Nomes: só os termos de domínio ficam em português (por exemplo, `Reserva`, `P
 | `INGRESSO_TOKEN_SECRET` | Sim | — | Chave HMAC que assina o token do QR Code dos ingressos, com no mínimo 32 bytes (US-35). No Compose, vem do `.env` da raiz |
 | `PDF_STORAGE_DIR` | Sim | — | Diretório dos PDFs dos ingressos, criado na subida se não existir; no Compose, o volume `ingressos-pdf` em `/data/ingressos` (US-35) |
 | `KAFKA_BOOTSTRAP_SERVERS` | Sim | — | Broker do Kafka: consumo de `order.paid` e publicação de `ticket.issued` pelo Outbox (US-34). No Compose, `kafka:9092` |
-| `SMTP_HOST`, `SMTP_PORT` | Reservada | — | Envio do comprovante, recebido pelo Mailpit no Compose (US-36); passada pelo Compose, ainda não lida pelo código |
+| `SMTP_HOST`, `SMTP_PORT` | Sim | — | Servidor de e-mail do comprovante (US-36); no Compose, o Mailpit (`mailpit:1025`) |
+| `EMISSAO_EMAIL_REMETENTE` | Não | `EventFlow <ingressos@eventflow.local>` | Remetente do comprovante (US-36) |
 
 As variáveis reservadas são definidas no `docker-compose.yml` para as histórias indicadas e ainda não são lidas pelo código. Sem uma variável obrigatória, o serviço não sobe e informa qual está faltando (`RequiredEnvironmentVariables`); com `INGRESSO_TOKEN_SECRET` de menos de 32 bytes, também não sobe, sem mostrar o valor. Valores de exemplo estão em [`.env.example`](.env.example). Quem já tinha um `.env` na raiz antes da US-35 precisa acrescentar `INGRESSO_TOKEN_SECRET` (o valor de exemplo está no [`.env.example` da raiz](../../.env.example)).
 
@@ -76,6 +77,16 @@ A Emissão consome `order.paid` de `checkout.pedidos` no grupo `emissao` e emite
 - **PDFs órfãos:** se a transação desfaz depois de gravar um PDF, o arquivo fica no diretório sem `ingresso` que o referencie. Só acontece em falha no meio da emissão e nunca é confundido com outro ingresso; a limpeza ainda não existe.
 
 Enquanto o Checkout não publica `order.paid`, dá para testar no ambiente local publicando uma mensagem no formato da seção 4 da mensageria em `checkout.pedidos` pela Kafka UI (`http://localhost:8090`), com a chave igual ao `pedidoId`. Os ingressos aparecem na tabela `ingresso` do `emissao_db`, os PDFs no volume `ingressos-pdf` e o `ticket.issued` no tópico `emissao.ingressos`.
+
+## Comprovante por e-mail
+
+Cada pedido emitido recebe um e-mail com o comprovante e os ingressos (US-36). Requisitos na spec [`notificacao-comprovante`](../../openspec/specs/notificacao-comprovante/spec.md).
+
+- **Registro** (`TicketIssuedListener` e `NotificacaoService`): o consumidor de `ticket.issued` (o próprio tópico `emissao.ingressos`, grupo `emissao`) grava a mensagem em `evento_processado` e cria uma `notificacao` `PENDENTE` do canal `EMAIL`, numa transação. A restrição única (`pedido_id`, `canal`) garante um único e-mail por pedido, mesmo com mensagem repetida ou republicada. Mensagens inválidas (sem `pedidoId` ou `clienteEmail`) vão para `emissao.ingressos.DLT`, com a mesma política de retentativa do `order.paid`.
+- **Envio** (`EnvioComprovanteWorker` e `EnvioComprovanteService`): a cada `emissao.notificacao.intervalo` (5 s), até 20 notificações vencidas são enviadas, uma transação por notificação com `FOR UPDATE SKIP LOCKED`. O e-mail (`SmtpEmailSender`) tem o assunto "Seus ingressos para &lt;evento&gt;", corpo em texto e HTML com o pedido, o evento, cada ingresso com setor, lugar, código e preço, o total pago (soma dos preços) e um PDF anexado por ingresso (`ingresso-<código>.pdf`), lido pelo `pdf_ref` sem ser regerado.
+- **Retentativa:** uma falha do servidor de e-mail mantém a notificação `PENDENTE`, incrementa `tentativas`, grava `ultimo_erro` e adia a próxima tentativa: 1, 2, 4 e 8 minutos (`emissao.notificacao.espera-inicial` e `max-tentativas`). Depois da quinta falha, a notificação passa a `FALHA` e o fato vai para o log de erro. Nada disso afeta a emissão dos ingressos nem o consumo das mensagens. O servidor de e-mail também não entra no `/actuator/health`.
+- **Entrega "pelo menos uma vez":** se o serviço cair entre o aceite do servidor de e-mail e o commit, o e-mail é reenviado uma vez na próxima tentativa.
+- **Ver o e-mail no ambiente local:** a interface do Mailpit fica em `http://localhost:8025`.
 
 ## Executar localmente
 
