@@ -27,7 +27,8 @@ public final class WebhookReceiver implements AutoCloseable {
   private final List<Received> received = new CopyOnWriteArrayList<>();
 
   /** One request that reached the receiver. */
-  public record Received(String path, String webhookId, String attempt, String body, Instant at) {}
+  public record Received(
+      String path, String webhookId, String attempt, String signature, String body, Instant at) {}
 
   /** Starts the server on a free port of localhost. */
   public WebhookReceiver() throws IOException {
@@ -45,6 +46,7 @@ public final class WebhookReceiver implements AutoCloseable {
                   path,
                   exchange.getRequestHeaders().getFirst("X-Webhook-Id"),
                   exchange.getRequestHeaders().getFirst("X-Webhook-Tentativa"),
+                  exchange.getRequestHeaders().getFirst("X-Webhook-Assinatura"),
                   body,
                   Instant.now()));
           long delay = delaysMs.getOrDefault(path, 0L);

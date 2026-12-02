@@ -2,9 +2,9 @@
 
 ## 1. Simulador: estorno e webhook assinado
 
-- [ ] 1.1 Tornar `PAGAMENTO_WEBHOOK_SECRET` obrigatória (mínimo 32 bytes) e assinar o corpo do webhook com HMAC-SHA256 em `X-Webhook-Assinatura`; ajustar `SimuladorStartupTest` (subida só com o segredo, subida sem ele falha) e conferir a assinatura no `WebhookReceiver`; verificar com `./mvnw test`
-- [ ] 1.2 Acrescentar o estado `ESTORNADO` à cobrança, a rota `POST /cobrancas/{transacaoId}/estornos` com `Idempotency-Key` (repetição, `422`, `409` `COBRANCA_NAO_ESTORNAVEL`, `404`) e o instante do estorno na consulta; testes de domínio e de API cobrindo os cenários do delta `simulador-pagamento`
-- [ ] 1.3 Atualizar o README e o `.env.example` do simulador; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/simulador-pagamento`
+- [x] 1.1 Tornar `PAGAMENTO_WEBHOOK_SECRET` obrigatória (mínimo 32 bytes) e assinar o corpo do webhook com HMAC-SHA256 em `X-Webhook-Assinatura`; ajustar `SimuladorStartupTest` (subida só com o segredo, subida sem ele falha) e conferir a assinatura no `WebhookReceiver`; verificar com `./mvnw test`
+- [x] 1.2 Acrescentar o estado `ESTORNADO` à cobrança, a rota `POST /cobrancas/{transacaoId}/estornos` com `Idempotency-Key` (repetição, `422`, `409` `COBRANCA_NAO_ESTORNAVEL`, `404`) e o instante do estorno na consulta; testes de domínio e de API cobrindo os cenários do delta `simulador-pagamento`
+- [x] 1.3 Atualizar o README e o `.env.example` do simulador; rodar `./mvnw -B spotless:check checkstyle:check verify` em `services/simulador-pagamento`
 
 ## 2. Inventário: confirmação pelo `pagoEm`
 

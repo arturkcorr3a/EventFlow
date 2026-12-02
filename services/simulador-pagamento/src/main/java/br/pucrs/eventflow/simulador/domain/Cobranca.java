@@ -30,6 +30,7 @@ public final class Cobranca {
   private int tentativas;
   private boolean entregue;
   private Integer ultimoStatusHttp;
+  private Instant estornadaEm;
 
   private Cobranca(
       UUID transacaoId, UUID webhookId, DadosCobranca dados, Cenario cenario, Instant criadaEm) {
@@ -81,6 +82,27 @@ public final class Cobranca {
       throw new CobrancaPendenteException(transacaoId);
     }
     return notificacao;
+  }
+
+  /**
+   * Refunds an approved charge (US-30). The webhook notification does not change: a resend still
+   * carries the approval.
+   *
+   * @return the instant of the refund
+   * @throws CobrancaNaoEstornavelException when the charge is not {@link EstadoCobranca#APROVADO}
+   */
+  public synchronized Instant estornar(Instant agora) {
+    if (estado != EstadoCobranca.APROVADO) {
+      throw new CobrancaNaoEstornavelException(transacaoId, estado);
+    }
+    estado = EstadoCobranca.ESTORNADO;
+    estornadaEm = Objects.requireNonNull(agora);
+    return estornadaEm;
+  }
+
+  /** Instant of the refund, once the charge was refunded. */
+  public synchronized Optional<Instant> estornadaEm() {
+    return Optional.ofNullable(estornadaEm);
   }
 
   /** Reserves the number of the next webhook delivery, counting automatic and manual ones. */

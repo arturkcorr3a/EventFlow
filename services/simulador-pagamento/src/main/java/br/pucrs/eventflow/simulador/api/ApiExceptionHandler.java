@@ -4,6 +4,7 @@ import br.pucrs.eventflow.simulador.application.CobrancaNaoEncontradaException;
 import br.pucrs.eventflow.simulador.application.IdempotencyKeyException;
 import br.pucrs.eventflow.simulador.application.SimulatedFailureException;
 import br.pucrs.eventflow.simulador.domain.CobrancaInvalidaException;
+import br.pucrs.eventflow.simulador.domain.CobrancaNaoEstornavelException;
 import br.pucrs.eventflow.simulador.domain.CobrancaPendenteException;
 import br.pucrs.eventflow.simulador.domain.ConfiguracaoInvalidaException;
 import org.springframework.http.HttpStatus;
@@ -80,6 +81,14 @@ class ApiExceptionHandler {
         .body(
             ErroResponse.simples(
                 "COBRANCA_PENDENTE", "O webhook desta cobrança ainda não foi enviado."));
+  }
+
+  @ExceptionHandler(CobrancaNaoEstornavelException.class)
+  ResponseEntity<ErroResponse> naoEstornavel() {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(
+            ErroResponse.simples(
+                "COBRANCA_NAO_ESTORNAVEL", "Só uma cobrança aprovada pode ser estornada."));
   }
 
   @ExceptionHandler({

@@ -19,7 +19,7 @@ public class CobrancaService {
   private static final Logger LOG = LoggerFactory.getLogger(CobrancaService.class);
 
   private final CobrancaRepository cobrancas;
-  private final IdempotencyStore idempotency;
+  private final IdempotencyStore<CobrancaAceita> idempotency;
   private final ConfiguracaoService configuracao;
   private final WebhookDeliveryService webhooks;
   private final Clock clock;
@@ -27,7 +27,7 @@ public class CobrancaService {
   /** Creates the service with its ports, configuration and clock. */
   public CobrancaService(
       CobrancaRepository cobrancas,
-      IdempotencyStore idempotency,
+      IdempotencyStore<CobrancaAceita> idempotency,
       ConfiguracaoService configuracao,
       WebhookDeliveryService webhooks,
       Clock clock) {
@@ -55,15 +55,15 @@ public class CobrancaService {
   public Resultado criar(String idempotencyKey, DadosCobranca dados) {
     validateKey(idempotencyKey);
     switch (idempotency.claim(idempotencyKey, dados.hash())) {
-      case IdempotencyStore.Replay replay -> {
+      case IdempotencyStore.Replay<CobrancaAceita> replay -> {
         LOG.info("Charge {} replayed for a repeated request", replay.response().transacaoId());
         return new Resultado(replay.response(), true);
       }
-      case IdempotencyStore.InProgress p ->
+      case IdempotencyStore.InProgress<CobrancaAceita> p ->
           throw new IdempotencyKeyException(IdempotencyKeyException.Reason.IN_PROGRESS);
-      case IdempotencyStore.Mismatch m ->
+      case IdempotencyStore.Mismatch<CobrancaAceita> m ->
           throw new IdempotencyKeyException(IdempotencyKeyException.Reason.REUSED);
-      case IdempotencyStore.Started s -> {
+      case IdempotencyStore.Started<CobrancaAceita> s -> {
         // Processed below
       }
     }
@@ -125,7 +125,8 @@ public class CobrancaService {
     return new Resultado(aceita, false);
   }
 
-  private static void validateKey(String key) {
+  /** Validates the {@code Idempotency-Key} header of a request. */
+  static void validateKey(String key) {
     if (key == null || key.isBlank()) {
       throw new IdempotencyKeyException(IdempotencyKeyException.Reason.MISSING);
     }
