@@ -11,6 +11,15 @@ spring:
     hikari:
       # Keeps the health check from hanging for 30 s (the default) when the database is down.
       connection-timeout: 5000
+  kafka:
+    # Placeholder with an empty default for the same reason as the Keycloak ones below.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
+    producer:
+      # Outbox relay (US-31): the broker confirms only after all in-sync replicas have the
+      # message, and the idempotent producer does not duplicate it on its own retries.
+      acks: all
+      properties:
+        enable.idempotence: true
   security:
     oauth2:
       resourceserver:
@@ -20,6 +29,10 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
 
+outbox:
+  relay:
+    interval-ms: 1000
+
 server:
   port: ${PORT:8083}
 
@@ -27,12 +40,24 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:
     format:
       console: ecs
+
+eventflow:
+  inventario:
+    # Internal address of the Inventário, read when an order is created (US-27, design D9). The
+    # Compose passes INVENTARIO_URL; the default serves a service run outside the container.
+    url: ${INVENTARIO_URL:http://localhost:8082}

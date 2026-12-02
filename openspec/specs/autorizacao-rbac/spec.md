@@ -73,7 +73,7 @@ Fora dos prefixos de papel e das rotas públicas, toda rota de `/api/<servico>/`
 - **ENTÃO** a resposta não é `401` nem `403`
 
 ### Requirement: Rotas públicas
-As únicas rotas que DEVEM (MUST) aceitar chamadas sem token são `/actuator/health` de cada serviço, o catálogo (`/api/inventario/catalogo/**`) e as imagens (`/api/inventario/imagens/**`) do Inventário e as rotas de sessão do IAM (`/api/iam/sessao`, autenticadas pelo cookie de sessão).
+As únicas rotas que DEVEM (MUST) aceitar chamadas sem token são `/actuator/health` de cada serviço, o catálogo (`/api/inventario/catalogo/**`) e as imagens (`/api/inventario/imagens/**`) do Inventário, as rotas de sessão do IAM (`/api/iam/sessao`, autenticadas pelo cookie de sessão) e a coleta de navegação da Telemetria (`POST /api/telemetria/navegacao`).
 
 #### Scenario: Saúde sem token
 - **QUANDO** `GET /actuator/health` é chamado sem token em qualquer serviço
@@ -82,6 +82,10 @@ As únicas rotas que DEVEM (MUST) aceitar chamadas sem token são `/actuator/hea
 #### Scenario: Catálogo sem token
 - **QUANDO** `GET /api/inventario/catalogo/eventos` é chamado sem token
 - **ENTÃO** o Inventário responde `200`
+
+#### Scenario: Coleta de navegação sem token
+- **QUANDO** `POST /api/telemetria/navegacao` é chamado sem token na Telemetria com um lote válido
+- **ENTÃO** a Telemetria responde `202`
 
 ### Requirement: Organizador só altera os próprios eventos
 O Inventário DEVE (MUST) responder `404`, igual à resposta de um evento inexistente e sem alterar nada, quando um Organizador chama uma rota de escrita de um evento cujo `organizadorUsuarioId` é outro: editar, publicar, encerrar, cancelar, enviar imagem, definir o mapa e criar, alterar ou remover lote.

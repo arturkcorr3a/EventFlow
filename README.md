@@ -39,13 +39,13 @@ Projeto integrador da disciplina de Construção de Software.
 
 ## Ambiente local
 
-Todo o sistema sobe com o [`docker-compose.yml`](docker-compose.yml) da raiz (US-09): PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, os cinco serviços, o API Gateway e a SPA.
+Todo o sistema sobe com o [`docker-compose.yml`](docker-compose.yml) da raiz (US-09): PostgreSQL, Redis, Kafka, Kafka UI, Mailpit, Keycloak, os cinco serviços, o simulador de gateway de pagamento, o API Gateway e a SPA.
 
 ### Requisitos
 
 - Docker com o plugin Compose v2 ou mais recente.
 - Memória: o ambiente completo usa de 3,5 a 4,5 GB; recomenda-se reservar 6 GB ao Docker.
-- Portas livres no host: 3000, 5432, 6379, 8025, 1025, 8080 a 8085, 8090, 8180 e 9094.
+- Portas livres no host: 3000, 5432, 6379, 8025, 1025, 8080 a 8086, 8090, 8180 e 9094.
 
 ### Subir
 
@@ -74,6 +74,7 @@ O script confere o ambiente contra a spec [`ambiente-local`](openspec/specs/ambi
 | SPA | http://localhost:3000 | — |
 | API Gateway | http://localhost:8080 | Rotas `/api/<servico>/**` e `/ws/**` |
 | Serviços | http://localhost:8081 (iam) a http://localhost:8085 (telemetria) | `/actuator/health` |
+| Simulador de pagamento | http://localhost:8086 | `/api/simulador-pagamento/**`, contrato no [README do serviço](services/simulador-pagamento/README.md) |
 | Keycloak (console e OIDC) | http://localhost:8180 | `KEYCLOAK_ADMIN_USER` e `KEYCLOAK_ADMIN_PASSWORD` do `.env`; realm `eventflow` |
 | Kafka UI | http://localhost:8090 | — |
 | Mailpit (e-mails recebidos) | http://localhost:8025 | SMTP em `localhost:1025` |

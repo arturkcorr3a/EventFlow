@@ -85,7 +85,9 @@ class AuthorizationIT {
                 "--KEYCLOAK_ISSUER_URI=" + ISSUER,
                 "--KEYCLOAK_JWK_SET_URI=http://localhost:"
                     + jwksServer.getAddress().getPort()
-                    + "/certs");
+                    + "/certs",
+                // Only read when the outbox relay publishes, which none of these tests causes.
+                "--KAFKA_BOOTSTRAP_SERVERS=localhost:9094");
   }
 
   @AfterAll

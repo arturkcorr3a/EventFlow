@@ -314,6 +314,33 @@ As cópias em `PEDIDO` e `ITEM_PEDIDO` existem porque a Emissão não acessa out
 
 Tabelas técnicas deste serviço: `OUTBOX` (eventos de transição do pedido, incluindo `order.paid`), `EVENTO_PROCESSADO` (eventos `reservation.*` e webhooks) e `CHAVE_IDEMPOTENCIA`.
 
+### 6.1 Máquina de estados do pedido
+
+Implementada na US-27. Cada transição é pedida por um motivo, que define o destino; o motivo é gravado em `HISTORICO_PEDIDO.motivo` e vai no `payload` do evento.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CRIADO: POST /api/checkout/pedidos
+    CRIADO --> RESERVADO: RESERVA_CONFIRMADA
+    RESERVADO --> AGUARDANDO: PAGAMENTO_INICIADO
+    AGUARDANDO --> PAGO: PAGAMENTO_APROVADO
+    AGUARDANDO --> RESERVADO: PAGAMENTO_RECUSADO (antes de expira_em)
+    RESERVADO --> EXPIRADO: RESERVA_EXPIRADA
+    AGUARDANDO --> EXPIRADO: RESERVA_EXPIRADA
+    PAGO --> [*]
+    EXPIRADO --> [*]
+```
+
+| Motivo | Quem dispara | Evento na `OUTBOX` |
+|---|---|---|
+| `RESERVA_CONFIRMADA` | Criação do pedido, depois de o Inventário confirmar que a reserva está `ATIVA`, no prazo e é do cliente (US-27) | `order.status-changed` |
+| `PAGAMENTO_INICIADO` | Início do pagamento (US-30) | `order.status-changed` |
+| `PAGAMENTO_APROVADO` | Webhook de aprovação (US-30) | `order.paid` |
+| `PAGAMENTO_RECUSADO` | Webhook de recusa (US-30); rejeitado a partir de `expira_em` | `order.status-changed` |
+| `RESERVA_EXPIRADA` | `reservation.expired` (US-32) | `order.status-changed` |
+
+`CRIADO` só existe dentro da transação de criação: o pedido é gravado já `RESERVADO`, e a linha `CRIADO` → `RESERVADO` fica no histórico. Qualquer outro par de estado e motivo, inclusive a partir de `PAGO` e `EXPIRADO`, é rejeitado: grava `HISTORICO_PEDIDO` com `aceita = false` e o motivo tentado, registra um aviso no log e não muda o pedido nem grava evento. `ITEM_PEDIDO.assento_rotulo` fica vazio por enquanto, porque o Inventário não expõe o rótulo do assento ao cliente (ver o `design.md` da US-27).
+
 ## 7. Emissão
 
 ```mermaid
@@ -397,10 +424,11 @@ erDiagram
     }
     EVENTO_NAVEGACAO {
         uuid id PK
-        uuid evento_id FK
+        uuid evento_id "ref Inventário (sem FK física para evento_ref)"
         text sessao_id
         uuid cliente_id "ref IAM, vazio se anônimo"
         enum tipo "VISUALIZACAO_EVENTO, SELECAO_ASSENTO, INICIO_CHECKOUT"
+        uuid setor_id "opcional; preenchido em SELECAO_ASSENTO"
         timestamptz ocorrido_em
     }
     METRICA_JANELA {
@@ -549,14 +577,17 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Item | Situação |
 |---|---|
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
-| Migrações das entidades de domínio | Não implementado |
-| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | Não implementado |
+| Migrações das entidades de domínio | Inventário: `EVENTO` (US-18), `SETOR`, `FILA` e `ASSENTO` (US-19), `LOTE` (US-20) e `RESERVA` e `RESERVA_ITEM` (US-23). Demais serviços: não implementado |
+| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18) e do Checkout (US-31, `V2__outbox.sql`, mesma estrutura). As demais: não implementado |
 | Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
 | `ORGANIZADOR` | Implementado no IAM (US-15): tabela `organizador` (`V3__organizador.sql`), com `cnpj` e `usuario_id` únicos e o CNPJ guardado sem máscara (numérico ou alfanumérico). O estado muda junto com o papel `ORGANIZADOR` no Keycloak |
 | `USUARIO.estado` | Usado no IAM (US-16): o bloqueio e o desbloqueio pelo Admin gravam `BLOQUEADO` e `ATIVO` depois de mudar a conta no Keycloak; sem migração nova (a coluna vem da `V2__usuario.sql`) |
 | Documento do `INGRESSO` | Implementado na Emissão (US-35), sem tabela: código, `qr_token` assinado e PDF em `PDF_STORAGE_DIR`, gerados pelo caso de uso que a US-34 vai chamar ao criar o `INGRESSO`. O carimbo de tempo é o `emitido_em` impresso no PDF, nos metadados e no `iat` do token, sem autoridade de tempo externa |
+| Ingestão na Telemetria (`EVENTO_REF`, `SETOR_REF`, `EVENTO_NAVEGACAO`, `EVENTO_PROCESSADO`) | Implementada na Telemetria (US-41): `V2__ingestao_telemetria.sql`, incluindo `setor_id` anulável em `evento_navegacao` e sem FK física para `evento_ref` devido à independência de ordem entre os tópicos Kafka |
+| Agregação na Telemetria (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) | Implementada na Telemetria (US-42): `V3__metricas_telemetria.sql`, com upsert atômico por janela de 1 minuto na mesma transação de `evento_processado` e `evento_id` em `metrica_setor_janela` (sem FK física para suportar eventos fora de ordem entre tópicos) |
+| `PEDIDO`, `ITEM_PEDIDO` e `HISTORICO_PEDIDO` | Implementados no Checkout (US-27): `V3__pedido.sql`, com `reserva_id` único, `versao` e a máquina de estados da seção 6.1. `assento_rotulo` ainda sem fonte no Inventário |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
 | Decisões da seção 12 | Pendentes |
 

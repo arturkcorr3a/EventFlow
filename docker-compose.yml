@@ -248,9 +248,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/checkout_db
       DB_USER: checkout
       DB_PASSWORD: ${CHECKOUT_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: Outbox/consumers (US-31, US-32) and reservation lookup (US-28).
+      # Outbox relay (US-31) and order creation (US-27).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       INVENTARIO_URL: http://inventario:8082
+      # Reserved: payment gateway (US-30), called directly on the internal network.
+      PAGAMENTO_GATEWAY_URL: http://simulador-pagamento:8086
     ports:
       - "8083:8083"
     depends_on:
@@ -298,8 +300,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/telemetria_db
       DB_USER: telemetria
       DB_PASSWORD: ${TELEMETRIA_DB_PASSWORD:?set it in .env (cp .env.example .env)}
-      # Reserved: navigation publisher and consumers (US-41, US-42).
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PROMETHEUS_URL: http://prometheus:9090
     ports:
       - "8085:8085"
     depends_on:
@@ -309,6 +311,23 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+
+  # Simulated payment gateway (US-29): an external system in the C4 architecture, with no
+  # database, no JWT and no route in the API Gateway. No startup dependency either way: the
+  # Checkout must tolerate it being down. Contract in services/simulador-pagamento/README.md.
+  simulador-pagamento:
+    build: services/simulador-pagamento
+    environment:
+      PORT: 8086
+      # Initial behavior; changed at runtime with PUT /api/simulador-pagamento/configuracao.
+      SIMULATOR_MODE: CARTAO
+      SIMULATOR_RESPONSE_DELAY_MS: 10000
+      SIMULATOR_WEBHOOK_DELAY_MS: 1000
+      SIMULATOR_WEBHOOK_TIMEOUT_MS: 5000
+      SIMULATOR_WEBHOOK_RETRY_INTERVAL_MS: 2000
+      SIMULATOR_WEBHOOK_MAX_ATTEMPTS: 5
+    ports:
+      - "8086:8086"
 
   gateway:
     build: services/gateway
@@ -350,9 +369,72 @@ services:
       gateway:
         condition: service_healthy
 
+  # --- Observability (US-44) -------------------------------------------------
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    command:
+      - --kafka.server=kafka:9092
+    ports:
+      - "9308:9308"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9308/metrics | grep -q kafka_brokers"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/ready | grep -q Ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+    depends_on:
+      kafka-exporter:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/painel-operacional.json
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health | grep -q ok"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:
   kafka-data:
   ingressos-pdf:
   evento-imagens:
+  prometheus-data:
+  grafana-data:

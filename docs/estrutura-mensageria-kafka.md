@@ -290,7 +290,10 @@ Os testes de integração de produtores e consumidores usam o Kafka real via Tes
 | Contrato dos tópicos e eventos | Definido neste documento |
 | Criação automática dos tópicos no Docker Compose | Implementada na US-09: contêiner `kafka-init` com [`infra/kafka/create-topics.sh`](../infra/kafka/create-topics.sh), verificada por [`scripts/check-environment.sh`](../scripts/check-environment.sh) |
 | Produtor do `event.published` (Inventário) | Implementado na US-18: linha na `outbox` na transação da publicação e worker `OutboxRelay`, com `acks=all`, produtor idempotente e `FOR UPDATE SKIP LOCKED`. `setores[]` sai vazio até as US-19 e US-20 |
-| Demais produtores (Outbox) e consumidores | Não implementados (US-24, US-25, US-31, US-32, US-34, US-36, US-37, US-41, US-42) |
+| Produtores do `reservation.created`, do `reservation.expired` e do `reservation.cancelled` (Inventário) | Implementados nas US-23, US-24 e US-25, pela mesma outbox e pelo mesmo worker, no tópico `inventario.reservas` |
+| Produtor `navigation.recorded` e consumidores da Telemetria | Implementados na US-41: publicação assíncrona (`acks=1`, chave `sessaoId`, sem outbox) em `telemetria.navegacao` e consumidores idempotentes (`evento_processado`, backoff exponencial 1 s / 2 s / 4 s e `<tópico>.DLT`) nos cinco tópicos no grupo `telemetria` |
+| Worker do Outbox do Checkout | Implementado na US-31: tabela `outbox` no `checkout_db`, worker `OutboxRelay` publicando em `checkout.pedidos` (agregado `PEDIDO`) com `acks=all`, produtor idempotente, ordem de `sequencia`, parada na primeira falha e *advisory lock* para uma instância publicar por vez. Os produtores de `order.status-changed` e `order.paid` entram com as US-27 e US-30 |
+| Demais produtores (Outbox) e consumidores | Não implementados (US-32, US-34, US-36, US-37, US-42) |
 
 Este documento deve ser atualizado nos Pacotes 3 e 4 se a implementação mudar algum contrato.
 

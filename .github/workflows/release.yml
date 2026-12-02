@@ -46,6 +46,7 @@ jobs:
           - { name: emissao, path: services/emissao }
           - { name: telemetria, path: services/telemetria }
           - { name: gateway, path: services/gateway }
+          - { name: simulador-pagamento, path: services/simulador-pagamento }
           - { name: frontend, path: frontend }
     steps:
       - uses: actions/checkout@v7
