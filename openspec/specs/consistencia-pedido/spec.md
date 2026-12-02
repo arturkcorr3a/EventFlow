@@ -69,7 +69,7 @@ O Checkout DEVE (MUST) gravar o `eventId` de cada mensagem tratada de `inventari
 - **E** `evento_processado` tem uma única linha para esse `eventId`
 
 ### Requirement: Pagamento confirma a reserva
-O Inventário DEVE (MUST) consumir `order.paid` do tópico `checkout.pedidos`, no grupo de consumo `inventario`, e, se a reserva de `payload.reservaId` estiver `ATIVA` e no prazo, levá-la a `CONFIRMADA` e seus assentos de `RESERVADO` a `VENDIDO`, na mesma transação. A quantidade disponível dos lotes não muda.
+O Inventário DEVE (MUST) consumir `order.paid` do tópico `checkout.pedidos`, no grupo de consumo `inventario`, e, se a reserva de `payload.reservaId` estiver `ATIVA` e o `payload.pagoEm` for anterior a `expiraEm` da reserva, levá-la a `CONFIRMADA` e seus assentos de `RESERVADO` a `VENDIDO`, na mesma transação. O prazo é julgado pelo instante do pagamento, não pelo do consumo. A quantidade disponível dos lotes não muda.
 
 #### Scenario: Pagamento de uma reserva ativa
 - **QUANDO** o Inventário consome `order.paid` de uma reserva `ATIVA` e no prazo, com um assento numerado e um lugar de pista
@@ -81,8 +81,13 @@ O Inventário DEVE (MUST) consumir `order.paid` do tópico `checkout.pedidos`, n
 - **QUANDO** uma reserva foi confirmada pelo consumo de `order.paid` e o prazo dela passa
 - **ENTÃO** a reserva continua `CONFIRMADA` e o assento continua `VENDIDO`
 
+#### Scenario: Pago no prazo e consumido depois do prazo
+- **QUANDO** o Inventário consome, depois de `expiraEm`, o `order.paid` de uma reserva ainda `ATIVA` cujo `pagoEm` é anterior a `expiraEm`
+- **ENTÃO** a reserva passa a `CONFIRMADA` e o assento a `VENDIDO`
+- **E** a métrica de conflito não aumenta
+
 ### Requirement: Conflito entre pagamento e reserva encerrada
-O Inventário DEVE (MUST) não vender de novo quando `order.paid` chega para uma reserva que não está aberta (`EXPIRADA`, `CANCELADA`, `ATIVA` vencida) ou que não existe: não muda reserva nem assentos, escreve log de aviso, incrementa a métrica `eventflow_reserva_pagamento_conflito_total` com o estado encontrado e conclui a mensagem, sem retentativa nem DLT.
+O Inventário DEVE (MUST) não vender de novo quando `order.paid` chega para uma reserva que não está aberta no instante do pagamento (`EXPIRADA`, `CANCELADA`, ou `ATIVA` com `pagoEm` igual ou posterior a `expiraEm`, registrada como `ATIVA_VENCIDA`) ou que não existe: não muda reserva nem assentos, escreve log de aviso, incrementa a métrica `eventflow_reserva_pagamento_conflito_total` com o estado encontrado e conclui a mensagem, sem retentativa nem DLT.
 
 #### Scenario: Pagamento de reserva expirada
 - **QUANDO** o Inventário consome `order.paid` de uma reserva `EXPIRADA` cujo assento já voltou a `LIVRE`
@@ -101,6 +106,11 @@ O Inventário DEVE (MUST) não vender de novo quando `order.paid` chega para uma
 #### Scenario: Reserva já confirmada
 - **QUANDO** o Inventário consome um `order.paid` com `eventId` novo para uma reserva que já está `CONFIRMADA`
 - **ENTÃO** nada muda e a métrica de conflito não aumenta
+
+#### Scenario: Pagamento feito depois do prazo
+- **QUANDO** o Inventário consome o `order.paid` de uma reserva ainda `ATIVA` cujo `pagoEm` é posterior a `expiraEm`
+- **ENTÃO** a reserva e o assento não mudam
+- **E** a métrica de conflito com estado `ATIVA_VENCIDA` aumenta em 1
 
 ### Requirement: Consumo idempotente no Inventário
 O Inventário DEVE (MUST) gravar o `eventId` de cada `order.paid` tratado em `evento_processado` (consumidor `inventario`), na mesma transação do efeito ou do registro do conflito, e descartar sem efeito uma mensagem cujo `eventId` já foi processado.
@@ -127,7 +137,7 @@ Os consumidores do Checkout e do Inventário DEVEM (MUST) confirmar o offset só
 - **E** a reserva continua `ATIVA` e o `eventId` não é registrado em `evento_processado`
 
 ### Requirement: Mensagem inválida vai direto à DLT
-Os consumidores DEVEM (MUST) enviar direto a `<tópico>.DLT`, sem retentativa, a mensagem de um tipo tratado com JSON inválido, `schemaVersion` diferente de 1 ou sem os campos obrigatórios (`eventId`, `payload.reservaId` e, no `order.paid`, `payload.pedidoId`).
+Os consumidores DEVEM (MUST) enviar direto a `<tópico>.DLT`, sem retentativa, a mensagem de um tipo tratado com JSON inválido, `schemaVersion` diferente de 1 ou sem os campos obrigatórios (`eventId`, `payload.reservaId` e, no `order.paid`, `payload.pedidoId` e `payload.pagoEm` em ISO 8601).
 
 #### Scenario: JSON inválido no Checkout
 - **QUANDO** o Checkout recebe em `inventario.reservas` uma mensagem que não é JSON válido
@@ -135,4 +145,8 @@ Os consumidores DEVEM (MUST) enviar direto a `<tópico>.DLT`, sem retentativa, a
 
 #### Scenario: Pagamento sem reserva no Inventário
 - **QUANDO** o Inventário recebe um `order.paid` sem `payload.reservaId`
+- **ENTÃO** a mensagem é publicada em `checkout.pedidos.DLT` na mesma partição, sem retentativa
+
+#### Scenario: Pagamento sem instante no Inventário
+- **QUANDO** o Inventário recebe um `order.paid` sem `payload.pagoEm`
 - **ENTÃO** a mensagem é publicada em `checkout.pedidos.DLT` na mesma partição, sem retentativa

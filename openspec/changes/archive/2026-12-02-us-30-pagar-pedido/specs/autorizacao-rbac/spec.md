@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Rotas públicas
-As únicas rotas que DEVEM (MUST) aceitar chamadas sem token são `/actuator/health` de cada serviço, o catálogo (`/api/inventario/catalogo/**`) e as imagens (`/api/inventario/imagens/**`) do Inventário, as rotas de sessão do IAM (`/api/iam/sessao`, autenticadas pelo cookie de sessão), a coleta de navegação da Telemetria (`POST /api/telemetria/navegacao`) e o webhook de pagamento do Checkout (`POST /internal/webhooks/pagamentos`, autenticado pela assinatura HMAC do corpo e fora das rotas do API Gateway).
+As únicas rotas que DEVEM (MUST) aceitar chamadas sem token são `/actuator/health` de cada serviço, o catálogo (`/api/inventario/catalogo/**`) e as imagens (`/api/inventario/imagens/**`) do Inventário, as rotas de sessão do IAM (`/api/iam/sessao`, autenticadas pelo cookie de sessão), a coleta de navegação da Telemetria (`POST /api/telemetria/navegacao`) e o webhook de pagamento do Checkout (`POST /internal/webhooks/pagamentos`, autenticado por assinatura HMAC).
 
 #### Scenario: Saúde sem token
 - **QUANDO** `GET /actuator/health` é chamado sem token em qualquer serviço

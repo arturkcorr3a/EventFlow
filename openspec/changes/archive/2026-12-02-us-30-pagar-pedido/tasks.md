@@ -34,7 +34,7 @@
 
 ## 6. Verificação integrada
 
-- [ ] 6.1 `openspec validate us-30-pagar-pedido --strict` e, depois do arquivamento, `openspec validate` de cada spec tocada com `--type spec --strict`
+- [x] 6.1 `openspec validate us-30-pagar-pedido --strict` e, depois do arquivamento, `openspec validate` de cada spec tocada com `--type spec --strict`
 
 ## Workflow follow-up
 
