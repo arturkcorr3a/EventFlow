@@ -18,6 +18,12 @@ public enum MotivoTransicao {
   PAGAMENTO_RECUSADO(EstadoPedido.RESERVADO, EnumSet.of(EstadoPedido.AGUARDANDO)),
   /** The reservation expired in the Inventário before the order was paid (US-32). */
   RESERVA_EXPIRADA(
+      EstadoPedido.EXPIRADO, EnumSet.of(EstadoPedido.RESERVADO, EstadoPedido.AGUARDANDO)),
+  /**
+   * The customer cancelled the reservation in the Inventário before the order was paid (US-32). The
+   * order expires too: there is no CANCELADO state, the reason tells the two apart.
+   */
+  RESERVA_CANCELADA(
       EstadoPedido.EXPIRADO, EnumSet.of(EstadoPedido.RESERVADO, EstadoPedido.AGUARDANDO));
 
   private final EstadoPedido destino;

@@ -2,17 +2,17 @@
 
 ## 1. Checkout: motivo de cancelamento (pedido-estados)
 
-- [ ] 1.1 Acrescentar `RESERVA_CANCELADA` (`RESERVADO` ou `AGUARDANDO` → `EXPIRADO`) em `domain/MotivoTransicao` e atualizar `PedidoTest` e `EstadoPedidoTest`; verificar com `./mvnw test` no Checkout
+- [x] 1.1 Acrescentar `RESERVA_CANCELADA` (`RESERVADO` ou `AGUARDANDO` → `EXPIRADO`) em `domain/MotivoTransicao` e atualizar `PedidoTest` e `EstadoPedidoTest`; verificar com `./mvnw test` no Checkout
 
 ## 2. Checkout: consumo idempotente de `inventario.reservas`
 
-- [ ] 2.1 Criar `V5__evento_processado.sql`, a porta `EventoProcessadoRepository` e o adaptador JDBC; atualizar o `BaseServiceIT` para `"1:true", "2:true", "3:true", "5:true"`
-- [ ] 2.2 Acrescentar `PedidoRepository.findIdByReservaId` e a implementação em `JdbcPedidoRepository`
-- [ ] 2.3 Criar `EncerramentoReservaService` (registra o `eventId`, acha o pedido pela reserva e chama `PedidoService.transicionar`) com teste unitário cobrindo efeito, repetição e reserva sem pedido
-- [ ] 2.4 Criar `messaging/EnvelopeParser`, `MensagemInvalidaException`, `KafkaConsumerConfig` (backoff 1 s / 2 s / 4 s, DLT na mesma partição) e `ReservaKafkaConsumer` (expired → `RESERVA_EXPIRADA`, cancelled → `RESERVA_CANCELADA`, demais ignorados), com testes unitários do parser e do listener
-- [ ] 2.5 Configurar `spring.kafka.consumer`/`listener` e o bloco de topo `consumer.retry` no `application.yaml`; desligar os listeners por padrão nos testes (`src/test/resources/application.properties`)
-- [ ] 2.6 Criar `ConsistenciaPedidoIT` (PostgreSQL e Kafka reais; pedidos criados por HTTP com `Idempotency-Key`) cobrindo os cenários do Checkout em `consistencia-pedido` e o cancelamento de `pedido-estados`; verificar com `./mvnw verify` no Checkout
-- [ ] 2.7 Acrescentar a seção "Consumidores" no fim de `services/checkout/README.md`
+- [x] 2.1 Criar `V5__evento_processado.sql`, a porta `EventoProcessadoRepository` e o adaptador JDBC; atualizar o `BaseServiceIT` para `"1:true", "2:true", "3:true", "5:true"`
+- [x] 2.2 Acrescentar `PedidoRepository.findIdByReservaId` e a implementação em `JdbcPedidoRepository`
+- [x] 2.3 Criar `EncerramentoReservaService` (registra o `eventId`, acha o pedido pela reserva e chama `PedidoService.transicionar`) com teste unitário cobrindo efeito, repetição e reserva sem pedido
+- [x] 2.4 Criar `messaging/EnvelopeParser`, `MensagemInvalidaException`, `KafkaConsumerConfig` (backoff 1 s / 2 s / 4 s, DLT na mesma partição) e `ReservaKafkaConsumer` (expired → `RESERVA_EXPIRADA`, cancelled → `RESERVA_CANCELADA`, demais ignorados), com testes unitários do parser e do listener
+- [x] 2.5 Configurar `spring.kafka.consumer`/`listener` e o bloco de topo `consumer.retry` no `application.yaml`; desligar os listeners por padrão nos testes (`src/test/resources/application.properties`)
+- [x] 2.6 Criar `ConsistenciaPedidoIT` (PostgreSQL e Kafka reais; pedidos criados por HTTP com `Idempotency-Key`) cobrindo os cenários do Checkout em `consistencia-pedido` e o cancelamento de `pedido-estados`; verificar com `./mvnw verify` no Checkout
+- [x] 2.7 Acrescentar a seção "Consumidores" no fim de `services/checkout/README.md`
 
 ## 3. Inventário: consumo idempotente de `checkout.pedidos`
 
