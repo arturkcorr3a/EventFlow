@@ -316,7 +316,7 @@ Tabelas técnicas deste serviço: `OUTBOX` (eventos de transição do pedido, in
 
 ### 6.1 Máquina de estados do pedido
 
-Implementada na US-27. Cada transição é pedida por um motivo, que define o destino; o motivo é gravado em `HISTORICO_PEDIDO.motivo` e vai no `payload` do evento.
+Implementada na US-27; os motivos `RESERVA_EXPIRADA` e `RESERVA_CANCELADA` são aplicados pelo consumidor de `inventario.reservas` da US-32. Cada transição é pedida por um motivo, que define o destino; o motivo é gravado em `HISTORICO_PEDIDO.motivo` e vai no `payload` do evento.
 
 ```mermaid
 stateDiagram-v2
@@ -327,6 +327,8 @@ stateDiagram-v2
     AGUARDANDO --> RESERVADO: PAGAMENTO_RECUSADO (antes de expira_em)
     RESERVADO --> EXPIRADO: RESERVA_EXPIRADA
     AGUARDANDO --> EXPIRADO: RESERVA_EXPIRADA
+    RESERVADO --> EXPIRADO: RESERVA_CANCELADA
+    AGUARDANDO --> EXPIRADO: RESERVA_CANCELADA
     PAGO --> [*]
     EXPIRADO --> [*]
 ```
@@ -338,6 +340,7 @@ stateDiagram-v2
 | `PAGAMENTO_APROVADO` | Webhook de aprovação (US-30) | `order.paid` |
 | `PAGAMENTO_RECUSADO` | Webhook de recusa (US-30); rejeitado a partir de `expira_em` | `order.status-changed` |
 | `RESERVA_EXPIRADA` | `reservation.expired` (US-32) | `order.status-changed` |
+| `RESERVA_CANCELADA` | `reservation.cancelled` (US-32). Não há estado `Cancelado`: o pedido vai a `EXPIRADO`, e o motivo distingue o cancelamento da expiração (seção 12, ponto 2) | `order.status-changed` |
 
 `CRIADO` só existe dentro da transação de criação: o pedido é gravado já `RESERVADO`, e a linha `CRIADO` → `RESERVADO` fica no histórico. Qualquer outro par de estado e motivo, inclusive a partir de `PAGO` e `EXPIRADO`, é rejeitado: grava `HISTORICO_PEDIDO` com `aceita = false` e o motivo tentado, registra um aviso no log e não muda o pedido nem grava evento. `ITEM_PEDIDO.assento_rotulo` fica vazio por enquanto, porque o Inventário não expõe o rótulo do assento ao cliente (ver o `design.md` da US-27).
 
@@ -517,6 +520,8 @@ O worker pode publicar a mesma linha duas vezes, se cair entre publicar e marcar
 
 Garante o consumo idempotente. O `OUTBOX.id` viaja na mensagem e é o `evento_id` do consumidor. Na transação que aplica o efeito, o consumidor insere a linha; se a chave já existir, a mensagem já foi tratada e é descartada. Efeito e registro são gravados juntos, então uma falha entre os dois não é possível.
 
+`consumidor` é o nome do grupo de consumo (`checkout`, `inventario`, `telemetria`) e `origem`, o tópico. A linha também é gravada quando a mensagem é tratada sem efeito, como um `reservation.expired` de reserva sem pedido ou um `order.paid` em conflito com a reserva (seção 12, ponto 1), para que a repetição seja reconhecida. Tipos de evento que o consumidor não trata não geram linha.
+
 As linhas só podem ser apagadas depois de vencida a retenção dos tópicos, pois uma mensagem ainda reprocessável precisa continuar sendo reconhecida.
 
 ### 9.3 `CHAVE_IDEMPOTENCIA`
@@ -562,12 +567,12 @@ As restrições deste modelo são verificadas pelos testes de integração do es
 
 ## 12. Decisões pendentes
 
-Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo. O modelo acima adota a opção indicada em cada um. Uma decisão que mude o modelo atualiza este documento no mesmo PR, conforme a definição de pronto.
+Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo. O modelo acima adota a opção indicada em cada um. Os pontos 1 e 2 foram decididos na US-32. Uma decisão que mude o modelo atualiza este documento no mesmo PR, conforme a definição de pronto.
 
 | # | Ponto | Situação no modelo | Decisão necessária |
 |---|---|---|---|
-| 1 | **Pagamento aprovado em corrida com a expiração.** Se o gateway aprova depois que o Inventário expirou a reserva, mas antes de o Checkout consumir `reservation.expired`, o pedido vai a `PAGO`, que é final, enquanto os assentos já voltaram à venda. | Em setor numerado, a restrição de assento em `INGRESSO` impede dois ingressos para o mesmo lugar, mas um dos compradores fica pago sem ingresso. Em setor de pista não há essa barreira, e a venda pode exceder a capacidade. | Definir a compensação (por exemplo, estorno) na US-32 ou confirmar a reserva antes de aprovar o pedido. Pode exigir novo estado em `PEDIDO` ou `PAGAMENTO`. |
-| 2 | **Cancelamento da reserva sem estado no pedido.** A US-32 pede que o pedido reflita o cancelamento, mas a máquina de estados da US-27 e do enunciado não tem `Cancelado`. | `PEDIDO` mantém os cinco estados do enunciado. | Definir se `reservation.cancelled` leva o pedido a `EXPIRADO` ou se um estado novo será criado. |
+| 1 | **Pagamento aprovado em corrida com a expiração.** Se o gateway aprova depois que o Inventário expirou a reserva, mas antes de o Checkout consumir `reservation.expired`, o pedido vai a `PAGO`, que é final, enquanto os assentos já voltaram à venda. | Em setor numerado, a restrição de assento em `INGRESSO` impede dois ingressos para o mesmo lugar, mas um dos compradores fica pago sem ingresso. Em setor de pista não há essa barreira, e a venda pode exceder a capacidade. | **Decidido na US-32 (só detecção):** o Inventário só confirma a reserva e marca os assentos `VENDIDO` ao consumir `order.paid` se a reserva estiver `ATIVA` e no prazo; caso contrário não vende de novo, registra o conflito (log `WARN` e a métrica `eventflow_reserva_pagamento_conflito_total`) e conclui a mensagem. No Checkout, o `reservation.expired` que chega a um pedido `PAGO` fica no histórico com `aceita = false`. A compensação (estorno, ou confirmar a reserva antes de cobrar) fica para a US-30. |
+| 2 | **Cancelamento da reserva sem estado no pedido.** A US-32 pede que o pedido reflita o cancelamento, mas a máquina de estados da US-27 e do enunciado não tem `Cancelado`. | `PEDIDO` mantém os cinco estados do enunciado. | **Decidido na US-32:** `reservation.cancelled` leva o pedido a `EXPIRADO` com o motivo `RESERVA_CANCELADA` (histórico e `order.status-changed`); não há estado novo. |
 | 3 | **Validação de entrada sem história.** O checklist da US-05 pede a entidade, mas nenhuma história do backlog descreve esse fluxo. | `VALIDACAO_ENTRADA` foi modelada de forma mínima, na Emissão, que é dona do ingresso. | Criar a história ou retirar a entidade do modelo. |
 | 4 | **Ordem entre reserva e pedido.** O backlog não diz qual nasce primeiro. | A reserva nasce primeiro e o pedido guarda `reserva_id`, como no enunciado ("consome reservas do Inventário"). | Confirmar nas US-04 e US-06. |
 | 5 | **Armazenamento do PDF.** A US-35 pede que o PDF seja guardado, sem dizer onde. | `INGRESSO.pdf_ref` guarda apenas a localização. | Escolher o armazenamento na US-04. |
@@ -578,7 +583,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 |---|---|
 | Bancos por serviço e credenciais separadas | Implementado no [`docker-compose.yml`](../docker-compose.yml) (US-09): um banco e um usuário por serviço, mais o `keycloak_db`, criados por [`infra/postgres/init-databases.sh`](../infra/postgres/init-databases.sh), com `CONNECT` revogado de `PUBLIC` |
 | Migrações das entidades de domínio | Inventário: `EVENTO` (US-18), `SETOR`, `FILA` e `ASSENTO` (US-19), `LOTE` (US-20) e `RESERVA` e `RESERVA_ITEM` (US-23). Demais serviços: não implementado |
-| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18) e do Checkout (US-31, `V2__outbox.sql`, mesma estrutura). As demais: não implementado |
+| Tabelas técnicas (`OUTBOX`, `EVENTO_PROCESSADO`, `CHAVE_IDEMPOTENCIA`) | `OUTBOX` do Inventário (US-18) e do Checkout (US-31, `V2__outbox.sql`, mesma estrutura). `EVENTO_PROCESSADO` da Telemetria (US-41), do Checkout (US-32, `V5__evento_processado.sql`, consumo de `reservation.*`) e do Inventário (US-32, `V8__evento_processado.sql`, consumo de `order.paid`). As demais: não implementado |
 | Refresh tokens no Redis | Implementado no IAM (US-13): `iam:refresh:<hash>`, conforme a seção 10 |
 | Auditoria de credenciais | Implementado no IAM (US-17): `auditoria_credencial` somente inclusão e `auditoria_cursor` (`V4__auditoria_credencial.sql`), conforme a seção 4 |
 | Cache do catálogo no Redis | Implementado no Inventário (US-21): chaves `inventario:catalogo:*` |
@@ -588,7 +593,7 @@ Estes pontos não foram resolvidos pelo backlog e precisam de decisão do grupo.
 | Agregação na Telemetria (`METRICA_JANELA`, `METRICA_SETOR_JANELA`) | Implementada na Telemetria (US-42): `V3__metricas_telemetria.sql`, com upsert atômico por janela de 1 minuto na mesma transação de `evento_processado` e `evento_id` em `metrica_setor_janela` (sem FK física para suportar eventos fora de ordem entre tópicos) |
 | `PEDIDO`, `ITEM_PEDIDO` e `HISTORICO_PEDIDO` | Implementados no Checkout (US-27): `V3__pedido.sql`, com `reserva_id` único, `versao` e a máquina de estados da seção 6.1. `assento_rotulo` ainda sem fonte no Inventário |
 | Contrato dos eventos citados | Definido em [`estrutura-mensageria-kafka.md`](estrutura-mensageria-kafka.md) (US-06) |
-| Decisões da seção 12 | Pendentes |
+| Decisões da seção 12 | Pontos 1 e 2 decididos na US-32 (corrida só detectada, compensação na US-30; cancelamento leva o pedido a `EXPIRADO` com `RESERVA_CANCELADA`). Pontos 3 a 5 pendentes |
 
 A implementação é feita pelas histórias dos épicos E1 a E8 no Trello. Este documento deve ser atualizado nos Pacotes 3 e 4 para refletir os esquemas reais.
 
