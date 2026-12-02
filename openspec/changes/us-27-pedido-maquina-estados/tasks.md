@@ -4,7 +4,7 @@ Os grupos seguem os itens do checklist `Tasks` do cartão no Trello (US-27.1 a U
 
 ## 1. Núcleo da outbox (compartilhado com a US-31)
 
-- [ ] 1.1 Gerar `NovaMensagem`, `MensagemOutbox`, `OutboxRepository`, `JdbcOutboxRepository`, `ClockConfig` e `V2__outbox.sql` com o comando da seção 2 do arquivo de decisões do E5, sem edição manual depois; verificar com `./mvnw -q spotless:check compile` e com `diff` contra a fonte do Inventário (só o pacote e o nome do banco mudam)
+- [x] 1.1 Gerar `NovaMensagem`, `MensagemOutbox`, `OutboxRepository`, `JdbcOutboxRepository`, `ClockConfig` e `V2__outbox.sql` com o comando da seção 2 do arquivo de decisões do E5, sem edição manual depois; verificar com `./mvnw -q spotless:check compile` e com `diff` contra a fonte do Inventário (só o pacote e o nome do banco mudam)
 
 ## 2. Máquina de estados no domínio (US-27.1, US-27.2)
 
