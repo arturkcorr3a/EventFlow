@@ -31,5 +31,5 @@ US-29 · Simulador de gateway de pagamento. Comandos `./mvnw` em `services/simul
 
 ## Workflow follow-up
 
-- Arquivar a mudança com `/opsx:archive` na branch `feat/US-29-simulador-gateway-pagamento`, como último commit antes do PR.
+- Mudança arquivada em `openspec/changes/archive/2026-12-01-us-29-simulador-gateway-pagamento/` na própria branch.
 - Abrir o PR para `develop` e acompanhar o `ci-ok`.

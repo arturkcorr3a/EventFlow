@@ -7,7 +7,7 @@ Gateway de pagamento simulado e configurável (US-29). Na [arquitetura C4](../..
 - Estado em memória: cobranças, chaves de idempotência e configuração somem num reinício.
 - Ferramenta de desenvolvimento e teste; não há autenticação nas chamadas.
 
-Decisões em [`design.md`](../../openspec/changes/archive/) da mudança `us-29-simulador-gateway-pagamento`; requisitos na spec [`simulador-pagamento`](../../openspec/specs/simulador-pagamento/spec.md).
+Decisões no [`design.md`](../../openspec/changes/archive/2026-12-01-us-29-simulador-gateway-pagamento/design.md) da mudança arquivada; requisitos na spec [`simulador-pagamento`](../../openspec/specs/simulador-pagamento/spec.md).
 
 ## Contrato
 
