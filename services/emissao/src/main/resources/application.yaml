@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: emissao
+  main:
+    banner-mode: off
+  datasource:
+    # No defaults: RequiredEnvironmentVariables refuses to start without them.
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Keeps the health check from hanging for 30 s (the default) when the database is down.
+      connection-timeout: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens carry the address the browser uses (iss); the keys come from the jwk-set-uri,
+          # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+emissao:
+  ingresso:
+    # Ticket documents (US-35). No defaults: RequiredEnvironmentVariables refuses to start without
+    # them, and the signer refuses a key shorter than 32 bytes. The key is never logged.
+    token-secret: ${INGRESSO_TOKEN_SECRET:}
+    pdf-dir: ${PDF_STORAGE_DIR:}
+
+server:
+  port: ${PORT:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  structured:
+    format:
+      console: ecs

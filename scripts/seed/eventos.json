@@ -1,0 +1,106 @@
+[
+  {
+    "nome": "Festival Aurora",
+    "descricao": "Dois palcos e doze atrações de música brasileira ao ar livre, do fim da tarde à madrugada. Evento de teste com pista e setores numerados, vários lotes e virada de lote.",
+    "categoria": "Música",
+    "local": "Parque Harmonia",
+    "cidade": "Porto Alegre",
+    "imagem": "festival-aurora.jpg",
+    "diasAteEvento": 30,
+    "diasAteAberturaVendas": -2,
+    "publicar": true,
+    "setores": [
+      { "nome": "Pista", "tipo": "PISTA", "capacidade": 400 },
+      { "nome": "Arquibancada", "tipo": "NUMERADO", "grade": { "filas": 6, "assentosPorFila": 12 } },
+      { "nome": "Camarote", "tipo": "NUMERADO", "filas": [ { "rotulo": "VIP1", "assentos": 8 }, { "rotulo": "VIP2", "assentos": 8 } ] }
+    ],
+    "lotes": [
+      { "setor": "Pista", "nome": "1º lote", "preco": 180.00, "quantidade": 150, "diasInicio": -2, "diasFim": 5 },
+      { "setor": "Pista", "nome": "2º lote", "preco": 240.00, "quantidade": 250, "diasInicio": 5, "diasFim": null },
+      { "setor": "Arquibancada", "nome": "Lote único", "preco": 260.00, "quantidade": 72, "diasInicio": -2, "diasFim": null },
+      { "setor": "Camarote", "nome": "Lote único", "preco": 480.00, "quantidade": 16, "diasInicio": -2, "diasFim": null }
+    ]
+  },
+  {
+    "nome": "Noite de Stand-up",
+    "descricao": "Quatro comediantes em uma noite de humor. Evento de teste com poucos lugares, para esgotar rápido.",
+    "categoria": "Comédia",
+    "local": "Teatro Central",
+    "cidade": "Porto Alegre",
+    "imagem": "noite-stand-up.jpg",
+    "diasAteEvento": 10,
+    "diasAteAberturaVendas": -1,
+    "publicar": true,
+    "setores": [
+      { "nome": "Plateia", "tipo": "PISTA", "capacidade": 12 }
+    ],
+    "lotes": [
+      { "setor": "Plateia", "nome": "Lote único", "preco": 90.00, "quantidade": 12, "diasInicio": -1, "diasFim": null }
+    ]
+  },
+  {
+    "nome": "Conferência Dev Sul",
+    "descricao": "Um dia de palestras sobre arquitetura de software, nuvem e dados. Evento de teste com lote promocional pequeno que, ao esgotar, libera o lote regular.",
+    "categoria": "Tecnologia",
+    "local": "Centro de Eventos",
+    "cidade": "Florianópolis",
+    "imagem": "conferencia-dev.jpg",
+    "diasAteEvento": 45,
+    "diasAteAberturaVendas": -3,
+    "publicar": true,
+    "setores": [
+      { "nome": "Credencial", "tipo": "PISTA", "capacidade": 300 }
+    ],
+    "lotes": [
+      { "setor": "Credencial", "nome": "Promocional", "preco": 99.00, "quantidade": 10, "diasInicio": -3, "diasFim": 10 },
+      { "setor": "Credencial", "nome": "Regular", "preco": 199.00, "quantidade": 290, "diasInicio": 10, "diasFim": null }
+    ]
+  },
+  {
+    "nome": "Orquestra ao Ar Livre",
+    "descricao": "Concerto sinfônico no gramado, com repertório de trilhas de cinema. Evento de teste com um setor de pista grande.",
+    "categoria": "Clássica",
+    "local": "Pedreira Municipal",
+    "cidade": "Curitiba",
+    "imagem": "orquestra-sinfonica.jpg",
+    "diasAteEvento": 20,
+    "diasAteAberturaVendas": -1,
+    "publicar": true,
+    "setores": [
+      { "nome": "Gramado", "tipo": "PISTA", "capacidade": 1000 }
+    ],
+    "lotes": [
+      { "setor": "Gramado", "nome": "Lote único", "preco": 40.00, "quantidade": 1000, "diasInicio": -1, "diasFim": null }
+    ]
+  },
+  {
+    "nome": "Turnê Horizonte",
+    "descricao": "Show da turnê nacional. Evento de teste publicado com a venda ainda fechada: aparece no catálogo, mas recusa reservas até a abertura.",
+    "categoria": "Música",
+    "local": "Arena Norte",
+    "cidade": "São Paulo",
+    "imagem": "turne-em-breve.jpg",
+    "diasAteEvento": 60,
+    "diasAteAberturaVendas": 7,
+    "publicar": true,
+    "setores": [
+      { "nome": "Pista", "tipo": "PISTA", "capacidade": 2000 }
+    ],
+    "lotes": [
+      { "setor": "Pista", "nome": "1º lote", "preco": 220.00, "quantidade": 2000, "diasInicio": 7, "diasFim": null }
+    ]
+  },
+  {
+    "nome": "Show Acústico (rascunho)",
+    "descricao": "Evento de teste que fica em rascunho, sem imagem, mapa nem lote: aparece só na área do Organizador, com as pendências de publicação.",
+    "categoria": "Música",
+    "local": "Bar do Porto",
+    "cidade": "Porto Alegre",
+    "imagem": null,
+    "diasAteEvento": 40,
+    "diasAteAberturaVendas": 5,
+    "publicar": false,
+    "setores": [],
+    "lotes": []
+  }
+]

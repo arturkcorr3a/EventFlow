@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: inventario
+  main:
+    banner-mode: off
+  datasource:
+    # No defaults: RequiredEnvironmentVariables refuses to start without them.
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Keeps the health check from hanging for 30 s (the default) when the database is down.
+      connection-timeout: 5000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 1s
+  kafka:
+    # Placeholder with an empty default for the same reason as the Keycloak ones below.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      # Consumers of US-32: the offset is committed by the listener after each message, once the
+      # transaction that applied it and recorded evento_processado has committed.
+      group-id: inventario
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens carry the address the browser uses (iss); the keys come from the jwk-set-uri,
+          # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+consumer:
+  # Retries of a failed message before it goes to <topic>.DLT (US-32, design D7):
+  # 1 s, 2 s and 4 s.
+  retry:
+    initial-interval-ms: 1000
+    multiplier: 2.0
+    max-attempts: 3
+
+outbox:
+  relay:
+    interval-ms: 1000
+
+inventario:
+  reserva:
+    # Interval between two scans for overdue reservations (US-24, design D1): a reservation
+    # expires at most this long after its deadline.
+    expiration-interval: ${RESERVA_EXPIRATION_INTERVAL:1s}
+
+server:
+  port: ${PORT:8082}
+
+management:
+  health:
+    redis:
+      # The catalog answers from the database when Redis is down, so the cache is not a health matter.
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  structured:
+    format:
+      console: ecs

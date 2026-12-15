@@ -6,10 +6,24 @@ githubCopilot:
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
 # Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Escreva todos os artefatos (proposal, design, specs, tasks) em português do Brasil.
+  Requisitos usam DEVE, com "DEVE (MUST)" na primeira ocorrência de cada requisito (exigido pelo openspec validate --strict); cenários usam QUANDO/ENTÃO/E. Cada cenário deve virar teste automatizado.
+  Cada mudança corresponde a uma história do Trello (US-nn) e cita o identificador e os critérios de aceitação.
+  Fontes de verdade do planejamento: docs/arquitetura-c4.md, docs/modelo-dados-conceitual.md,
+  docs/pipeline-desenvolvimento.md e docs/processo-gcs.md. Conflitos com esses documentos devem ser apontados, não resolvidos em silêncio.
+  Backend: Java 21, Spring Boot, Maven (./mvnw), um projeto independente por serviço em services/<nome>/.
+  Serviços: iam, inventario, checkout, emissao, telemetria, e o API Gateway (Spring Cloud Gateway) em services/gateway/.
+  Front-end: SPA em React com TypeScript em frontend/.
+  Cada serviço é dono exclusivo do seu banco PostgreSQL (<servico>_db); nenhum serviço acessa o banco de outro.
+  Comunicação entre serviços por REST ou eventos Kafka; eventos transacionais saem por Transactional Outbox e todo consumidor é idempotente (EVENTO_PROCESSADO).
+  Organização interna dos serviços em camadas: api (borda), application (casos de uso), domain (sem dependência de Spring ou JPA), persistence, messaging e workers.
+  Nomes no código: só os termos de domínio ficam em português, alinhados ao modelo de dados (Reserva, Pedido, Ingresso, EstadoReserva, nomes dos módulos e rotas /api/<servico>/...).
+  Todo o resto do código fica em inglês: classes técnicas, métodos, variáveis, testes, comentários e mensagens de log e de erro (ex.: ReservaRepository, PedidoController).
+  Textos exibidos ao usuário na SPA e a documentação (docs, READMEs, artefatos do OpenSpec) ficam em português.
+  Testes: JUnit 5 e Mockito; integração com Testcontainers (PostgreSQL, Kafka, Redis); JaCoCo com mínimo de 70% no pacote domain.
+  Migrações de banco com Flyway, versionadas em cada serviço.
+  Segredos nunca são versionados; configuração por variáveis de ambiente com valores de exemplo fictícios.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

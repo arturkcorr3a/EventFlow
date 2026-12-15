@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: checkout
+  main:
+    banner-mode: off
+  datasource:
+    # No defaults: RequiredEnvironmentVariables refuses to start without them.
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Keeps the health check from hanging for 30 s (the default) when the database is down.
+      connection-timeout: 5000
+  kafka:
+    # Placeholder with an empty default for the same reason as the Keycloak ones below.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
+    producer:
+      # Outbox relay (US-31): the broker confirms only after all in-sync replicas have the
+      # message, and the idempotent producer does not duplicate it on its own retries.
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      # Consumers of US-32: the offset is committed by the listener after each message, once the
+      # transaction that applied it and recorded evento_processado has committed.
+      group-id: checkout
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens carry the address the browser uses (iss); the keys come from the jwk-set-uri,
+          # which may be an internal address. Empty defaults: see RequiredEnvironmentVariables.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+consumer:
+  # Retries of a failed message before it goes to <topic>.DLT (US-32, design D7):
+  # 1 s, 2 s and 4 s.
+  retry:
+    initial-interval-ms: 1000
+    multiplier: 2.0
+    max-attempts: 3
+
+outbox:
+  relay:
+    interval-ms: 1000
+
+server:
+  port: ${PORT:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+eventflow:
+  inventario:
+    # Internal address of the Inventário, read when an order is created (US-27, design D9). The
+    # Compose passes INVENTARIO_URL; the default serves a service run outside the container.
+    url: ${INVENTARIO_URL:http://localhost:8082}
+  idempotencia:
+    # Idempotency-Key of the purchase routes (US-28, docs/modelo-dados-conceitual.md section 9.3).
+    # A key expires 24 h after it is claimed; one stuck in processing for longer than
+    # processing-timeout (the instance died) may be taken over by a repetition of the request.
+    ttl: 24h
+    processing-timeout: 60s
+    cleanup-interval-ms: 3600000
+  pagamento:
+    # Payment of the order (US-30, design D1): a payment starts only while more than margem-inicio
+    # is left before the deadline, and an approval pays the order only until margem-confirmacao
+    # before it, so that order.paid reaches the Inventário before the reservation is released.
+    margem-inicio: 60s
+    margem-confirmacao: 10s
+    gateway:
+      # Payment simulator (US-29) on the internal network; it posts the webhook to url-retorno,
+      # outside /api/** and so outside the API Gateway (design D4).
+      url: ${PAGAMENTO_GATEWAY_URL:http://localhost:8086}
+      url-retorno: ${PAGAMENTO_WEBHOOK_URL:http://localhost:8083/internal/webhooks/pagamentos}
+      connect-timeout: 1s
+      timeout: 3s
+    webhook:
+      # HMAC-SHA256 key of the webhook signature (design D5); required, at least 32 bytes. Empty
+      # default for the same reason as the Keycloak placeholders above.
+      secret: ${PAGAMENTO_WEBHOOK_SECRET:}
+    circuit-breaker:
+      # Opens with half of the last 10 calls failed (5xx, timeout, connection), from 5 calls on;
+      # stays open 30 s, then lets 2 trial calls through (design D11).
+      sliding-window-size: 10
+      minimum-number-of-calls: 5
+      failure-rate-threshold: 50
+      wait-duration-in-open-state: 30s
+      permitted-calls-in-half-open-state: 2
+    estorno:
+      # Refund worker (design D3): every interval-ms, up to lote pending refunds.
+      interval-ms: 10000
+      lote: 20

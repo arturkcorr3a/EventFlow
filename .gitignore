@@ -1,0 +1,28 @@
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node / Vite
+node_modules/
+dist/
+coverage/
+test-reports/
+*.tsbuildinfo
+
+# Variáveis de ambiente locais (os exemplos ficam em .env.example)
+.env
+.env.*
+!.env.example
+
+# PDFs dos ingressos gerados ao rodar a Emissão fora do Docker (PDF_STORAGE_DIR do .env.example)
+services/emissao/data/
+
+# IDEs e sistema
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
