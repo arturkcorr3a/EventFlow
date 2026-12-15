@@ -1,0 +1,82 @@
+# Delivery publication (stage 7 for pacote-N-vM tags, docs/pipeline-desenvolvimento.md):
+# publishes every component image with the delivery tag and creates the GitHub Release
+# from the annotated tag message. Validation already ran in the PR that reached main.
+name: Release
+
+on:
+  push:
+    tags: ['pacote-*']
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/eventflow
+
+jobs:
+  verify-tag:
+    name: Tag em main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Conferir que o commit da tag está em main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points to $GITHUB_SHA, which is not on main. Deliveries are tagged on main (processo-gcs.md, section 9)."
+            exit 1
+          fi
+          echo "Tag $GITHUB_REF_NAME points to a commit on main."
+
+  images:
+    name: Publicação (${{ matrix.name }})
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iam, path: services/iam }
+          - { name: inventario, path: services/inventario }
+          - { name: checkout, path: services/checkout }
+          - { name: emissao, path: services/emissao }
+          - { name: telemetria, path: services/telemetria }
+          - { name: gateway, path: services/gateway }
+          - { name: simulador-pagamento, path: services/simulador-pagamento }
+          - { name: frontend, path: frontend }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build e publicação da imagem
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.path }}
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:${{ github.ref_name }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+
+  release:
+    name: GitHub Release
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Buscar a tag anotada
+        # actions/checkout may leave a lightweight copy of the tag; --notes-from-tag needs the annotation
+        run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "$GITHUB_REF_NAME"

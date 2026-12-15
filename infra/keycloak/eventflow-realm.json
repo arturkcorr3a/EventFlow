@@ -1,0 +1,118 @@
+{
+  "realm": "eventflow",
+  "displayName": "EventFlow",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "UPDATE_CREDENTIAL",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "attributes": {
+    "adminEventsExpiration": "604800"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENTE",
+        "description": "Compra ingressos e acompanha os próprios pedidos"
+      },
+      {
+        "name": "ORGANIZADOR",
+        "description": "Cadastra eventos, setores e lotes e acompanha as vendas dos próprios eventos"
+      },
+      {
+        "name": "OPERADOR",
+        "description": "Valida ingressos na entrada e acompanha o painel operacional"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Aprova organizadores, gerencia papéis e consulta a auditoria"
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "default-roles-eventflow",
+        "description": "Papéis de todo usuário novo",
+        "composite": true,
+        "composites": {
+          "realm": ["CLIENTE", "offline_access", "uma_authorization"]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-eventflow"
+  },
+  "clients": [
+    {
+      "clientId": "eventflow-spa",
+      "name": "EventFlow SPA",
+      "description": "SPA (cliente público, fluxo de código com PKCE)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*", "http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:3000", "http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "eventflow-iam",
+      "name": "EventFlow IAM",
+      "description": "Serviço de IAM (cliente confidencial): administração de usuários e papéis pela Admin API",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_IAM_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["kc-admin-api"]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-eventflow-iam",
+      "enabled": true,
+      "serviceAccountClientId": "eventflow-iam",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users", "view-realm", "view-events"]
+      }
+    }
+  ]
+}
